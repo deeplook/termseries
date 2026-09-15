@@ -150,7 +150,7 @@ def _render_png(
         width_in = 12.0
         height_in = width_in * (ratio_h / ratio_w)
     crowded_legend = show_legend and legend_placement == "outside"
-    if show_legend and legend_placement == "outside":
+    if crowded_legend:
         legend_cols = 2
         # Two-axis legends make their own room once they are measured.
         if figsize is None and not right:
