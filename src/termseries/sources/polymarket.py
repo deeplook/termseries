@@ -57,6 +57,8 @@ _POLY_UPPER_TOKENS = {
     "uk",
     "usa",
 }
+# Binary-outcome shorthands mapping to the first/second outcome/token index.
+_OUTCOME_ALIASES = {"yes": 0, "y": 0, "no": 1, "n": 1}
 
 
 def _get_json(url: str, *, params: dict[str, Any] | None = None) -> object:
@@ -240,6 +242,49 @@ def _resolve_market_payloads(slug: str) -> list[dict[str, object]]:
     return [payload]
 
 
+def _match_outcome(
+    market_slug: str, payload: Mapping[str, object], outcome: str
+) -> tuple[str, str]:
+    """Resolve *outcome* to its ``(label, token_id)`` within *payload*.
+
+    Matches case-insensitively against the market's outcome labels, plus the
+    common yes/no/y/n aliases (first/second token). Raises ``ValueError`` for
+    an empty or unknown outcome and ``RuntimeError`` for malformed payloads.
+    """
+    token_ids = _parse_string_list(
+        payload.get("clobTokenIds"), "clobTokenIds", market_slug
+    )
+    labels_source = payload.get("shortOutcomes") or payload.get("outcomes")
+    labels = _parse_string_list(labels_source, "outcomes", market_slug)
+
+    if len(token_ids) != len(labels):
+        raise RuntimeError(
+            f"{market_slug}: Polymarket outcomes/token ids length mismatch "
+            f"({len(labels)} labels, {len(token_ids)} token ids)."
+        )
+
+    normalized = outcome.strip().casefold()
+    if not normalized:
+        raise ValueError("Outcome cannot be empty.")
+
+    match_index: int | None = None
+    for idx, label in enumerate(labels):
+        if label.casefold() == normalized:
+            match_index = idx
+            break
+    if match_index is None:
+        alias_index = _OUTCOME_ALIASES.get(normalized)
+        if alias_index is not None and alias_index < len(token_ids):
+            match_index = alias_index
+    if match_index is None:
+        available = ", ".join(labels)
+        raise ValueError(
+            f"{market_slug}: unknown outcome {outcome!r}. "
+            f"Available outcomes: {available}"
+        )
+    return labels[match_index], token_ids[match_index]
+
+
 def _resolve_market_token(slug: str, outcome: str) -> tuple[str, str]:
     """Resolve a market or event slug and outcome label to a tradable token ID."""
     payloads = _resolve_market_payloads(slug)
@@ -248,35 +293,7 @@ def _resolve_market_token(slug: str, outcome: str) -> tuple[str, str]:
             f"{slug}: resolved to {len(payloads)} markets; "
             "use fetch_polymarket_series for event inputs."
         )
-    payload = payloads[0]
-
-    token_ids = _parse_string_list(payload.get("clobTokenIds"), "clobTokenIds", slug)
-    labels_source = payload.get("shortOutcomes") or payload.get("outcomes")
-    labels = _parse_string_list(labels_source, "outcomes", slug)
-
-    if len(token_ids) != len(labels):
-        raise RuntimeError(
-            f"{slug}: Polymarket outcomes/token ids length mismatch "
-            f"({len(labels)} labels, {len(token_ids)} token ids)."
-        )
-
-    normalized = outcome.strip().casefold()
-    if not normalized:
-        raise ValueError("Outcome cannot be empty.")
-
-    for idx, label in enumerate(labels):
-        if label.casefold() == normalized:
-            return label, token_ids[idx]
-
-    aliases = {"yes": 0, "y": 0, "no": 1, "n": 1}
-    alias_idx: int | None = aliases.get(normalized)
-    if alias_idx is not None and alias_idx < len(token_ids):
-        return labels[alias_idx], token_ids[alias_idx]
-
-    available = ", ".join(labels)
-    raise ValueError(
-        f"{slug}: unknown outcome {outcome!r}. Available outcomes: {available}"
-    )
+    return _match_outcome(slug, payloads[0], outcome)
 
 
 def _fetch_price_history(
@@ -370,40 +387,7 @@ def fetch_polymarket_series(
     for slug in slugs:
         for payload in _resolve_market_payloads(slug):
             market_slug = str(payload.get("slug") or slug)
-            token_ids = _parse_string_list(
-                payload.get("clobTokenIds"), "clobTokenIds", market_slug
-            )
-            labels_source = payload.get("shortOutcomes") or payload.get("outcomes")
-            labels = _parse_string_list(labels_source, "outcomes", market_slug)
-            if len(token_ids) != len(labels):
-                raise RuntimeError(
-                    f"{market_slug}: Polymarket outcomes/token ids length mismatch "
-                    f"({len(labels)} labels, {len(token_ids)} token ids)."
-                )
-
-            normalized = outcome.strip().casefold()
-            if not normalized:
-                raise ValueError("Outcome cannot be empty.")
-
-            match_index: int | None = None
-            for idx, label in enumerate(labels):
-                if label.casefold() == normalized:
-                    match_index = idx
-                    break
-            if match_index is None:
-                aliases = {"yes": 0, "y": 0, "no": 1, "n": 1}
-                alias_index = aliases.get(normalized)
-                if alias_index is not None and alias_index < len(token_ids):
-                    match_index = alias_index
-            if match_index is None:
-                available = ", ".join(labels)
-                raise ValueError(
-                    f"{market_slug}: unknown outcome {outcome!r}. "
-                    f"Available outcomes: {available}"
-                )
-
-            label = labels[match_index]
-            token_id = token_ids[match_index]
+            label, token_id = _match_outcome(market_slug, payload, outcome)
             try:
                 series = _fetch_price_history(
                     token_id,
