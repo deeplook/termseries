@@ -41,3 +41,8 @@ Thumbs.db
 
 # Generated documentation
 site/
+
+# Local data and generated artifacts
+data/
+output/
+work/
