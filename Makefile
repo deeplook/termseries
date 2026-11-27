@@ -15,18 +15,18 @@ install:
 	uv sync --all-extras
 
 lint:
-	uv run ruff check src tests
-	uv run mypy src
+	uv run --extra dev ruff check src tests
+	uv run --extra dev --extra browser mypy src
 
 format:
-	uv run ruff format src tests
-	uv run ruff check --fix src tests
+	uv run --extra dev ruff format src tests
+	uv run --extra dev ruff check --fix src tests
 
 test:
-	uv run pytest --cov=src --cov-report=term-missing
+	uv run --extra dev pytest --cov=src --cov-report=term-missing
 
 coverage:
-	uv run pytest --cov=src --cov-report=html --cov-report=term
+	uv run --extra dev pytest --cov=src --cov-report=html --cov-report=term
 
 docs:
 	uv run --extra docs mkdocs serve

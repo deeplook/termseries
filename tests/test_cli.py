@@ -542,6 +542,88 @@ class TestValidators:
         assert "termseries" in result.output
 
 
+class TestPixelSizeOptions:
+    def test_width_infers_height_from_ratio(self) -> None:
+        captured: dict[str, object] = {}
+
+        def render(*args: object, **kwargs: object) -> bytes:
+            captured["ratio"] = args[1]
+            captured.update(kwargs)
+            return _FAKE_PNG
+
+        with (
+            patch("termseries.cli.fetch_yahoo_series", return_value=_FAKE_DATA),
+            patch("termseries.cli._render_png", side_effect=render),
+            patch("termseries.cli._output_png"),
+        ):
+            result = runner.invoke(
+                app, ["--ratio", "16:9", "--width", "1920", "yahoo", "FAKE"]
+            )
+
+        assert result.exit_code == 0, result.output
+        assert captured["figsize"] == (19.2, 10.8)
+        assert captured["ratio"] == (16, 9)
+        assert captured["save_dpi"] == 100
+        assert "pixel_size" not in captured
+
+    def test_height_infers_width_from_ratio(self) -> None:
+        captured: dict[str, object] = {}
+
+        def render(*args: object, **kwargs: object) -> bytes:
+            captured.update(kwargs)
+            return _FAKE_PNG
+
+        with (
+            patch("termseries.cli.fetch_yahoo_series", return_value=_FAKE_DATA),
+            patch("termseries.cli._render_png", side_effect=render),
+            patch("termseries.cli._output_png"),
+        ):
+            result = runner.invoke(
+                app, ["--ratio", "16:9", "--height", "1080", "yahoo", "FAKE"]
+            )
+
+        assert result.exit_code == 0, result.output
+        assert captured["figsize"] == (19.2, 10.8)
+        assert captured["save_dpi"] == 100
+
+    def test_both_dimensions_allow_custom_ratio_without_ratio_option(self) -> None:
+        captured: dict[str, object] = {}
+
+        def render(*args: object, **kwargs: object) -> bytes:
+            captured["ratio"] = args[1]
+            captured.update(kwargs)
+            return _FAKE_PNG
+
+        with (
+            patch("termseries.cli.fetch_yahoo_series", return_value=_FAKE_DATA),
+            patch("termseries.cli._render_png", side_effect=render),
+            patch("termseries.cli._output_png"),
+        ):
+            result = runner.invoke(
+                app,
+                ["--width", "1920", "--height", "1080", "yahoo", "FAKE"],
+            )
+
+        assert result.exit_code == 0, result.output
+        assert captured["figsize"] == (19.2, 10.8)
+        assert captured["ratio"] == (16, 9)
+
+    def test_explicit_ratio_rejects_conflicting_dimensions(self) -> None:
+        result = runner.invoke(
+            app,
+            ["--ratio", "16:9", "--width", "1920", "--height", "1200", "yahoo", "FAKE"],
+        )
+        assert result.exit_code != 0
+        assert "do not match --ratio" in result.output
+
+    def test_pixel_dimensions_are_rejected_with_interactive(self) -> None:
+        result = runner.invoke(
+            app, ["--width", "1920", "--interactive", "yahoo", "FAKE"]
+        )
+        assert result.exit_code != 0
+        assert "cannot be used with --interactive" in result.output
+
+
 class TestTimeRangeOptions:
     def test_last_is_the_canonical_rolling_window_option(self) -> None:
         with (

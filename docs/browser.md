@@ -142,6 +142,7 @@ Arguments and keyword options for `render_html`:
 | `html_fragment=False` | Full HTML document by default; `True` returns embeddable markup and scripts |
 | `ratio` (required) | `(width, height)` aspect-ratio tuple; passed as the second argument or by keyword |
 | `fit=False` | `True` sizes the chart to 90% of the viewport height |
+| `pixel_size=None` | Optional `(width, height)` pair of explicit CSS pixel dimensions; overrides responsive sizing |
 | `mode="absolute"` | `absolute`, `indexed`, `log`, `drawdown`, `returns`, `relative`, `cumulative`, `delta`, or `seasonal` |
 | `theme="auto"` | `light`, `dark`, or the browser's color preference when loaded |
 | `tz="UTC"` | `UTC`, `local`, or an IANA zone such as `America/New_York` |
@@ -160,9 +161,11 @@ the table describe the other defaults. `--ratio fit` on the CLI maps to `fit=Tru
 Width is responsive. A fragment's height follows its containing element's width
 according to `ratio`, with a minimum of 240 pixels. Full-page output uses viewport
 width for the ratio, a 320-pixel minimum, and an 85%-of-viewport-height preferred
-cap. `fit=True` takes precedence. Exact pixel dimensions, arbitrary background
-colors, and transparency are not exposed by `render_html` or the CLI; use the
-light/dark themes for supported backgrounds.
+cap. `fit=True` takes precedence unless `pixel_size` is set. Use
+`pixel_size=(1920, 1080)` in Python or `--width 1920 --height 1080` on the CLI for
+explicit dimensions. If one CLI dimension is omitted, the other is inferred from
+`--ratio` (4:1 by default). Arbitrary background colors and transparency are not
+exposed; use the light/dark themes for supported backgrounds.
 
 With `tz="local"`, the generating machine's IANA zone is stored in the chart so
 viewing it elsewhere does not change its interpretation. Tick labels adapt to

@@ -30,7 +30,7 @@ repos:
         require_serial: true
       - id: mypy
         name: mypy
-        entry: uv run mypy src
+        entry: uv run --extra dev --extra browser mypy src
         language: system
         pass_filenames: false
         types: [python]

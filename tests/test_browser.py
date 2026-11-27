@@ -93,6 +93,13 @@ def test_html_is_self_contained_and_escapes_labels() -> None:
     assert "plotly_relayout" in html
 
 
+def test_html_uses_explicit_pixel_dimensions() -> None:
+    pytest.importorskip("plotly")
+    html = render_html(DATA, (16, 9), "1d", pixel_size=(1920, 1080))
+    assert "width:1920px" in html
+    assert "height:1080px" in html
+
+
 @pytest.mark.parametrize(
     "options",
     [
@@ -112,11 +119,25 @@ def test_cli_html_stdout() -> None:
     pytest.importorskip("plotly")
     with patch("termseries.cli.fetch_yahoo_series", return_value=DATA):
         result = CliRunner().invoke(
-            app, ["--backend", "plotly", "--output", "-", "yahoo", "FAKE"]
+            app,
+            [
+                "--backend",
+                "plotly",
+                "--width",
+                "1920",
+                "--height",
+                "1080",
+                "--output",
+                "-",
+                "yahoo",
+                "FAKE",
+            ],
         )
     assert result.exit_code == 0, result.output
     assert result.stdout.startswith("<html>")
     assert "Fetching" not in result.stdout
+    assert "width:1920px" in result.stdout
+    assert "height:1080px" in result.stdout
 
 
 def test_output_file_and_failed_open(
