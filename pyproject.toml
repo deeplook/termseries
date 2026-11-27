@@ -62,7 +62,8 @@ dependencies = [
     "PyYAML>=6.0",
     "requests>=2.31",
     "textual>=7.5.0",
-    "textual-image",
+    "textual-image<0.13.0; python_version < '3.12'",
+    "textual-image>=0.13.0; python_version >= '3.12'",
     "typer>=0.21.1",
     "tzdata; sys_platform == 'win32'",
 ]
