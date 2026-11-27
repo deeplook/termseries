@@ -306,6 +306,7 @@ def render_html(
 
     Set ``html_fragment=True`` to omit document wrappers and size the chart
     relative to its host container. ``fit=True`` uses viewport height instead.
+    ``pixel_size=(width, height)`` sets explicit CSS pixel dimensions.
     Other keyword options are forwarded to :func:`build_figure`, including
     mode, theme, tz, title, units, line style, legend and initial time bounds.
 
@@ -314,6 +315,7 @@ def render_html(
     """
     html_fragment = options.pop("html_fragment", False)
     fit = options.pop("fit", False)
+    pixel_size = options.pop("pixel_size", None)
     fig = build_figure(series, ratio, period_label, **options)
     script = _TICKS
     if options.get("theme", "auto") == "auto":
@@ -322,17 +324,21 @@ const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 if (dark) Plotly.relayout(chart, {paper_bgcolor: 'black',
   plot_bgcolor: 'black', 'font.color': 'white'});
 """
-    height = (
-        "90vh" if fit else f"max(320px, min(85vh, {100 * ratio[1] / ratio[0]:g}vw))"
-    )
-    if html_fragment and not fit:
+    if pixel_size is not None:
+        width, height = (f"{dimension}px" for dimension in pixel_size)
+    else:
+        width = "100%"
+        height = (
+            "90vh" if fit else f"max(320px, min(85vh, {100 * ratio[1] / ratio[0]:g}vw))"
+        )
+    if html_fragment and not fit and pixel_size is None:
         # Container-query units size the embedded chart relative to its host.
         height = f"max(240px, {100 * ratio[1] / ratio[0]:g}cqw)"
     html = str(
         fig.to_html(
             full_html=not html_fragment,
             include_plotlyjs=True,
-            default_width="100%",
+            default_width=width,
             default_height=height,
             config={"responsive": True, "displaylogo": False},
             post_script=script,

@@ -233,7 +233,8 @@ def _render_png(
     crowded_legend = show_legend and legend_placement == "outside"
     if show_legend and legend_placement == "outside":
         legend_cols = 2
-        height_in += 0.45 * legend_rows + 0.5
+        if figsize is None:
+            height_in += 0.45 * legend_rows + 0.5
     if color_cycle:
         cmap = matplotlib.colormaps[color_cycle]
         plt.rcParams["axes.prop_cycle"] = cycler(
@@ -501,7 +502,7 @@ def _render_png(
             _save_dpi = px_width / width_in if px_width else "figure"
         else:
             _save_dpi = "figure"
-        if crowded_legend and legend is not None:
+        if crowded_legend and legend is not None and save_dpi is None:
             # The fixed height/margin heuristics above are an estimate; grow the
             # canvas to whatever the legend actually needs instead of clipping it.
             fig.savefig(

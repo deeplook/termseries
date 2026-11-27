@@ -47,6 +47,7 @@ def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "SSH_CLIENT",
         "COLORFGBG",
         "ITERM_PROFILE",
+        "NO_COLOR",
         "WAYLAND_DISPLAY",
     ):
         monkeypatch.delenv(var, raising=False)

@@ -269,6 +269,17 @@ class TestRenderPng:
         assert w == 1600  # 8in * 200dpi
         assert h == 800  # 4in * 200dpi
 
+    def test_explicit_pixel_size_is_exact(self) -> None:
+        series = {"A": make_series()}
+        png = _render_png(
+            series,
+            (16, 9),
+            "7d",
+            figsize=(19.2, 10.8),
+            save_dpi=100,
+        )
+        assert _png_dimensions(png) == (1920, 1080)
+
     def test_color_cycle(self) -> None:
         series = {"A": make_series()}
         png = _render_png(series, (4, 1), "7d", color_cycle="Dark2")

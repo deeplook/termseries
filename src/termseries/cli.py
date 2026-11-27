@@ -7,6 +7,7 @@ import sys
 from collections.abc import Callable
 from datetime import datetime, timezone
 from functools import partial
+from math import gcd
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -177,6 +178,10 @@ def _run_source(
                 )
             data = wrapped
         r = opts["ratio"] or (4, 1)
+        if opts["pixel_size"] is not None and opts["ratio_option"] in (None, "fit"):
+            width_px, height_px = opts["pixel_size"]
+            divisor = gcd(width_px, height_px)
+            r = (width_px // divisor, height_px // divisor)
         render_kwargs: dict[str, Any] = {}
         if value_unit is not None:
             render_kwargs["value_unit"] = value_unit
@@ -208,13 +213,15 @@ def _run_source(
         if opts["backend"] == "plotly":
             from termseries.browser import output_html, render_html
 
+            if opts["pixel_size"] is not None:
+                render_kwargs["pixel_size"] = opts["pixel_size"]
             html = render_html(
                 data,
                 r,
                 display_period,
                 mode=opts["mode"],
                 color_cycle=opts["colors"],
-                fit=opts["ratio"] is None,
+                fit=opts["ratio"] is None and opts["pixel_size"] is None,
                 html_fragment=opts["html_fragment"],
                 tz=opts["tz"],
                 line_style=opts["line_style"],
@@ -231,6 +238,10 @@ def _run_source(
                 open_browser=opts["open_browser"],
             )
             return
+        if opts["pixel_size"] is not None:
+            width_px, height_px = opts["pixel_size"]
+            render_kwargs["figsize"] = (width_px / 100, height_px / 100)
+            render_kwargs["save_dpi"] = 100
         png = _render_png(
             data,
             r,
@@ -267,6 +278,28 @@ def _validate_period(value: str | None) -> str | None:
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from exc
     return value
+
+
+def _resolve_pixel_size(
+    ratio: tuple[int, int] | None,
+    width: int | None,
+    height: int | None,
+) -> tuple[int, int] | None:
+    """Resolve requested pixel dimensions, using the selected chart ratio."""
+    if width is None and height is None:
+        return None
+    ratio_w, ratio_h = ratio or (4, 1)
+    if width is None:
+        assert height is not None
+        width = max(1, round(height * ratio_w / ratio_h))
+    elif height is None:
+        height = max(1, round(width * ratio_h / ratio_w))
+    elif ratio is not None and abs(width / height - ratio_w / ratio_h) > 0.01:
+        raise typer.BadParameter(
+            "--width and --height do not match --ratio; omit --ratio to set both "
+            "dimensions."
+        )
+    return width, height
 
 
 def _validate_first(value: str | None) -> str | None:
@@ -473,6 +506,18 @@ def main(
     ratio: Annotated[
         str | None, typer.Option(help='Aspect ratio "W:H" or "fit"')
     ] = None,
+    width: Annotated[
+        int | None,
+        typer.Option(
+            min=1, help="Output width in pixels (not available with --interactive)"
+        ),
+    ] = None,
+    height: Annotated[
+        int | None,
+        typer.Option(
+            min=1, help="Output height in pixels (not available with --interactive)"
+        ),
+    ] = None,
     mode: Annotated[Mode, typer.Option(help="Chart mode")] = Mode.absolute,
     cycle: Annotated[
         str | None,
@@ -545,6 +590,8 @@ def main(
     ] = None,
 ) -> None:
     ctx.ensure_object(dict)
+    if interactive and (width is not None or height is not None):
+        raise typer.BadParameter("--width/--height cannot be used with --interactive.")
     ctx.obj["backend"] = backend.value
     ctx.obj["html_fragment"] = html_fragment
     ctx.obj["open_browser"] = open_browser
@@ -553,6 +600,14 @@ def main(
         None
         if effective_ratio.strip().lower() == "fit"
         else _parse_ratio(effective_ratio)
+    )
+    ctx.obj["ratio_option"] = ratio.strip().lower() if ratio is not None else None
+    ctx.obj["pixel_size"] = _resolve_pixel_size(
+        _parse_ratio(ratio)
+        if ratio is not None and ratio.strip().lower() != "fit"
+        else None,
+        width,
+        height,
     )
     ctx.obj["mode"] = mode.value
     if mode == Mode.seasonal and cycle is None:

@@ -16,6 +16,7 @@ termseries csv --help
 | `--html-fragment` | Export embeddable markup and scripts; requires `--backend plotly` |
 | `--open` | Open the saved browser chart; requires file output and `--backend plotly` |
 | `--ratio W:H` | Figure aspect ratio (default: 4:1); `fit` fills the terminal or uses viewport height for browser output |
+| `--width PX` / `--height PX` | One-shot PNG/HTML output size in pixels; unavailable with `--interactive`. Specify either dimension to infer the other from `--ratio` (default: 4:1), or both for an exact size. |
 | `--theme` | `light`, `dark`, or `auto` (terminal detection for PNG; browser preference for HTML) |
 | `--output` | `auto`, `inline` (PNG only), `-` (stdout), or a file path |
 | `--mode` | Chart mode: absolute, indexed, log, drawdown, returns, relative, cumulative, delta, seasonal |

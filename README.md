@@ -48,6 +48,12 @@ termseries --backend plotly --mode indexed --ratio 16:9 --theme light \
   --output stocks.html --open yahoo --last 1y TSLA NVDA
 ```
 
+Chart dimensions can be selected explicitly with `--width` and `--height`:
+
+```sh
+termseries --width 1920 --height 1080 --output chart.png yahoo TSLA AAPL MSFT
+```
+
 Global options go before the source command; source-specific options go after it.
 Use `termseries --help` or `termseries SOURCE --help` for the CLI reference.
 

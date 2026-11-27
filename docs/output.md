@@ -32,6 +32,16 @@ This is especially useful inside tmux or other multiplexers where terminal detec
 termseries --output inline --protocol iterm2 yahoo TSLA
 ```
 
+Set output dimensions in pixels with `--width` and `--height`. If you provide
+only one dimension, the CLI infers the other using `--ratio` (4:1 by default).
+If you provide both, they define the size; when `--ratio` is also explicit,
+the dimensions must match it. These options apply to one-shot PNG and HTML output;
+the interactive TUI sizes charts to the terminal instead.
+
+```sh
+termseries --width 1920 --height 1080 --output chart.png yahoo TSLA AAPL MSFT
+```
+
 Both options can be persisted in `termseries.env`:
 
 ```ini
@@ -49,6 +59,9 @@ named `.html` file; `--output report.html` writes an explicit path; `--output -`
 writes UTF-8 HTML to stdout. `--open` opens a saved file. `--html-fragment` exports
 markup and scripts for an existing document. Inline PNG protocols and clipboard
 copy are not supported by this backend.
+
+For Plotly HTML, `--width` and `--height` set the chart's CSS pixel dimensions.
+If only one is provided, the other is inferred using `--ratio`.
 
 See [Browser charts and Python](browser.md) for embedding, size/theme settings,
 and the distinction between browser snapshots and the live terminal UI.
