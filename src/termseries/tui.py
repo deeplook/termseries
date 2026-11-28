@@ -34,6 +34,8 @@ def _build_app(
     ratio: tuple[int, int] | None = None,
     mode: str | None = None,
     cycle: str | None = None,
+    align: dict[str, datetime] | None = None,
+    aligned_values: str = "indexed",
     ridge_values: str = "raw",
     ridge_layout: str = "stacked",
     colors: str | None = None,
@@ -363,6 +365,7 @@ def _build_app(
                     "delta",
                     "seasonal",
                     "ridge",
+                    "aligned",
                 ]
                 s_mode = Select.from_values(modes, prompt="Mode", allow_blank=True)
                 s_mode.value = mode if mode and mode in modes else "absolute"
@@ -520,6 +523,8 @@ def _build_app(
                     xlim=xlim,
                     theme=theme,
                     save_dpi=_save_dpi,
+                    align=align,
+                    aligned_values=aligned_values,
                     ridge_values=ridge_values,
                     ridge_layout=ridge_layout,
                     cycle=cycle,
@@ -837,6 +842,8 @@ def _run_interactive(
     ratio: tuple[int, int] | None = None,
     mode: str | None = None,
     cycle: str | None = None,
+    align: dict[str, datetime] | None = None,
+    aligned_values: str = "indexed",
     ridge_values: str = "raw",
     ridge_layout: str = "stacked",
     colors: str | None = None,
@@ -862,6 +869,8 @@ def _run_interactive(
         ratio=ratio,
         mode=mode,
         cycle=cycle,
+        align=align,
+        aligned_values=aligned_values,
         ridge_values=ridge_values,
         ridge_layout=ridge_layout,
         colors=colors,

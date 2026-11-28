@@ -44,6 +44,8 @@ def build_figure(
     xlim: tuple[datetime, datetime] | None = None,
     cycle: str | None = None,
     cycle_count: int | None = None,
+    align: dict[str, datetime] | None = None,
+    aligned_values: str = "indexed",
     ridge_values: str = "raw",
     ridge_layout: str = "stacked",
 ) -> Any:
@@ -56,6 +58,48 @@ def build_figure(
 
         tz = get_localzone_name()
     target_tz = resolve_tz(tz)
+    if mode == "aligned":
+        from termseries.aligned import align_series
+
+        aligned = align_series(series, align, aligned_values)
+        fig = go.Figure()
+        from matplotlib import colormaps
+        from matplotlib.colors import to_hex
+
+        palette = colormaps[color_cycle]
+        for index, (name, (elapsed, observations)) in enumerate(aligned.items()):
+            fig.add_trace(
+                go.Scatter(
+                    x=elapsed,
+                    y=[v if math.isfinite(v) else None for v in observations],
+                    name=escape(name),
+                    mode="lines",
+                    connectgaps=False,
+                    line={
+                        "color": to_hex(palette(index % palette.N)),
+                        "shape": {
+                            "linear": "linear",
+                            "step-pre": "vh",
+                            "step-post": "hv",
+                            "step-mid": "hvh",
+                        }[line_style],
+                    },
+                    hovertemplate="Day %{x:.3f}<br>%{y}<extra>%{fullData.name}</extra>",
+                )
+            )
+        fig.add_vline(x=0, line_dash="dot")
+        fig.update_layout(
+            title=escape(title if title is not None else f"Aligned ({period_label})"),
+            template="plotly_dark" if theme == "dark" else "plotly_white",
+            showlegend=show_legend,
+            xaxis={"title": "Days since event", "type": "linear"},
+            yaxis={
+                "title": "Index (event = 100)"
+                if aligned_values == "indexed"
+                else escape(value_unit)
+            },
+        )
+        return fig
     if mode == "ridge":
         from termseries.ridge import densities
 
@@ -371,7 +415,7 @@ def render_html(
     fit = options.pop("fit", False)
     pixel_size = options.pop("pixel_size", None)
     fig = build_figure(series, ratio, period_label, **options)
-    script = "" if options.get("mode") == "ridge" else _TICKS
+    script = "" if options.get("mode") in ("ridge", "aligned") else _TICKS
     if options.get("theme", "auto") == "auto":
         script += """
 const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;

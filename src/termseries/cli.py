@@ -124,6 +124,8 @@ def _run_source(
             ratio=opts["ratio"],
             mode=opts["mode"],
             cycle=opts["cycle"],
+            align=opts["align"],
+            aligned_values=opts["aligned_values"],
             ridge_values=opts["ridge_values"],
             ridge_layout=opts["ridge_layout"],
             legend=opts["legend"],
@@ -185,6 +187,10 @@ def _run_source(
             divisor = gcd(width_px, height_px)
             r = (width_px // divisor, height_px // divisor)
         render_kwargs: dict[str, Any] = {}
+        if opts["mode"] == "aligned":
+            render_kwargs.update(
+                align=opts["align"], aligned_values=opts["aligned_values"]
+            )
         if opts["mode"] == "ridge":
             render_kwargs.update(
                 cycle=opts["cycle"],
@@ -549,6 +555,16 @@ def main(
     mode: Annotated[
         Mode, typer.Option(help="Chart mode", rich_help_panel="Chart")
     ] = Mode.absolute,
+    align: Annotated[
+        list[str] | None,
+        typer.Option(
+            help="Event timestamp: SERIES=ISO_TIMESTAMP (repeat for every series)"
+        ),
+    ] = None,
+    aligned_values: Annotated[
+        str | None,
+        typer.Option(help="Aligned values: raw or indexed (default indexed)"),
+    ] = None,
     ridge_values: Annotated[
         str | None, typer.Option(help="Ridge values: raw, returns, delta")
     ] = None,
@@ -681,6 +697,25 @@ def main(
         height,
     )
     ctx.obj["mode"] = mode.value
+    if (align or aligned_values is not None) and mode != Mode.aligned:
+        raise typer.BadParameter("--align and --aligned-values require --mode aligned.")
+    if aligned_values not in (None, "raw", "indexed"):
+        raise typer.BadParameter("--aligned-values must be raw or indexed.")
+    events = {}
+    for entry in align or []:
+        name, separator, timestamp = entry.rpartition("=")
+        if not separator or not name or name in events:
+            raise typer.BadParameter(
+                "--align requires unique SERIES=ISO_TIMESTAMP entries."
+            )
+        try:
+            events[name] = parse_time_bound(
+                timestamp, now=datetime.now(timezone.utc), tz=resolve_tz(tz)
+            )
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc)) from exc
+    ctx.obj["align"] = events
+    ctx.obj["aligned_values"] = aligned_values or "indexed"
     if mode in (Mode.seasonal, Mode.ridge) and cycle is None:
         cycle = "year"
     if cycle is not None and mode not in (Mode.seasonal, Mode.ridge):

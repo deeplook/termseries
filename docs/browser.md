@@ -143,7 +143,7 @@ Arguments and keyword options for `render_html`:
 | `ratio` (required) | `(width, height)` aspect-ratio tuple; passed as the second argument or by keyword |
 | `fit=False` | `True` sizes the chart to 90% of the viewport height |
 | `pixel_size=None` | Optional `(width, height)` pair of explicit CSS pixel dimensions; overrides responsive sizing |
-| `mode="absolute"` | `absolute`, `indexed`, `log`, `drawdown`, `returns`, `relative`, `cumulative`, `delta`, `seasonal`, or `ridge` |
+| `mode="absolute"` | `absolute`, `indexed`, `log`, `drawdown`, `returns`, `relative`, `cumulative`, `delta`, `seasonal`, `ridge`, or `aligned` |
 | `theme="auto"` | `light`, `dark`, or the browser's color preference when loaded |
 | `tz="UTC"` | `UTC`, `local`, or an IANA zone such as `America/New_York` |
 | `value_unit="USD"` | Unit label for values; percentage modes and relative mode supply their own unit |
@@ -241,3 +241,15 @@ fig = build_figure(
 
 See [Ridge distributions](modes.md#ridge-distributions) for normalization and
 missing-value behavior.
+
+For event alignment, pass original timestamped observations and optionally a
+mapping of exact series names to timezone-aware event datetimes:
+
+```python
+fig = build_figure(data, (4, 2), "5y", mode="aligned", aligned_values="indexed")
+# Explicit events: add align={"TSLA": datetime(...), "NVDA": datetime(...)}.
+```
+
+Omitting `align` starts each series at its first finite observation. Use
+`aligned_values="raw"` to retain original units. The renderer computes elapsed
+UTC days itself; do not apply seasonal wrapping first.

@@ -178,6 +178,8 @@ def _render_png(
     save_dpi: float | None = None,
     cycle: str | None = None,
     cycle_count: int | None = None,
+    align: dict[str, datetime] | None = None,
+    aligned_values: str = "indexed",
     ridge_values: str = "raw",
     ridge_layout: str = "stacked",
     title: str | None = None,
@@ -248,6 +250,32 @@ def _render_png(
         figsize=(width_in, height_in), constrained_layout=not crowded_legend
     )
     try:
+        if mode == "aligned":
+            from termseries.aligned import align_series
+
+            aligned = align_series(series, align, aligned_values)
+            for name, (elapsed, observations) in aligned.items():
+                ax.plot(
+                    elapsed,
+                    observations,
+                    label=display_names[name],
+                    drawstyle={
+                        "step-pre": "steps-pre",
+                        "step-post": "steps-post",
+                        "step-mid": "steps-mid",
+                    }.get(line_style, "default"),
+                )
+            ax.axvline(0, color="gray", linestyle=":", linewidth=1)
+            ax.set_xlabel("Days since event")
+            ax.set_ylabel(
+                "Index (event = 100)" if aligned_values == "indexed" else value_unit
+            )
+            ax.set_title(title if title is not None else f"Aligned ({period_label})")
+            if show_legend:
+                ax.legend()
+            buf = BytesIO()
+            fig.savefig(buf, format="png", dpi=save_dpi or "figure")
+            return buf.getvalue()
         if mode == "ridge":
             from termseries.ridge import densities
 

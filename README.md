@@ -60,7 +60,7 @@ Use `termseries --help` or `termseries SOURCE --help` for the CLI reference.
 ## What it supports
 
 - Five sources: Yahoo Finance, Polymarket, Home Assistant, Obsidian and CSV.
-- Absolute, indexed, log, drawdown, returns, relative, cumulative, delta, seasonal and ridge charts.
+- Absolute, indexed, log, drawdown, returns, relative, cumulative, delta, seasonal, ridge and event-aligned charts.
 - Missing-interval line breaks, step styles, timezone display and flexible time ranges.
 - Inline terminal graphics, PNG files and a Textual UI with reload controls.
 - Optional interactive HTML, embeddable fragments and direct Python rendering.
@@ -73,6 +73,11 @@ termseries --mode ridge --cycle quarter --ridge-values returns --ridge-layout ov
 
 Ridge defaults to raw values and a separate row per series and period. See
 [Ridge distributions](docs/modes.md#ridge-distributions) for both parameters.
+
+Compare series from their own first observations with
+`termseries --mode aligned yahoo TSLA NVDA --last 5y`, or provide explicit events
+with repeated `--align SERIES=TIMESTAMP` options. See
+[Event-aligned comparisons](docs/modes.md#event-aligned-comparisons).
 
 ## Documentation
 

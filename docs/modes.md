@@ -14,6 +14,7 @@ source command. Data must have a meaningful baseline and unit for the chosen mod
 | `cumulative` | Running sum of values |
 | `delta` | Difference from the preceding observation |
 | `seasonal` | Cycles overlaid on a shared reference window |
+| `aligned` | Series re-anchored to individual event timestamps |
 | `ridge` | Peak-normalized value distributions stacked by period |
 
 ```sh
@@ -79,3 +80,30 @@ Curves use Gaussian kernel density estimates on a shared value axis, with each
 curve normalized to its own peak. Heights compare shapes, not sample counts or
 probability density magnitudes. Partial periods and singleton groups are kept;
 constant groups use a small fallback bandwidth. Each observation has equal weight.
+
+## Event-aligned comparisons
+
+`--mode aligned` gives each series its own day zero. With no `--align` options,
+this is the first finite observation in the selected data range. Values default
+to an index of 100 at that observation:
+
+```sh
+termseries --mode aligned yahoo TSLA NVDA --last 5y
+termseries --mode aligned --align TSLA=2010-06-29 --align NVDA=1999-01-22 yahoo TSLA NVDA --last max
+termseries --mode aligned --aligned-values raw csv readings.csv --last auto
+```
+
+`--aligned-values raw|indexed` selects original units or event-indexed values
+(default `indexed`). Repeat `--align SERIES=TIMESTAMP` for every plotted series
+when supplying explicit events. Names must match the data series keys exactly;
+unknown, duplicate, or incomplete mappings are rejected. Naive timestamps use
+`--tz`; date-only timestamps mean midnight. Events do not change the fetched time
+range, so request a range that includes the desired observations.
+
+The x-axis shows elapsed UTC days, including fractional days and negative values
+before the event. Indexed values use the first finite observation at or after the
+event as 100, with no interpolation. A zero baseline or absence of a finite
+observation at or after the event produces an error; raw mode has no baseline
+requirement. Missing values remain gaps. Automatic starts are recomputed when the
+selected range changes. Terminal, TUI, and Plotly charts support aligned mode;
+`--align` and `--aligned-values` apply only to this mode.

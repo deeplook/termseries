@@ -24,6 +24,7 @@ class Mode(str, Enum):
     delta = "delta"
     seasonal = "seasonal"
     ridge = "ridge"
+    aligned = "aligned"
 
 
 class ColorCycle(str, Enum):
