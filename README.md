@@ -60,7 +60,7 @@ Use `termseries --help` or `termseries SOURCE --help` for the CLI reference.
 ## What it supports
 
 - Five sources: Yahoo Finance, Polymarket, Home Assistant, Obsidian and CSV.
-- Absolute, indexed, log, drawdown, returns, relative, cumulative, delta, seasonal, ridge and event-aligned charts.
+- Absolute, indexed, log, drawdown, returns, relative, cumulative, delta, seasonal, ridge, event-aligned and rank charts.
 - Missing-interval line breaks, step styles, timezone display and flexible time ranges.
 - Inline terminal graphics, PNG files and a Textual UI with reload controls.
 - Optional interactive HTML, embeddable fragments and direct Python rendering.
@@ -78,6 +78,9 @@ Compare series from their own first observations with
 `termseries --mode aligned yahoo TSLA NVDA --last 5y`, or provide explicit events
 with repeated `--align SERIES=TIMESTAMP` options. See
 [Event-aligned comparisons](docs/modes.md#event-aligned-comparisons).
+
+Compare positions over time with `termseries --mode rank yahoo TSLA NVDA AAPL --last 1y`.
+[Rank comparisons](docs/modes.md#rank-comparisons) explains tie lanes and missing data.
 
 ## Documentation
 

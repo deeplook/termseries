@@ -143,7 +143,7 @@ Arguments and keyword options for `render_html`:
 | `ratio` (required) | `(width, height)` aspect-ratio tuple; passed as the second argument or by keyword |
 | `fit=False` | `True` sizes the chart to 90% of the viewport height |
 | `pixel_size=None` | Optional `(width, height)` pair of explicit CSS pixel dimensions; overrides responsive sizing |
-| `mode="absolute"` | `absolute`, `indexed`, `log`, `drawdown`, `returns`, `relative`, `cumulative`, `delta`, `seasonal`, `ridge`, or `aligned` |
+| `mode="absolute"` | `absolute`, `indexed`, `log`, `drawdown`, `returns`, `relative`, `cumulative`, `delta`, `seasonal`, `ridge`, `aligned`, or `rank` |
 | `theme="auto"` | `light`, `dark`, or the browser's color preference when loaded |
 | `tz="UTC"` | `UTC`, `local`, or an IANA zone such as `America/New_York` |
 | `value_unit="USD"` | Unit label for values; percentage modes and relative mode supply their own unit |
@@ -253,3 +253,13 @@ fig = build_figure(data, (4, 2), "5y", mode="aligned", aligned_values="indexed")
 Omitting `align` starts each series at its first finite observation. Use
 `aligned_values="raw"` to retain original units. The renderer selects elapsed-time axis units automatically (seconds through
 years; months and years use fixed Gregorian average lengths); do not apply seasonal wrapping first.
+
+Use `mode="rank"` with original timestamped series for rank comparisons. The
+renderer computes cross-series ranks, honors `line_style` for sloped or stepped connections, and uses
+alternating colors on shared segments for ties. Hover reports integer ranks rather than display styling. See [Rank comparisons](modes.md#rank-comparisons).
+
+For rank mode, `rank_ties="curved"` fans shared connections into parallel curves
+that meet at observation points. The default `rank_ties="dashed"` alternates colors.
+
+Rank charts accept `rank_one="top"` (default) or `rank_one="bottom"` to select
+the position of rank 1 without changing computed ranks.

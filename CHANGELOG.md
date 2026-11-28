@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `--mode rank` displays highest-first competition ranks with `--rank-one top|bottom` axis orientation, selectable sloped or stepped lines and alternating colored segments for tied series, with an optional `--rank-ties curved` fan of parallel connections, preserving each series identity on shared rank segments in terminal, TUI, and Plotly charts
 - `--mode aligned` compares series with automatic elapsed-time axis units from their first finite observations or explicit `--align SERIES=TIMESTAMP` events, with `--aligned-values raw|indexed` (default `indexed`), in terminal, TUI, and Plotly charts
 - `--mode ridge` plots translucent, vertically offset density curves per period in terminal, TUI, and Plotly charts. `--cycle year|quarter|<duration>` defaults to `year`; `--ridge-values raw|returns|delta` selects observations or changes (default `raw`), and `--ridge-layout stacked|overlay` selects separate series-period rows or series overlaid within each period (default `stacked`). Curves are normalized to their own peaks
 - `--width` and `--height` options set explicit pixel dimensions for rendered charts, with the missing dimension inferred from the selected aspect ratio

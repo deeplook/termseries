@@ -180,6 +180,8 @@ def _render_png(
     cycle_count: int | None = None,
     align: dict[str, datetime] | None = None,
     aligned_values: str = "indexed",
+    rank_ties: str = "dashed",
+    rank_one: str = "top",
     ridge_values: str = "raw",
     ridge_layout: str = "stacked",
     title: str | None = None,
@@ -250,6 +252,65 @@ def _render_png(
         figsize=(width_in, height_in), constrained_layout=not crowded_legend
     )
     try:
+        if mode == "rank":
+            from termseries.rank import rank_segments, rank_series
+
+            if rank_one not in ("top", "bottom"):
+                raise ValueError("Rank one must be top or bottom.")
+            ranked = rank_series(series)
+            segments = rank_segments(ranked, line_style, rank_ties)
+            for index, (name, (rank_times, ranks, _)) in enumerate(ranked.items()):
+                rank_marker = ("o", "s", "^", "D", "v", "P", "X")[index % 7]
+                (line,) = ax.plot(
+                    rank_times,  # type: ignore[arg-type]
+                    ranks,
+                    label=display_names[name],
+                    linestyle="none",
+                    marker=rank_marker,
+                    markersize=8 + 2 * (len(series) - index),
+                    markerfacecolor="none",
+                    markeredgewidth=1.2,
+                )
+                for start, low, end, high in segments[name]:
+                    ax.plot(
+                        [start, end],  # type: ignore[arg-type]
+                        [low, high],
+                        color=line.get_color(),
+                        linewidth=2,
+                    )
+            ax.set_yticks(range(1, len(series) + 1))
+            ax.set_ylim(
+                *(
+                    (len(series) + 0.4, 0.6)
+                    if rank_one == "top"
+                    else (0.6, len(series) + 0.4)
+                )
+            )
+            ax.set_axisbelow(True)
+            ax.grid(False, axis="both", which="both")
+            ax.grid(
+                True, axis="y", which="major", color="gray", alpha=0.22, linewidth=0.7
+            )
+            for spine in ax.spines.values():
+                spine.set_visible(False)
+            ax.tick_params(axis="both", which="both", length=0, labelsize=10)
+            ax.tick_params(axis="x", labelbottom=True)
+            ax.tick_params(axis="y", labelleft=True)
+            ax.set_ylabel("Rank (1 = highest)")
+            ax.set_xlabel(f"Time ({tz})")
+            locator = mdates.AutoDateLocator(tz=target_tz)  # type: ignore[no-untyped-call]
+            ax.xaxis.set_major_locator(locator)
+            ax.xaxis.set_major_formatter(
+                mdates.ConciseDateFormatter(locator, tz=target_tz)  # type: ignore[no-untyped-call]
+            )
+            if xlim is not None:
+                ax.set_xlim(*xlim)  # type: ignore[arg-type]
+            ax.set_title(title if title is not None else f"Rank ({period_label})")
+            if show_legend:
+                ax.legend()
+            buf = BytesIO()
+            fig.savefig(buf, format="png", dpi=save_dpi or "figure")
+            return buf.getvalue()
         if mode == "aligned":
             from termseries.aligned import align_series, elapsed_unit
 

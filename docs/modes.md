@@ -14,6 +14,7 @@ source command. Data must have a meaningful baseline and unit for the chosen mod
 | `cumulative` | Running sum of values |
 | `delta` | Difference from the preceding observation |
 | `seasonal` | Cycles overlaid on a shared reference window |
+| `rank` | Competition rank over time, highest value first; ties share alternating colored segments |
 | `aligned` | Series re-anchored to individual event timestamps |
 | `ridge` | Peak-normalized value distributions stacked by period |
 
@@ -110,3 +111,53 @@ observation at or after the event produces an error; raw mode has no baseline
 requirement. Missing values remain gaps. Automatic starts are recomputed when the
 selected range changes. Terminal, TUI, and Plotly charts support aligned mode;
 `--align` and `--aligned-values` apply only to this mode.
+
+## Rank comparisons
+
+```sh
+termseries --mode rank yahoo TSLA NVDA AAPL --last 1y
+```
+
+Rank mode compares **original values in comparable units**, with rank 1 at the
+top. Higher values rank first. Exact ties use competition ranks (`1, 1, 3`),
+not arbitrary winners. `--line-style linear` (the default) draws sloped connections. Use
+`--line-style step-post` to hold each rank until the next observation, or
+`step-pre` / `step-mid` to place transitions at the start / midpoint. Slopes are
+visual connections, not interpolated rank observations.
+
+Tied series stay exactly on their integer rank. Shared horizontal segments
+alternate the tied series' colors, with six color cycles per observation interval.
+Identical vertical transitions also alternate colors. Distinct open marker shapes
+identify series at observations, and browser hover reports true ranks. Colors and
+marker shapes follow input order. No vertical rank offsets are used. Dense data
+or very large tie groups may need a larger output image.
+
+Ranks are calculated at exact timestamps across available finite observations.
+Absent and nonfinite observations break that series' line; values are never
+forward-filled or interpolated. The population may change when series are missing,
+so a rank change can reflect availability rather than a change in value. At least
+two series and one timestamp with two finite observations are required. Duplicate
+timestamps within a series use the last observation. Terminal, TUI, and Plotly
+rendering are supported.
+
+`--rank-ties dashed|curved` selects the treatment of shared rank connections
+(default `dashed`). `curved` fans the series into close parallel curves between
+observations, rejoining at the exact rank points. The total spread is 0.24 rank
+units, independent of the number of tied series. Vertical shared step transitions
+fan sideways in time instead. These small offsets are visual separation, not
+changes to the underlying rank. Works with all `--line-style` settings.
+
+```sh
+termseries --mode rank --rank-ties curved --line-style linear yahoo TSLA NVDA AAPL --last 1y
+```
+
+`--rank-one top|bottom` places rank 1 at the top (default) or bottom of the
+chart. It changes only axis orientation, preserving rankings and tie handling.
+Requires `--mode rank`.
+
+Rank charts keep rank and time labels visible, with subtle horizontal guides at
+each integer rank and no enclosing axis borders.
+
+Browser hover labels curves as connections between observations, rather than
+reporting their fractional drawing positions as ranks. Hover at observation
+markers for exact integer ranks; unified hover makes tied series inspectable.

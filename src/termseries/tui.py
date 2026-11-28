@@ -36,6 +36,8 @@ def _build_app(
     cycle: str | None = None,
     align: dict[str, datetime] | None = None,
     aligned_values: str = "indexed",
+    rank_ties: str = "dashed",
+    rank_one: str = "top",
     ridge_values: str = "raw",
     ridge_layout: str = "stacked",
     colors: str | None = None,
@@ -366,6 +368,7 @@ def _build_app(
                     "seasonal",
                     "ridge",
                     "aligned",
+                    "rank",
                 ]
                 s_mode = Select.from_values(modes, prompt="Mode", allow_blank=True)
                 s_mode.value = mode if mode and mode in modes else "absolute"
@@ -525,6 +528,8 @@ def _build_app(
                     save_dpi=_save_dpi,
                     align=align,
                     aligned_values=aligned_values,
+                    rank_ties=rank_ties,
+                    rank_one=rank_one,
                     ridge_values=ridge_values,
                     ridge_layout=ridge_layout,
                     cycle=cycle,
@@ -844,6 +849,8 @@ def _run_interactive(
     cycle: str | None = None,
     align: dict[str, datetime] | None = None,
     aligned_values: str = "indexed",
+    rank_ties: str = "dashed",
+    rank_one: str = "top",
     ridge_values: str = "raw",
     ridge_layout: str = "stacked",
     colors: str | None = None,
@@ -871,6 +878,8 @@ def _run_interactive(
         cycle=cycle,
         align=align,
         aligned_values=aligned_values,
+        rank_ties=rank_ties,
+        rank_one=rank_one,
         ridge_values=ridge_values,
         ridge_layout=ridge_layout,
         colors=colors,

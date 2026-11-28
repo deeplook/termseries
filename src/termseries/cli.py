@@ -126,6 +126,8 @@ def _run_source(
             cycle=opts["cycle"],
             align=opts["align"],
             aligned_values=opts["aligned_values"],
+            rank_ties=opts["rank_ties"],
+            rank_one=opts["rank_one"],
             ridge_values=opts["ridge_values"],
             ridge_layout=opts["ridge_layout"],
             legend=opts["legend"],
@@ -187,6 +189,9 @@ def _run_source(
             divisor = gcd(width_px, height_px)
             r = (width_px // divisor, height_px // divisor)
         render_kwargs: dict[str, Any] = {}
+        if opts["mode"] == "rank":
+            render_kwargs["rank_ties"] = opts["rank_ties"]
+            render_kwargs["rank_one"] = opts["rank_one"]
         if opts["mode"] == "aligned":
             render_kwargs.update(
                 align=opts["align"], aligned_values=opts["aligned_values"]
@@ -561,6 +566,12 @@ def main(
             help="Event timestamp: SERIES=ISO_TIMESTAMP (repeat for every series)"
         ),
     ] = None,
+    rank_one: Annotated[
+        str | None, typer.Option(help="Rank 1 position: top or bottom")
+    ] = None,
+    rank_ties: Annotated[
+        str | None, typer.Option(help="Rank tie connections: dashed or curved")
+    ] = None,
     aligned_values: Annotated[
         str | None,
         typer.Option(help="Aligned values: raw or indexed (default indexed)"),
@@ -697,6 +708,18 @@ def main(
         height,
     )
     ctx.obj["mode"] = mode.value
+    if rank_ties is not None and (
+        mode != Mode.rank or rank_ties not in ("dashed", "curved")
+    ):
+        raise typer.BadParameter(
+            "--rank-ties requires --mode rank and dashed or curved."
+        )
+    ctx.obj["rank_ties"] = rank_ties or "dashed"
+    if rank_one is not None and (
+        mode != Mode.rank or rank_one not in ("top", "bottom")
+    ):
+        raise typer.BadParameter("--rank-one requires --mode rank and top or bottom.")
+    ctx.obj["rank_one"] = rank_one or "top"
     if (align or aligned_values is not None) and mode != Mode.aligned:
         raise typer.BadParameter("--align and --aligned-values require --mode aligned.")
     if aligned_values not in (None, "raw", "indexed"):

@@ -811,3 +811,17 @@ class TestSeasonalMode:
                 await pilot.pause()
 
         assert any("only one chunk" in n for n in notifications)
+
+
+async def test_rank_options_forwarded_to_renderer() -> None:
+    with patch("termseries.tui._render_png", return_value=_SMALL_PNG) as render:
+        async with _make_app(
+            mode="rank", rank_ties="curved", rank_one="bottom", line_style="step-mid"
+        ).run_test() as pilot:
+            await pilot.pause()
+        assert render.called
+        options = render.call_args.kwargs
+        assert options["mode"] == "rank"
+        assert options["rank_ties"] == "curved"
+        assert options["rank_one"] == "bottom"
+        assert options["line_style"] == "step-mid"

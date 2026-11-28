@@ -46,6 +46,8 @@ def build_figure(
     cycle_count: int | None = None,
     align: dict[str, datetime] | None = None,
     aligned_values: str = "indexed",
+    rank_ties: str = "dashed",
+    rank_one: str = "top",
     ridge_values: str = "raw",
     ridge_layout: str = "stacked",
 ) -> Any:
@@ -58,6 +60,101 @@ def build_figure(
 
         tz = get_localzone_name()
     target_tz = resolve_tz(tz)
+    if mode == "rank":
+        from matplotlib import colormaps
+        from matplotlib.colors import to_hex
+
+        from termseries.rank import rank_segments, rank_series
+
+        if rank_one not in ("top", "bottom"):
+            raise ValueError("Rank one must be top or bottom.")
+        ranked = rank_series(series)
+        fig = go.Figure()
+        palette = colormaps[color_cycle]
+        segments = rank_segments(ranked, line_style, rank_ties)
+        for index, (name, (rank_times, lanes, ranks)) in enumerate(ranked.items()):
+            fig.add_trace(
+                go.Scatter(
+                    x=[dt.astimezone(timezone.utc).isoformat() for dt in rank_times],
+                    y=[v if math.isfinite(v) else None for v in lanes],
+                    customdata=[v if math.isfinite(v) else None for v in ranks],
+                    name=escape(name),
+                    mode="markers",
+                    legendgroup=name,
+                    connectgaps=False,
+                    line={"shape": "hv", "color": to_hex(palette(index % palette.N))},
+                    marker={
+                        "size": 8 + 2 * (len(series) - index),
+                        "color": to_hex(palette(index % palette.N)),
+                        "symbol": (
+                            "circle-open",
+                            "square-open",
+                            "triangle-up-open",
+                            "diamond-open",
+                            "triangle-down-open",
+                            "cross-open",
+                            "x-open",
+                        )[index % 7],
+                    },
+                    hovertemplate=(
+                        "%{x}<br>Rank %{customdata}<extra>%{fullData.name}</extra>"
+                    ),
+                )
+            )
+            path_x = []
+            path_y = []
+            for start, low, end, high in segments[name]:
+                path_x.extend([start.isoformat(), end.isoformat(), None])
+                path_y.extend([low, high, None])
+            fig.add_trace(
+                go.Scatter(
+                    x=path_x,
+                    y=path_y,
+                    mode="lines",
+                    line={"color": to_hex(palette(index % palette.N)), "width": 2},
+                    legendgroup=name,
+                    showlegend=False,
+                    name=escape(name),
+                    hovertemplate=(
+                        "Connection between observations<extra>%{fullData.name}</extra>"
+                    ),
+                    connectgaps=False,
+                )
+            )
+        fig.update_layout(
+            title=escape(title if title is not None else f"Rank ({period_label})"),
+            template="plotly_dark" if theme == "dark" else "plotly_white",
+            showlegend=show_legend,
+            hovermode="x unified",
+            xaxis={
+                "type": "date",
+                "title": "Time (UTC)",
+                "showticklabels": True,
+                "showgrid": False,
+                "showline": False,
+                "zeroline": False,
+                "ticks": "",
+            },
+            yaxis={
+                "range": [len(series) + 0.4, 0.6]
+                if rank_one == "top"
+                else [0.6, len(series) + 0.4],
+                "tickmode": "linear",
+                "tick0": 1,
+                "dtick": 1,
+                "title": "Rank (1 = highest)",
+                "showticklabels": True,
+                "showgrid": True,
+                "gridcolor": "rgba(128,128,128,0.22)",
+                "gridwidth": 1,
+                "showline": False,
+                "zeroline": False,
+                "ticks": "",
+            },
+        )
+        if xlim is not None:
+            fig.update_xaxes(range=[dt.isoformat() for dt in xlim])
+        return fig
     if mode == "aligned":
         from termseries.aligned import align_series, elapsed_unit
 
@@ -419,7 +516,7 @@ def render_html(
     fit = options.pop("fit", False)
     pixel_size = options.pop("pixel_size", None)
     fig = build_figure(series, ratio, period_label, **options)
-    script = "" if options.get("mode") in ("ridge", "aligned") else _TICKS
+    script = "" if options.get("mode") in ("ridge", "aligned", "rank") else _TICKS
     if options.get("theme", "auto") == "auto":
         script += """
 const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
