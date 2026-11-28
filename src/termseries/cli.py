@@ -64,12 +64,12 @@ app = typer.Typer(
     context_settings={"help_option_names": ["-h", "--help"]},
     epilog=(
         "Examples:\n\n"
-        "  termseries yahoo TSLA AAPL MSFT\n"
-        "  termseries --mode indexed yahoo --last 1mo TSLA AAPL\n"
-        "  termseries --mode drawdown yahoo --last 1y TSLA AAPL\n"
-        "  termseries polymarket will-bitcoin-hit-150k-in-2026\n"
-        "  termseries csv data.csv --last 30d\n"
-        "  termseries hass sensor.temperature --last 7d\n"
+        "  termseries yahoo TSLA AAPL MSFT\n\n"
+        "  termseries --mode indexed yahoo --last 1mo TSLA AAPL\n\n"
+        "  termseries --mode drawdown yahoo --last 1y TSLA AAPL\n\n"
+        "  termseries polymarket will-bitcoin-hit-150k-in-2026\n\n"
+        "  termseries csv data.csv --last 30d\n\n"
+        "  termseries hass sensor.temperature --last 7d\n\n"
         "  termseries obsidian ~/vault/Daily:mood,weight --last 90d\n"
     ),
 )
@@ -489,36 +489,58 @@ def main(
             help="Show version and exit",
             callback=_version_callback,
             is_eager=True,
+            rich_help_panel="General",
         ),
     ] = False,
     backend: Annotated[
-        Backend, typer.Option(help="Rendering backend")
+        Backend,
+        typer.Option(help="Rendering backend", rich_help_panel="Backend"),
     ] = Backend.matplotlib,
     html_fragment: Annotated[
         bool,
         typer.Option(
-            "--html-fragment", help="Export a chart fragment for an HTML page"
+            "--html-fragment",
+            help="Export an HTML fragment (requires --backend plotly)",
+            rich_help_panel="Backend",
         ),
     ] = False,
     open_browser: Annotated[
-        bool, typer.Option("--open", help="Open the saved browser chart")
+        bool,
+        typer.Option(
+            "--open",
+            help="Open the saved Plotly chart (requires --backend plotly)",
+            rich_help_panel="Backend",
+        ),
     ] = False,
     ratio: Annotated[
-        str | None, typer.Option(help='Aspect ratio "W:H" or "fit"')
+        str | None,
+        typer.Option(
+            help=(
+                'Aspect ratio "W:H" or "fit" (default: 4:1; TUI: fit; '
+                "pixel dimensions infer it when omitted)"
+            ),
+            rich_help_panel="Chart",
+        ),
     ] = None,
     width: Annotated[
         int | None,
         typer.Option(
-            min=1, help="Output width in pixels (not available with --interactive)"
+            min=1,
+            help="Output width in pixels (not available with --interactive)",
+            rich_help_panel="Chart",
         ),
     ] = None,
     height: Annotated[
         int | None,
         typer.Option(
-            min=1, help="Output height in pixels (not available with --interactive)"
+            min=1,
+            help="Output height in pixels (not available with --interactive)",
+            rich_help_panel="Chart",
         ),
     ] = None,
-    mode: Annotated[Mode, typer.Option(help="Chart mode")] = Mode.absolute,
+    mode: Annotated[
+        Mode, typer.Option(help="Chart mode", rich_help_panel="Chart")
+    ] = Mode.absolute,
     cycle: Annotated[
         str | None,
         typer.Option(
@@ -527,44 +549,73 @@ def main(
                 "(e.g. 90d) -- only valid with --mode seasonal"
             ),
             callback=_validate_cycle,
+            rich_help_panel="Chart",
         ),
     ] = None,
     title: Annotated[
         str | None,
-        typer.Option(help="Custom chart title (default: auto-generated)"),
+        typer.Option(
+            help="Custom chart title (default: auto-generated)",
+            rich_help_panel="Chart",
+        ),
     ] = None,
     legend: Annotated[
-        bool, typer.Option("--legend/--no-legend", help="Show the series legend")
+        bool,
+        typer.Option(
+            "--legend/--no-legend",
+            help="Show the series legend",
+            rich_help_panel="Chart",
+        ),
     ] = True,
-    colors: Annotated[ColorCycle, typer.Option(help="Color cycle")] = ColorCycle.tab10,
+    colors: Annotated[
+        ColorCycle, typer.Option(help="Color cycle", rich_help_panel="Chart")
+    ] = ColorCycle.tab10,
     style: Annotated[
         Path | None,
-        typer.Option(help="Extra .mplstyle file layered on top of the base theme"),
+        typer.Option(
+            help="Extra .mplstyle file (Matplotlib backend only)",
+            rich_help_panel="Chart",
+        ),
     ] = None,
     copy: Annotated[
-        bool, typer.Option("--copy", "-c", help="Copy to clipboard")
+        bool,
+        typer.Option(
+            "--copy",
+            "-c",
+            help="Copy chart to clipboard (Matplotlib backend only)",
+            rich_help_panel="Output",
+        ),
     ] = False,
     interactive: Annotated[
-        bool, typer.Option("--interactive", "-i", help="Launch TUI")
+        bool,
+        typer.Option(
+            "--interactive", "-i", help="Launch TUI", rich_help_panel="Interactive"
+        ),
     ] = False,
     reload: Annotated[
-        int, typer.Option(help="Auto-reload interval in seconds (0=off, TUI only)")
+        int,
+        typer.Option(
+            help="Auto-reload interval in seconds (0=off, TUI only)",
+            rich_help_panel="Interactive",
+        ),
     ] = 0,
     tz: Annotated[
         str,
         typer.Option(
             help='Timezone for x-axis: "UTC", "local", or IANA name',
             callback=_validate_tz,
+            rich_help_panel="Chart",
         ),
     ] = "UTC",
     line_style: Annotated[
-        LineStyle, typer.Option(help="Line connection style")
+        LineStyle, typer.Option(help="Line connection style", rich_help_panel="Chart")
     ] = LineStyle.linear,
     gaps: Annotated[
         str,
         typer.Option(
             help='Gap handling: "connect", "show", or duration (e.g. 1h, 30m)',
             callback=_validate_gaps,
+            rich_help_panel="Chart",
         ),
     ] = "connect",
     theme: Annotated[
@@ -572,6 +623,7 @@ def main(
         typer.Option(
             help='Plot theme: "dark", "light", or "auto" (follow terminal, default)',
             callback=_validate_theme,
+            rich_help_panel="Chart",
         ),
     ] = None,
     output: Annotated[
@@ -579,13 +631,18 @@ def main(
         typer.Option(
             help='Output: "auto" (default), "inline", "-" (stdout), or a file path',
             callback=_validate_output,
+            rich_help_panel="Output",
         ),
     ] = None,
     protocol: Annotated[
         str | None,
         typer.Option(
-            help='Inline protocol: "auto" (default), "kitty", "iterm2", or "sixel"',
+            help=(
+                'Inline protocol: "auto" (default), "kitty", "iterm2", or '
+                '"sixel" (for inline output)'
+            ),
             callback=_validate_protocol,
+            rich_help_panel="Output",
         ),
     ] = None,
 ) -> None:
@@ -704,9 +761,9 @@ def main(
 @app.command(  # type: ignore[misc]
     epilog=(
         "Examples:\n\n"
-        "  termseries yahoo TSLA\n"
-        "  termseries yahoo TSLA AAPL MSFT --last 1mo\n"
-        "  termseries --mode indexed yahoo --last 1y TSLA AAPL\n"
+        "  termseries yahoo TSLA\n\n"
+        "  termseries yahoo TSLA AAPL MSFT --last 1mo\n\n"
+        "  termseries --mode indexed yahoo --last 1y TSLA AAPL\n\n"
         "  termseries yahoo TSLA --interval 1d --last max\n"
     )
 )
@@ -771,8 +828,8 @@ def yahoo(
 @app.command(  # type: ignore[misc]
     epilog=(
         "Examples:\n\n"
-        "  termseries polymarket will-bitcoin-hit-150k-in-2026\n"
-        "  termseries polymarket will-bitcoin-hit-150k-in-2026 --outcome no\n"
+        "  termseries polymarket will-bitcoin-hit-150k-in-2026\n\n"
+        "  termseries polymarket will-bitcoin-hit-150k-in-2026 --outcome no\n\n"
         "  termseries polymarket will-bitcoin-hit-150k-in-2026 --last 30d\n"
     )
 )
@@ -856,11 +913,11 @@ def polymarket(
     name="csv",
     epilog=(
         "Examples:\n\n"
-        "  termseries csv data.csv\n"
-        "  termseries csv data.csv --last 30d --unit °C\n"
-        "  termseries csv heart.csv --last 1mo --resample 1m --aggregate mean\n"
-        "  termseries csv temp.csv humidity.csv --last 7d\n"
-        "  termseries csv sensors.csv --last 7d  (plots every column)\n"
+        "  termseries csv data.csv\n\n"
+        "  termseries csv data.csv --last 30d --unit °C\n\n"
+        "  termseries csv heart.csv --last 1mo --resample 1m --aggregate mean\n\n"
+        "  termseries csv temp.csv humidity.csv --last 7d\n\n"
+        "  termseries csv sensors.csv --last 7d  (plots every column)\n\n"
         "  termseries csv sensors.csv:temp,humidity --last 7d\n"
     ),
 )
@@ -939,8 +996,8 @@ def csv_cmd(
 @app.command(  # type: ignore[misc]
     epilog=(
         "Examples:\n\n"
-        "  termseries hass sensor.temperature\n"
-        "  termseries hass sensor.temperature sensor.humidity --last 30d\n"
+        "  termseries hass sensor.temperature\n\n"
+        "  termseries hass sensor.temperature sensor.humidity --last 30d\n\n"
         "  termseries --mode absolute hass sensor.power --unit W\n"
     )
 )
@@ -1012,8 +1069,8 @@ def hass(
     name="obsidian",
     epilog=(
         "Examples:\n\n"
-        "  termseries obsidian ~/vault/Daily:mood,weight\n"
-        "  termseries obsidian ~/vault/Daily:mood --last 90d\n"
+        "  termseries obsidian ~/vault/Daily:mood,weight\n\n"
+        "  termseries obsidian ~/vault/Daily:mood --last 90d\n\n"
         "  termseries obsidian ~/vault/Daily:weight --unit kg --last 1y\n"
     ),
 )
