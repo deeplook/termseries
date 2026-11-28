@@ -75,3 +75,21 @@ def elapsed_unit(
         if span >= threshold:
             return label, days
     return "Seconds", 1 / 86400
+
+
+def alignment_labels(
+    data: dict[str, TimeSeries],
+    events: dict[str, datetime] | None,
+    values: str,
+) -> dict[str, str]:
+    """Describe actual event and indexing observations in UTC."""
+    labels = {}
+    for name, points in data.items():
+        finite = sorted((dt, v) for dt, v in points if math.isfinite(v))
+        event = events[name] if events else finite[0][0]
+        description = f"event {event.astimezone(timezone.utc).isoformat()}"
+        if values == "indexed":
+            baseline = next(dt for dt, _ in finite if dt >= event)
+            description += f"; baseline {baseline.astimezone(timezone.utc).isoformat()}"
+        labels[name] = description
+    return labels

@@ -156,9 +156,10 @@ def build_figure(
             fig.update_xaxes(range=[dt.isoformat() for dt in xlim])
         return fig
     if mode == "aligned":
-        from termseries.aligned import align_series, elapsed_unit
+        from termseries.aligned import align_series, alignment_labels, elapsed_unit
 
         aligned = align_series(series, align, aligned_values)
+        alignment_info = alignment_labels(series, align, aligned_values)
         unit_label, days_per_unit = elapsed_unit(aligned)
         fig = go.Figure()
         from matplotlib import colormaps
@@ -182,9 +183,10 @@ def build_figure(
                             "step-mid": "hvh",
                         }[line_style],
                     },
+                    meta=escape(alignment_info[name]),
                     hovertemplate=(
                         f"{unit_label}: "
-                        + "%{x:.3f}<br>%{y}<extra>%{fullData.name}</extra>"
+                        + "%{x:.3f}<br>%{y}<br>%{meta}<extra>%{fullData.name}</extra>"
                     ),
                 )
             )
@@ -195,7 +197,7 @@ def build_figure(
             showlegend=show_legend,
             xaxis={"title": f"{unit_label} since event", "type": "linear"},
             yaxis={
-                "title": "Index (event = 100)"
+                "title": "Index (baseline = 100)"
                 if aligned_values == "indexed"
                 else escape(value_unit)
             },

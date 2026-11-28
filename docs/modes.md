@@ -161,3 +161,11 @@ each integer rank and no enclosing axis borders.
 Browser hover labels curves as connections between observations, rather than
 reporting their fractional drawing positions as ranks. Hover at observation
 markers for exact integer ranks; unified hover makes tied series inspectable.
+
+Aligned charts expose each series’ event timestamp and, for indexed values, the
+actual baseline observation timestamp: in the PNG legend and browser hover.
+Timestamps use UTC; hiding the PNG legend also hides this metadata. The indexed
+y-axis is labeled “baseline = 100” because the event may fall between samples.
+
+Rank charts split partially overlapping vertical transitions into shared
+sections before applying alternating colors or curved separation.

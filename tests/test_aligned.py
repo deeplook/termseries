@@ -114,3 +114,20 @@ def test_unit_uses_combined_series_range():
     from termseries.aligned import elapsed_unit
 
     assert elapsed_unit({"A": ([-8.0], [1.0]), "B": ([8.0], [2.0])}) == ("Weeks", 7)
+
+
+def test_baseline_timestamp_exposed():
+    from termseries.aligned import alignment_labels
+    from termseries.browser import build_figure
+
+    event = START + timedelta(hours=12)
+    subset = {"A": DATA["A"]}
+    labels = alignment_labels(subset, {"A": event}, "indexed")
+    assert event.isoformat() in labels["A"]
+    assert (START + timedelta(days=1)).isoformat() in labels["A"]
+    assert "baseline" not in alignment_labels(subset, None, "raw")["A"]
+    pytest.importorskip("plotly")
+    fig = build_figure(subset, (4, 2), "2d", mode="aligned", align={"A": event})
+    assert fig.data[0].meta == labels["A"]
+    assert "%{meta}" in fig.data[0].hovertemplate
+    assert fig.layout.yaxis.title.text == "Index (baseline = 100)"

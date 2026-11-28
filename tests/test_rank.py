@@ -215,3 +215,29 @@ def test_curve_hover_does_not_claim_fractional_rank():
         else:
             assert "Rank %{customdata}" in trace.hovertemplate
     assert fig.layout.hovermode == "x unified"
+
+
+@pytest.mark.parametrize("ties", ["dashed", "curved"])
+def test_partial_vertical_overlap_preserves_both_owners(ties):
+    from termseries.rank import rank_segments
+
+    end = T + timedelta(days=1)
+    ranked = {
+        "A": ([T, end], [1.0, 4.0], [1.0, 4.0]),
+        "B": ([T, end], [2.0, 3.0], [2.0, 3.0]),
+    }
+    paths = rank_segments(ranked, "step-post", ties)
+    for name in ("A", "B"):
+        shared = [
+            part
+            for part in paths[name]
+            if 2 <= part[1] <= 3 and 2 <= part[3] <= 3 and part[1] != part[3]
+        ]
+        assert len(shared) == (6 if ties == "dashed" else 24)
+        if ties == "curved":
+            assert shared[0][:2] == (end, 2.0)
+            assert shared[-1][2:] == (end, 3.0)
+    if ties == "dashed":
+        a = {(p[1], p[3]) for p in paths["A"] if p[0] == p[2]}
+        b = {(p[1], p[3]) for p in paths["B"] if p[0] == p[2]}
+        assert not a.intersection(b)

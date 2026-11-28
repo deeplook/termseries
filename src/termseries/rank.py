@@ -88,6 +88,28 @@ def rank_segments(
                 owners = shared.setdefault((x1, y1, x2, y2), [])
                 if name not in owners:
                     owners.append(name)
+    # Split vertical paths at every endpoint at the same timestamp so partial
+    # overlaps acquire their full owner set before dash/curve decoration.
+    boundaries: dict[datetime, set[float]] = {}
+    for start, low, end, high in shared:
+        if start == end:
+            boundaries.setdefault(start, set()).update((low, high))
+    split: dict[tuple[datetime, float, datetime, float], list[str]] = {}
+    for (start, low, end, high), owners in shared.items():
+        cuts = (
+            sorted(v for v in boundaries[start] if low <= v <= high)
+            if start == end
+            else []
+        )
+        parts = (
+            [(start, a, end, b) for a, b in zip(cuts, cuts[1:], strict=False)]
+            if cuts
+            else [(start, low, end, high)]
+        )
+        for part in parts:
+            part_owners = split.setdefault(part, [])
+            part_owners.extend(owner for owner in owners if owner not in part_owners)
+    shared = split
     result: dict[str, list[tuple[datetime, float, datetime, float]]] = {
         name: [] for name in ranked
     }
