@@ -52,3 +52,26 @@ def align_series(
     if not result:
         raise ValueError("No data series provided.")
     return result
+
+
+def elapsed_unit(
+    aligned: dict[str, tuple[list[float], list[float]]],
+) -> tuple[str, float]:
+    """Choose one display unit for the full elapsed range, including day zero.
+
+    Return the plural label and days per unit. Months and years use the
+    Gregorian average year of 365.2425 days, preserving a linear elapsed axis.
+    """
+    coordinates = [x for xs, _ in aligned.values() for x in xs]
+    span = max([0.0, *coordinates]) - min([0.0, *coordinates])
+    for threshold, label, days in (
+        (2 * 365.2425, "Years", 365.2425),
+        (60, "Months", 365.2425 / 12),
+        (14, "Weeks", 7),
+        (2, "Days", 1),
+        (2 / 24, "Hours", 1 / 24),
+        (2 / 1440, "Minutes", 1 / 1440),
+    ):
+        if span >= threshold:
+            return label, days
+    return "Seconds", 1 / 86400

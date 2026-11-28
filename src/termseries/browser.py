@@ -59,9 +59,10 @@ def build_figure(
         tz = get_localzone_name()
     target_tz = resolve_tz(tz)
     if mode == "aligned":
-        from termseries.aligned import align_series
+        from termseries.aligned import align_series, elapsed_unit
 
         aligned = align_series(series, align, aligned_values)
+        unit_label, days_per_unit = elapsed_unit(aligned)
         fig = go.Figure()
         from matplotlib import colormaps
         from matplotlib.colors import to_hex
@@ -70,7 +71,7 @@ def build_figure(
         for index, (name, (elapsed, observations)) in enumerate(aligned.items()):
             fig.add_trace(
                 go.Scatter(
-                    x=elapsed,
+                    x=[day / days_per_unit for day in elapsed],
                     y=[v if math.isfinite(v) else None for v in observations],
                     name=escape(name),
                     mode="lines",
@@ -84,7 +85,10 @@ def build_figure(
                             "step-mid": "hvh",
                         }[line_style],
                     },
-                    hovertemplate="Day %{x:.3f}<br>%{y}<extra>%{fullData.name}</extra>",
+                    hovertemplate=(
+                        f"{unit_label}: "
+                        + "%{x:.3f}<br>%{y}<extra>%{fullData.name}</extra>"
+                    ),
                 )
             )
         fig.add_vline(x=0, line_dash="dot")
@@ -92,7 +96,7 @@ def build_figure(
             title=escape(title if title is not None else f"Aligned ({period_label})"),
             template="plotly_dark" if theme == "dark" else "plotly_white",
             showlegend=show_legend,
-            xaxis={"title": "Days since event", "type": "linear"},
+            xaxis={"title": f"{unit_label} since event", "type": "linear"},
             yaxis={
                 "title": "Index (event = 100)"
                 if aligned_values == "indexed"

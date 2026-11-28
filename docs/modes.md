@@ -100,8 +100,11 @@ unknown, duplicate, or incomplete mappings are rejected. Naive timestamps use
 `--tz`; date-only timestamps mean midnight. Events do not change the fetched time
 range, so request a range that includes the desired observations.
 
-The x-axis shows elapsed UTC days, including fractional days and negative values
-before the event. Indexed values use the first finite observation at or after the
+The x-axis automatically selects seconds, minutes, hours, days, weeks, months,
+or years from the combined elapsed range, including zero. Negative values show
+observations before the event. Thresholds are 2 minutes, 2 hours, 2 days, 14 days,
+60 days, and 2 years respectively. Months use 365.2425/12 days and years use
+365.2425 days (Gregorian averages), preserving a linear UTC elapsed-time axis. Indexed values use the first finite observation at or after the
 event as 100, with no interpolation. A zero baseline or absence of a finite
 observation at or after the event produces an error; raw mode has no baseline
 requirement. Missing values remain gaps. Automatic starts are recomputed when the

@@ -251,5 +251,5 @@ fig = build_figure(data, (4, 2), "5y", mode="aligned", aligned_values="indexed")
 ```
 
 Omitting `align` starts each series at its first finite observation. Use
-`aligned_values="raw"` to retain original units. The renderer computes elapsed
-UTC days itself; do not apply seasonal wrapping first.
+`aligned_values="raw"` to retain original units. The renderer selects elapsed-time axis units automatically (seconds through
+years; months and years use fixed Gregorian average lengths); do not apply seasonal wrapping first.

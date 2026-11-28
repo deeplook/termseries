@@ -44,7 +44,7 @@ def test_renderers():
     assert _render_png(DATA, (4, 2), "4d", mode="aligned").startswith(b"\x89PNG")
     pytest.importorskip("plotly")
     figure = build_figure(DATA, (4, 2), "4d", mode="aligned")
-    assert list(figure.data[1].x) == [0.0, 1.0]
+    assert list(figure.data[1].x) == [0.0, 24.0]
     assert figure.layout.xaxis.type == "linear"
 
 
@@ -86,3 +86,31 @@ def test_cli_passes_explicit_events(monkeypatch):
     assert result.exit_code == 0, result.output
     assert render.call_args.kwargs["align"]["A"] == START
     assert render.call_args.kwargs["aligned_values"] == "indexed"
+
+
+@pytest.mark.parametrize(
+    "span,label",
+    [
+        (0, "Seconds"),
+        (60 / 86400, "Seconds"),
+        (120 / 86400, "Minutes"),
+        (2 / 24, "Hours"),
+        (2, "Days"),
+        (14, "Weeks"),
+        (60, "Months"),
+        (2 * 365.2425, "Years"),
+    ],
+)
+def test_elapsed_units(span, label):
+    from termseries.aligned import elapsed_unit
+
+    unit, divisor = elapsed_unit({"A": ([0.0, span], [1.0, 2.0])})
+    assert unit == label
+    assert divisor > 0
+    assert elapsed_unit({"A": ([-span, 0.0], [1.0, 2.0])}) == (unit, divisor)
+
+
+def test_unit_uses_combined_series_range():
+    from termseries.aligned import elapsed_unit
+
+    assert elapsed_unit({"A": ([-8.0], [1.0]), "B": ([8.0], [2.0])}) == ("Weeks", 7)

@@ -251,12 +251,13 @@ def _render_png(
     )
     try:
         if mode == "aligned":
-            from termseries.aligned import align_series
+            from termseries.aligned import align_series, elapsed_unit
 
             aligned = align_series(series, align, aligned_values)
+            unit_label, days_per_unit = elapsed_unit(aligned)
             for name, (elapsed, observations) in aligned.items():
                 ax.plot(
-                    elapsed,
+                    [day / days_per_unit for day in elapsed],
                     observations,
                     label=display_names[name],
                     drawstyle={
@@ -266,7 +267,7 @@ def _render_png(
                     }.get(line_style, "default"),
                 )
             ax.axvline(0, color="gray", linestyle=":", linewidth=1)
-            ax.set_xlabel("Days since event")
+            ax.set_xlabel(f"{unit_label} since event")
             ax.set_ylabel(
                 "Index (event = 100)" if aligned_values == "indexed" else value_unit
             )
