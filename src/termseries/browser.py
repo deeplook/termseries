@@ -209,6 +209,13 @@ def build_figure(
         curves, rows = densities(
             series, cycle or "year", ridge_values, ridge_layout, target_tz
         )
+        from matplotlib import colormaps
+        from matplotlib.colors import to_hex
+
+        palette = colormaps[color_cycle]
+        ridge_colors = {
+            name: to_hex(palette(i % palette.N)) for i, name in enumerate(series)
+        }
         fig = go.Figure()
         for label, row, ridge_x, density in curves:
             fig.add_trace(
@@ -226,6 +233,7 @@ def build_figure(
                     x=ridge_x,
                     y=[row + 1.2 * d for d in density],
                     name=escape(label),
+                    line={"color": ridge_colors[label.rsplit(" (", 1)[0]]},
                     mode="lines",
                     fill="tonexty",
                     opacity=0.6,

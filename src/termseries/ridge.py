@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from datetime import tzinfo
+from datetime import datetime, tzinfo
 
 import numpy as np
 
@@ -26,10 +26,13 @@ def densities(
         raise ValueError("Invalid ridge values or layout.")
     spec = parse_cycle(cycle)
     groups: list[tuple[str, str, list[float]]] = []
+    period_starts: dict[str, datetime] = {}
+    origin = min((dt for points in data.values() for dt, _ in points), default=None)
     for name, points in data.items():
         buckets: dict[str, list[float]] = {}
         previous = None
-        for dt, value in sorted(points):
+        ordered = sorted(points)
+        for dt, value in ordered:
             current = value if math.isfinite(value) else None
             result = current
             if values != "raw":
@@ -42,12 +45,16 @@ def densities(
             previous = current
             if result is not None and math.isfinite(result):
                 label, _ = _label_and_ref(
-                    dt.astimezone(tz), points[0][0].astimezone(tz), spec
+                    dt.astimezone(tz),
+                    origin.astimezone(tz) if origin is not None else dt.astimezone(tz),
+                    spec,
                 )
+                period_starts[label] = min(period_starts.get(label, dt), dt)
                 buckets.setdefault(label, []).append(result)
         groups.extend((name, label, samples) for label, samples in buckets.items())
     if not groups:
         raise ValueError("No finite values to plot in ridge mode.")
+    groups.sort(key=lambda group: (period_starts[group[1]], list(data).index(group[0])))
     all_values = [v for _, _, samples in groups for v in samples]
     scale = max(max(all_values) - min(all_values), abs(all_values[0]) * 0.01, 1e-6)
     bandwidths = [
@@ -62,7 +69,7 @@ def densities(
     rows: list[str] = []
     curves = []
     for (name, period, samples), bandwidth in zip(groups, bandwidths, strict=True):
-        label = f"{name} ({period})"
+        label = f"{name} ({period}; n={len(samples)})"
         row_label = label if layout == "stacked" else period
         if row_label not in rows:
             rows.append(row_label)

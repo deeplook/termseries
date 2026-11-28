@@ -345,9 +345,19 @@ def _render_png(
             curves, rows = densities(
                 series, cycle or "year", ridge_values, ridge_layout, target_tz
             )
+            palette_colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+            ridge_colors = {
+                name: palette_colors[i % len(palette_colors)]
+                for i, name in enumerate(series)
+            }
             for label, row, ridge_x, density in curves:
                 ridge_y = [row + 1.2 * d for d in density]
-                (line,) = ax.plot(ridge_x, ridge_y, label=label)
+                (line,) = ax.plot(
+                    ridge_x,
+                    ridge_y,
+                    label=label,
+                    color=ridge_colors[label.rsplit(" (", 1)[0]],
+                )
                 ax.fill_between(
                     ridge_x, row, ridge_y, color=line.get_color(), alpha=0.4
                 )

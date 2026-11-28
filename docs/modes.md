@@ -169,3 +169,14 @@ y-axis is labeled “baseline = 100” because the event may fall between sample
 
 Rank charts split partially overlapping vertical transitions into shared
 sections before applying alternating colors or curved separation.
+
+Ridge colors stay consistent for each source series across periods. Period rows
+are ordered chronologically across series; curve labels include `n=`, the number
+of finite observations (or valid changes) used in that density. Browser hover
+includes this count in the curve name. Peak normalization still compares shape,
+not sample count.
+
+Ridge duration cycles (such as `10d` or `90d`) use the earliest timestamp in
+the selected data across all series as a shared origin. Chunk numbers therefore
+refer to the same windows across series, including when their start dates differ.
+Year, quarter, and Monday-aligned weekly cycles retain calendar boundaries.

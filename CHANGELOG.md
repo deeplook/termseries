@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Ridge duration cycles share one origin across series, so overlaid chunks cover matching time windows
+
 ### Added
+- Ridge charts retain series colors across periods, order periods chronologically, and include sample counts in curve labels and browser hover
 - Aligned charts show event and actual indexing-baseline timestamps in PNG legends and browser hover
 - `--mode rank` displays highest-first competition ranks with `--rank-one top|bottom` axis orientation, selectable sloped or stepped lines and alternating colored segments for tied series, with an optional `--rank-ties curved` fan of parallel connections, preserving each series identity on shared rank segments in terminal, TUI, and Plotly charts
 - `--mode aligned` compares series with automatic elapsed-time axis units from their first finite observations or explicit `--align SERIES=TIMESTAMP` events, with `--aligned-values raw|indexed` (default `indexed`), in terminal, TUI, and Plotly charts

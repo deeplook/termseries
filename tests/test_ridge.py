@@ -55,3 +55,65 @@ def test_renderers():
     fig = build_figure(sample(), (4, 2), "2y", mode="ridge", ridge_layout="overlay")
     assert fig.layout.xaxis.type != "date"
     assert len(fig.layout.yaxis.tickvals) == 2
+
+
+def test_overlay_chronology_and_counts():
+    data = {
+        "late": [(datetime(2025, 1, 1, tzinfo=timezone.utc), 3.0)],
+        "early": [
+            (datetime(2023, 1, 1, tzinfo=timezone.utc), 1.0),
+            (datetime(2024, 1, 1, tzinfo=timezone.utc), 2.0),
+            (datetime(2024, 1, 2, tzinfo=timezone.utc), math.nan),
+        ],
+    }
+    curves, rows = densities(data, "year", "raw", "overlay", timezone.utc)
+    assert rows == ["2023", "2024", "2025"]
+    assert all("n=1" in label for label, _, _, _ in curves)
+
+
+def test_series_colors_stable_across_periods():
+    pytest.importorskip("plotly")
+    from termseries.browser import build_figure
+
+    fig = build_figure(sample(), (4, 2), "2y", mode="ridge", ridge_layout="overlay")
+    colors = {}
+    for trace in fig.data:
+        if not trace.name:
+            continue
+        name = trace.name.split(" (")[0]
+        assert "n=2" in trace.name
+        if name in colors:
+            assert colors[name] == trace.line.color
+        colors[name] = trace.line.color
+    assert colors["A"] != colors["B"]
+
+
+def test_duration_cycles_share_origin_across_series():
+    from datetime import timedelta
+
+    start = datetime(2024, 1, 1, tzinfo=timezone.utc)
+    data = {
+        "early": [(start, 1.0), (start + timedelta(days=10), 2.0)],
+        "late": [(start + timedelta(days=10), 3.0)],
+    }
+    curves, rows = densities(data, "10d", "raw", "overlay", timezone.utc)
+    assert rows == ["chunk 1", "chunk 2"]
+    late = next(curve for curve in curves if curve[0].startswith("late ("))
+    early_second = next(
+        curve for curve in curves if curve[0].startswith("early (chunk 2")
+    )
+    assert late[1] == early_second[1] == 1
+    assert "chunk 2" in late[0]
+
+
+def test_duration_origin_independent_of_input_order():
+    from datetime import timedelta
+
+    start = datetime(2024, 1, 1, tzinfo=timezone.utc)
+    data = {
+        "late": [(start + timedelta(days=20), 3.0)],
+        "early": [(start + timedelta(days=10), 2.0), (start, 1.0)],
+    }
+    curves, rows = densities(data, "10d", "raw", "overlay", timezone.utc)
+    assert rows == ["chunk 1", "chunk 2", "chunk 3"]
+    assert any(label.startswith("late (chunk 3") for label, _, _, _ in curves)
