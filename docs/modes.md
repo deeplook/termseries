@@ -14,6 +14,7 @@ source command. Data must have a meaningful baseline and unit for the chosen mod
 | `cumulative` | Running sum of values |
 | `delta` | Difference from the preceding observation |
 | `seasonal` | Cycles overlaid on a shared reference window |
+| `ridge` | Peak-normalized value distributions stacked by period |
 
 ```sh
 termseries --mode indexed yahoo --last 1y TSLA NVDA
@@ -54,3 +55,27 @@ to an adjacent value because gap insertion precedes those transforms.
 `--line-style` accepts `linear`, `step-pre`, `step-post`, and `step-mid`. Steps are
 useful for discrete states such as sleep stages or thermostat settings. Compare
 actual output in the [renderer gallery](gallery.md).
+
+## Ridge distributions
+
+Ridge mode compares value distributions across periods:
+
+```sh
+termseries --mode ridge --cycle year yahoo TSLA --last 5y
+termseries --mode ridge --cycle quarter --ridge-values returns --ridge-layout overlay yahoo TSLA NVDA --last 2y
+```
+
+`--ridge-values raw|returns|delta` selects raw observations (default), percentage
+changes, or absolute changes between consecutive observations. Changes are computed
+before splitting into periods; missing values break adjacency and returns with a
+zero denominator are omitted.
+
+`--ridge-layout stacked|overlay` gives each series-period pair a separate row
+(default), or overlays series within each period. `--cycle` accepts the same
+values as seasonal mode and defaults to `year`. Both ridge options require
+`--mode ridge`. Terminal, TUI, and Plotly rendering are supported.
+
+Curves use Gaussian kernel density estimates on a shared value axis, with each
+curve normalized to its own peak. Heights compare shapes, not sample counts or
+probability density magnitudes. Partial periods and singleton groups are kept;
+constant groups use a small fallback bandwidth. Each observation has equal weight.

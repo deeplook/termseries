@@ -44,6 +44,8 @@ def build_figure(
     xlim: tuple[datetime, datetime] | None = None,
     cycle: str | None = None,
     cycle_count: int | None = None,
+    ridge_values: str = "raw",
+    ridge_layout: str = "stacked",
 ) -> Any:
     """Build a figure without network I/O; inputs already have gap/cycle processing."""
     go = require_plotly()
@@ -54,6 +56,58 @@ def build_figure(
 
         tz = get_localzone_name()
     target_tz = resolve_tz(tz)
+    if mode == "ridge":
+        from termseries.ridge import densities
+
+        curves, rows = densities(
+            series, cycle or "year", ridge_values, ridge_layout, target_tz
+        )
+        fig = go.Figure()
+        for label, row, ridge_x, density in curves:
+            fig.add_trace(
+                go.Scatter(
+                    x=ridge_x,
+                    y=[row] * len(ridge_x),
+                    mode="lines",
+                    line={"width": 0},
+                    showlegend=False,
+                    hoverinfo="skip",
+                )
+            )
+            fig.add_trace(
+                go.Scatter(
+                    x=ridge_x,
+                    y=[row + 1.2 * d for d in density],
+                    name=escape(label),
+                    mode="lines",
+                    fill="tonexty",
+                    opacity=0.6,
+                    customdata=density,
+                    hovertemplate=(
+                        "%{x}<br>Relative density: %{customdata:.3f}"
+                        "<extra>%{fullData.name}</extra>"
+                    ),
+                )
+            )
+        unit = (
+            "Return (%)"
+            if ridge_values == "returns"
+            else f"Change ({value_unit})"
+            if ridge_values == "delta"
+            else value_unit
+        )
+        fig.update_layout(
+            title=escape(title if title is not None else f"Ridge ({period_label})"),
+            template="plotly_dark" if theme == "dark" else "plotly_white",
+            showlegend=show_legend,
+            xaxis={"title": escape(unit)},
+            yaxis={
+                "tickvals": list(range(len(rows))),
+                "ticktext": [escape(row) for row in rows],
+                "title": "Period (peak-normalized density)",
+            },
+        )
+        return fig
     data = series
     if mode == "relative":
         if len(series) != 2:
@@ -317,7 +371,7 @@ def render_html(
     fit = options.pop("fit", False)
     pixel_size = options.pop("pixel_size", None)
     fig = build_figure(series, ratio, period_label, **options)
-    script = _TICKS
+    script = "" if options.get("mode") == "ridge" else _TICKS
     if options.get("theme", "auto") == "auto":
         script += """
 const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;

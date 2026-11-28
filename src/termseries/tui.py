@@ -34,6 +34,8 @@ def _build_app(
     ratio: tuple[int, int] | None = None,
     mode: str | None = None,
     cycle: str | None = None,
+    ridge_values: str = "raw",
+    ridge_layout: str = "stacked",
     colors: str | None = None,
     fetch_fn: Callable[[list[str], str], dict[str, TimeSeries]],
     value_unit: str = "USD",
@@ -360,6 +362,7 @@ def _build_app(
                     "cumulative",
                     "delta",
                     "seasonal",
+                    "ridge",
                 ]
                 s_mode = Select.from_values(modes, prompt="Mode", allow_blank=True)
                 s_mode.value = mode if mode and mode in modes else "absolute"
@@ -517,6 +520,8 @@ def _build_app(
                     xlim=xlim,
                     theme=theme,
                     save_dpi=_save_dpi,
+                    ridge_values=ridge_values,
+                    ridge_layout=ridge_layout,
                     cycle=cycle,
                     cycle_count=render_cycle_count,
                     title=title,
@@ -832,6 +837,8 @@ def _run_interactive(
     ratio: tuple[int, int] | None = None,
     mode: str | None = None,
     cycle: str | None = None,
+    ridge_values: str = "raw",
+    ridge_layout: str = "stacked",
     colors: str | None = None,
     fetch_fn: Callable[[list[str], str], dict[str, TimeSeries]],
     value_unit: str = "USD",
@@ -855,6 +862,8 @@ def _run_interactive(
         ratio=ratio,
         mode=mode,
         cycle=cycle,
+        ridge_values=ridge_values,
+        ridge_layout=ridge_layout,
         colors=colors,
         fetch_fn=fetch_fn,
         value_unit=value_unit,

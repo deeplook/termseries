@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `--mode ridge` plots translucent, vertically offset density curves per period in terminal, TUI, and Plotly charts. `--cycle year|quarter|<duration>` defaults to `year`; `--ridge-values raw|returns|delta` selects observations or changes (default `raw`), and `--ridge-layout stacked|overlay` selects separate series-period rows or series overlaid within each period (default `stacked`). Curves are normalized to their own peaks
 - `--width` and `--height` options set explicit pixel dimensions for rendered charts, with the missing dimension inferred from the selected aspect ratio
 
 ## [0.5.0] - 2026-11-16

@@ -124,6 +124,8 @@ def _run_source(
             ratio=opts["ratio"],
             mode=opts["mode"],
             cycle=opts["cycle"],
+            ridge_values=opts["ridge_values"],
+            ridge_layout=opts["ridge_layout"],
             legend=opts["legend"],
             colors=opts["colors"],
             fetch_fn=fetch_fn,
@@ -183,6 +185,12 @@ def _run_source(
             divisor = gcd(width_px, height_px)
             r = (width_px // divisor, height_px // divisor)
         render_kwargs: dict[str, Any] = {}
+        if opts["mode"] == "ridge":
+            render_kwargs.update(
+                cycle=opts["cycle"],
+                ridge_values=opts["ridge_values"],
+                ridge_layout=opts["ridge_layout"],
+            )
         if value_unit is not None:
             render_kwargs["value_unit"] = value_unit
         if interval_label is not None:
@@ -541,12 +549,18 @@ def main(
     mode: Annotated[
         Mode, typer.Option(help="Chart mode", rich_help_panel="Chart")
     ] = Mode.absolute,
+    ridge_values: Annotated[
+        str | None, typer.Option(help="Ridge values: raw, returns, delta")
+    ] = None,
+    ridge_layout: Annotated[
+        str | None, typer.Option(help="Ridge layout: stacked, overlay")
+    ] = None,
     cycle: Annotated[
         str | None,
         typer.Option(
             help=(
                 'Seasonal cycle length: "year", "quarter", or a duration '
-                "(e.g. 90d) -- only valid with --mode seasonal"
+                "(e.g. 90d) -- valid with --mode seasonal or ridge"
             ),
             callback=_validate_cycle,
             rich_help_panel="Chart",
@@ -667,10 +681,20 @@ def main(
         height,
     )
     ctx.obj["mode"] = mode.value
-    if mode == Mode.seasonal and cycle is None:
+    if mode in (Mode.seasonal, Mode.ridge) and cycle is None:
         cycle = "year"
-    if cycle is not None and mode != Mode.seasonal:
-        raise typer.BadParameter("--cycle is only valid with --mode seasonal.")
+    if cycle is not None and mode not in (Mode.seasonal, Mode.ridge):
+        raise typer.BadParameter("--cycle is only valid with --mode seasonal or ridge.")
+    for option, value, choices in (
+        ("ridge-values", ridge_values, ("raw", "returns", "delta")),
+        ("ridge-layout", ridge_layout, ("stacked", "overlay")),
+    ):
+        if value is not None and (mode != Mode.ridge or value not in choices):
+            raise typer.BadParameter(
+                f"--{option} requires --mode ridge and one of {choices}."
+            )
+    ctx.obj["ridge_values"] = ridge_values or "raw"
+    ctx.obj["ridge_layout"] = ridge_layout or "stacked"
     ctx.obj["cycle"] = cycle
     ctx.obj["title"] = title
     ctx.obj["legend"] = legend

@@ -178,6 +178,8 @@ def _render_png(
     save_dpi: float | None = None,
     cycle: str | None = None,
     cycle_count: int | None = None,
+    ridge_values: str = "raw",
+    ridge_layout: str = "stacked",
     title: str | None = None,
     show_legend: bool = True,
 ) -> bytes:
@@ -246,6 +248,33 @@ def _render_png(
         figsize=(width_in, height_in), constrained_layout=not crowded_legend
     )
     try:
+        if mode == "ridge":
+            from termseries.ridge import densities
+
+            curves, rows = densities(
+                series, cycle or "year", ridge_values, ridge_layout, target_tz
+            )
+            for label, row, ridge_x, density in curves:
+                ridge_y = [row + 1.2 * d for d in density]
+                (line,) = ax.plot(ridge_x, ridge_y, label=label)
+                ax.fill_between(
+                    ridge_x, row, ridge_y, color=line.get_color(), alpha=0.4
+                )
+            ax.set_yticks(range(len(rows)), rows)
+            ax.set_xlabel(
+                "Return (%)"
+                if ridge_values == "returns"
+                else f"Change ({value_unit})"
+                if ridge_values == "delta"
+                else value_unit
+            )
+            ax.set_ylabel("Period (each density normalized to its peak)")
+            ax.set_title(title if title is not None else f"Ridge ({period_label})")
+            if show_legend and ridge_layout == "overlay":
+                ax.legend()
+            buf = BytesIO()
+            fig.savefig(buf, format="png", dpi=save_dpi or "figure")
+            return buf.getvalue()
         _ds_map = {
             "step-pre": "steps-pre",
             "step-post": "steps-post",

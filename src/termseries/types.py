@@ -23,6 +23,7 @@ class Mode(str, Enum):
     cumulative = "cumulative"
     delta = "delta"
     seasonal = "seasonal"
+    ridge = "ridge"
 
 
 class ColorCycle(str, Enum):

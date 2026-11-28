@@ -143,7 +143,7 @@ Arguments and keyword options for `render_html`:
 | `ratio` (required) | `(width, height)` aspect-ratio tuple; passed as the second argument or by keyword |
 | `fit=False` | `True` sizes the chart to 90% of the viewport height |
 | `pixel_size=None` | Optional `(width, height)` pair of explicit CSS pixel dimensions; overrides responsive sizing |
-| `mode="absolute"` | `absolute`, `indexed`, `log`, `drawdown`, `returns`, `relative`, `cumulative`, `delta`, or `seasonal` |
+| `mode="absolute"` | `absolute`, `indexed`, `log`, `drawdown`, `returns`, `relative`, `cumulative`, `delta`, `seasonal`, or `ridge` |
 | `theme="auto"` | `light`, `dark`, or the browser's color preference when loaded |
 | `tz="UTC"` | `UTC`, `local`, or an IANA zone such as `America/New_York` |
 | `value_unit="USD"` | Unit label for values; percentage modes and relative mode supply their own unit |
@@ -153,7 +153,9 @@ Arguments and keyword options for `render_html`:
 | `line_style="linear"` | `linear`, `step-pre`, `step-post`, or `step-mid` |
 | `color_cycle="tab10"` | `tab10`, `Set1`, `Set2`, `Dark2`, `Accent`, `Pastel1`, or `tab20` |
 | `xlim=None` | Optional `(start_datetime, end_datetime)` initial time bounds |
-| `cycle=None`, `cycle_count=None` | Axis metadata for already prepared seasonal overlays |
+| `cycle=None`, `cycle_count=None` | Seasonal overlay metadata; ridge uses `cycle` to group original observations (default `year`) |
+| `ridge_values="raw"` | Ridge observations: `raw`, `returns`, or `delta` |
+| `ridge_layout="stacked"` | Ridge rows: `stacked` per series-period pair, or `overlay` per period |
 
 `ratio` is an explicit function argument, not an option with a default. Values in
 the table describe the other defaults. `--ratio fit` on the CLI maps to `fit=True`.
@@ -225,3 +227,17 @@ Matplotlib PNGs beside interactive Plotly charts, and the
 [validation report](validation.md) for measured performance and
 compatibility checks. Large datasets can produce files tens of megabytes in size;
 there is no application-level downsampling or point cap.
+
+For ridge mode, pass original timestamped observations directly to `build_figure`
+or `render_html`; the renderer groups them into periods. Do not call
+`wrap_series` first. For example:
+
+```python
+fig = build_figure(
+    data, (4, 2), "2y", mode="ridge", cycle="quarter",
+    ridge_values="returns", ridge_layout="overlay",
+)
+```
+
+See [Ridge distributions](modes.md#ridge-distributions) for normalization and
+missing-value behavior.

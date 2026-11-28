@@ -1,0 +1,74 @@
+"""Shared density preparation for ridgeline charts."""
+
+from __future__ import annotations
+
+import math
+from datetime import tzinfo
+
+import numpy as np
+
+from termseries.seasonal import _label_and_ref, parse_cycle
+from termseries.types import TimeSeries
+
+
+def densities(
+    data: dict[str, TimeSeries], cycle: str, values: str, layout: str, tz: tzinfo | None
+) -> tuple[list[tuple[str, int, list[float], list[float]]], list[str]]:
+    """Return peak-normalized Gaussian KDEs and row labels.
+
+    Changes are computed before period grouping, and missing/nonfinite samples
+    break adjacency. Singleton and constant groups use a finite fallback bandwidth.
+    """
+    if values not in ("raw", "returns", "delta") or layout not in (
+        "stacked",
+        "overlay",
+    ):
+        raise ValueError("Invalid ridge values or layout.")
+    spec = parse_cycle(cycle)
+    groups: list[tuple[str, str, list[float]]] = []
+    for name, points in data.items():
+        buckets: dict[str, list[float]] = {}
+        previous = None
+        for dt, value in sorted(points):
+            current = value if math.isfinite(value) else None
+            result = current
+            if values != "raw":
+                result = None
+                if current is not None and previous is not None:
+                    if values == "delta":
+                        result = current - previous
+                    elif previous != 0:
+                        result = (current / previous - 1) * 100
+            previous = current
+            if result is not None and math.isfinite(result):
+                label, _ = _label_and_ref(
+                    dt.astimezone(tz), points[0][0].astimezone(tz), spec
+                )
+                buckets.setdefault(label, []).append(result)
+        groups.extend((name, label, samples) for label, samples in buckets.items())
+    if not groups:
+        raise ValueError("No finite values to plot in ridge mode.")
+    all_values = [v for _, _, samples in groups for v in samples]
+    scale = max(max(all_values) - min(all_values), abs(all_values[0]) * 0.01, 1e-6)
+    bandwidths = [
+        max(float(np.std(samples)) * len(samples) ** (-0.2), scale * 0.01)
+        for _, _, samples in groups
+    ]
+    grid = np.linspace(
+        min(all_values) - 3 * max(bandwidths),
+        max(all_values) + 3 * max(bandwidths),
+        256,
+    )
+    rows: list[str] = []
+    curves = []
+    for (name, period, samples), bandwidth in zip(groups, bandwidths, strict=True):
+        label = f"{name} ({period})"
+        row_label = label if layout == "stacked" else period
+        if row_label not in rows:
+            rows.append(row_label)
+        density = np.zeros(len(grid))
+        for sample in samples:
+            density += np.exp(-0.5 * ((grid - sample) / bandwidth) ** 2)
+        density /= density.max()
+        curves.append((label, rows.index(row_label), grid.tolist(), density.tolist()))
+    return curves, rows

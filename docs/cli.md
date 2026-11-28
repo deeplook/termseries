@@ -19,8 +19,8 @@ termseries csv --help
 | `--width PX` / `--height PX` | One-shot PNG/HTML output size in pixels; unavailable with `--interactive`. Specify either dimension to infer the other from `--ratio` (default: 4:1), or both for an exact size. |
 | `--theme` | `light`, `dark`, or `auto` (terminal detection for PNG; browser preference for HTML) |
 | `--output` | `auto`, `inline` (PNG only), `-` (stdout), or a file path |
-| `--mode` | Chart mode: absolute, indexed, log, drawdown, returns, relative, cumulative, delta, seasonal |
-| `--cycle` | Seasonal cycle length: `year`, `quarter`, or a duration (e.g. `1w`, `90d`) — only valid with `--mode seasonal`, defaults to `year` (see [Seasonal Mode](seasonal.md)) |
+| `--mode` | Chart mode: absolute, indexed, log, drawdown, returns, relative, cumulative, delta, seasonal, ridge |
+| `--cycle` | Seasonal cycle length: `year`, `quarter`, or a duration (e.g. `1w`, `90d`) — valid with `--mode seasonal` or `--mode ridge`, defaults to `year` (see [Seasonal Mode](seasonal.md)) |
 | `--title` | Custom chart title (default: auto-generated from mode/period/series) |
 | `--legend` / `--no-legend` | Show or hide the series legend (default: shown) |
 | `--tz TZ` | Timezone for x-axis: `UTC` (default), `local`, or IANA name (e.g. `Europe/Berlin`) |
@@ -39,3 +39,6 @@ Source references: [Yahoo](sources/yahoo.md), [Polymarket](sources/polymarket.md
 [Obsidian](sources/obsidian.md). See [Time ranges](time-ranges.md) for the shared
 range syntax, [Output](output.md) for dispatch, and [Browser charts](browser.md)
 for backend-specific restrictions.
+
+Ridge options: `--ridge-values raw|returns|delta` (default `raw`) and
+`--ridge-layout stacked|overlay` (default `stacked`). See [Chart modes](modes.md).
