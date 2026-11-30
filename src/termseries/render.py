@@ -293,7 +293,7 @@ def _render_png(
             )
             for spine in ax.spines.values():
                 spine.set_visible(False)
-            ax.tick_params(axis="both", which="both", length=0, labelsize=10)
+            ax.tick_params(axis="both", which="both", length=0)
             ax.tick_params(axis="x", labelbottom=True)
             ax.tick_params(axis="y", labelleft=True)
             ax.set_ylabel("Rank (1 = highest)")
@@ -591,7 +591,6 @@ def _render_png(
                     ncols=legend_cols,
                     loc="upper center",
                     bbox_to_anchor=(0.5, -0.32),
-                    fontsize=max(7, 10 - legend_rows // 2),
                     frameon=True,
                 )
                 fig.subplots_adjust(bottom=min(0.52, 0.16 + 0.08 * legend_rows))
@@ -600,7 +599,6 @@ def _render_png(
                     ncols=legend_cols,
                     loc="upper left",
                     bbox_to_anchor=(0.02, 0.98),
-                    fontsize=9,
                     frameon=True,
                     borderaxespad=0.0,
                 )
@@ -609,7 +607,6 @@ def _render_png(
                     ncols=legend_cols,
                     loc="center left",
                     bbox_to_anchor=(0.02, 0.5),
-                    fontsize=max(8, 10 - max(0, legend_rows - 4)),
                     frameon=True,
                     borderaxespad=0.0,
                 )
@@ -617,7 +614,6 @@ def _render_png(
                 ax.legend(
                     ncols=legend_cols,
                     loc="best",
-                    fontsize=max(8, 10 - max(0, legend_rows - 1)),
                     frameon=True,
                 )
         if not _xtick_labels_fit_horizontally(fig, ax):

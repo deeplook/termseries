@@ -8,6 +8,7 @@ from unittest.mock import patch
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import pytest
+from matplotlib.figure import Figure
 
 from termseries.render import (
     _auto_output_filename,
@@ -472,6 +473,40 @@ class TestStyleFiles:
 
         w, _h = _png_dimensions(png)
         assert w == 1200  # 12in * 100dpi
+
+    @pytest.mark.parametrize(
+        "mode,count",
+        [
+            ("absolute", 1),
+            ("absolute", 3),
+            ("absolute", 6),
+            ("absolute", 9),
+            ("rank", 2),
+        ],
+    )
+    def test_style_override_controls_text_sizes(self, tmp_path, mode, count) -> None:
+        override = tmp_path / "custom.mplstyle"
+        override.write_text(
+            "legend.fontsize: 13\nxtick.labelsize: 14\nytick.labelsize: 15\n"
+        )
+        series = {f"Series {i}": make_series() for i in range(count)}
+        sizes = []
+        original_savefig = Figure.savefig
+
+        def capture_sizes(fig, *args, **kwargs):
+            ax = fig.axes[0]
+            sizes.append(
+                (
+                    ax.get_legend().get_texts()[0].get_fontsize(),
+                    ax.get_xticklabels()[0].get_fontsize(),
+                    ax.get_yticklabels()[0].get_fontsize(),
+                )
+            )
+            return original_savefig(fig, *args, **kwargs)
+
+        with patch.object(Figure, "savefig", capture_sizes):
+            _render_png(series, (4, 1), "7d", mode=mode, style_override=override)
+        assert sizes and all(size == (13, 14, 15) for size in sizes)
 
 
 # ===================================================================
