@@ -27,7 +27,9 @@ termseries yahoo TSLA AAPL
 
 Matplotlib is the default. The optional Plotly backend exports full pages or HTML
 fragments and does not require a Plotly account or server. Compare the renderers
-in the [interactive gallery](gallery.md).
+in the [interactive gallery](gallery.md). For loading, refreshing, snapshots,
+and the difference between visible and included series, see
+[Browser controls and data lifecycle](browser-controls.md).
 
 ## Explore the reference
 

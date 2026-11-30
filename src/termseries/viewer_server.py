@@ -1,0 +1,159 @@
+"""Loopback-only source viewer with explicit input reloads and refreshes."""
+
+from __future__ import annotations
+
+import json
+import re
+import shlex
+import webbrowser
+from collections.abc import Callable
+from contextlib import suppress
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
+from typing import Any
+from urllib.parse import parse_qs, urlencode, urlsplit
+
+
+def make_server(
+    render: Callable[[list[str]], str],
+    symbols: list[str],
+    *,
+    port: int = 0,
+    source: str = "yahoo",
+    view: Callable[[list[str], dict[str, Any]], dict[str, Any]] | None = None,
+    refresh: Callable[[list[str]], str] | None = None,
+) -> HTTPServer:
+    """Create a loopback server on a free port; callers own its lifecycle."""
+
+    class Handler(BaseHTTPRequestHandler):
+        def write_body(self, body: bytes) -> None:
+            with suppress(BrokenPipeError, ConnectionResetError):
+                self.wfile.write(body)
+
+        def do_GET(self) -> None:
+            parsed = urlsplit(self.path)
+            if parsed.path == "/":
+                from html import escape
+
+                target = "/chart?" + urlencode(parse_qs(parsed.query), doseq=True)
+                body = (
+                    "<!doctype html><html><head><meta name='viewport' "
+                    "content='width=device-width,initial-scale=1'>"
+                    "<title>Termseries live viewer</title></head>"
+                    "<body style='margin:0;font:16px system-ui'>"
+                    "<p id='loading' style='padding:24px'>"
+                    "Loading source data and preparing charts…</p>"
+                    "<iframe title='Termseries chart controls' "
+                    "style='border:0;width:100%;height:100vh;display:none' "
+                    "onload=\"this.style.display='block';"
+                    "document.getElementById('loading').hidden=true\" "
+                    "src='" + escape(target, quote=True) + "'></iframe></body></html>"
+                ).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.end_headers()
+                self.write_body(body)
+                return
+            if parsed.path not in ("/chart", "/view"):
+                self.send_error(404)
+                return
+            query = parse_qs(parsed.query)
+            try:
+                if "items" in query:
+                    selected = json.loads(query["items"][0])
+                elif "inputs" in query:
+                    text = query["inputs"][0]
+                    selected = (
+                        re.split(r"[,\s]+", text.strip())
+                        if source == "yahoo"
+                        else shlex.split(text)
+                    )
+                elif "symbols" in query and source == "yahoo":
+                    selected = re.split(r"[,\s]+", query["symbols"][0].strip())
+                else:
+                    selected = list(symbols)
+                if (
+                    not isinstance(selected, list)
+                    or not selected
+                    or len(selected) > 20
+                    or any(
+                        not isinstance(name, str) or not name.strip() or "\x00" in name
+                        for name in selected
+                    )
+                ):
+                    raise ValueError(
+                        "Enter 1–20 source inputs; quote names containing spaces."
+                    )
+                if source == "yahoo":
+                    selected = [name.strip().upper() for name in selected]
+                    if any(
+                        not re.fullmatch(r"[A-Z0-9^=._-]{1,40}", name)
+                        for name in selected
+                    ):
+                        raise ValueError(
+                            "Enter valid Yahoo symbols separated by commas or spaces."
+                        )
+                if parsed.path == "/view":
+                    if view is None:
+                        raise ValueError("Live views are unavailable.")
+                    state = json.loads(parse_qs(parsed.query).get("state", ["{}"])[0])
+                    if not isinstance(state, dict):
+                        raise ValueError("Expected a view configuration.")
+                    body = json.dumps(
+                        view(list(dict.fromkeys(selected)), state), allow_nan=False
+                    ).encode()
+                else:
+                    callback = (
+                        refresh if query.get("refresh") == ["1"] and refresh else render
+                    )
+                    body = callback(list(dict.fromkeys(selected))).encode()
+                self.send_response(200)
+                self.send_header(
+                    "Content-Type",
+                    "application/json"
+                    if parsed.path == "/view"
+                    else "text/html; charset=utf-8",
+                )
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.write_body(body)
+            except (ValueError, RuntimeError, OSError) as exc:
+                from html import escape
+
+                self.send_response(400)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.end_headers()
+                self.write_body(
+                    (
+                        "<h1>Could not load source data</h1><p>"
+                        + escape(str(exc))
+                        + "</p><p>Use your browser’s Back button "
+                        "to correct the source inputs.</p>"
+                    ).encode()
+                )
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+
+
+def serve_viewer(
+    render: Callable[[list[str]], str],
+    symbols: list[str],
+    open_browser: bool,
+    *,
+    port: int = 0,
+    source: str = "yahoo",
+    view: Callable[[list[str], dict[str, Any]], dict[str, Any]] | None = None,
+    refresh: Callable[[list[str]], str] | None = None,
+) -> None:
+    """Serve until Ctrl-C; no background daemon or external binding."""
+    with make_server(
+        render, symbols, port=port, view=view, source=source, refresh=refresh
+    ) as server:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        print(f"Termseries viewer: {url} (Ctrl-C to stop)", flush=True)
+        if open_browser:
+            webbrowser.open(url)
+        with suppress(KeyboardInterrupt):
+            server.serve_forever()

@@ -78,3 +78,18 @@ workflow grants `id-token: write`; it does not use a long-lived PyPI API token.
 See [PyPI's attestation guide](https://docs.pypi.org/attestations/producing-attestations/)
 for how attestations are created and [Trusted Publisher configuration](https://docs.pypi.org/trusted-publishers/adding-a-publisher/)
 for the PyPI-side settings. Those settings are managed separately from this repo.
+
+## Automated browser regressions
+
+Install the optional browser test tools and Chromium:
+
+```sh
+uv sync --extra dev --extra browser --extra browser-test
+uv run playwright install chromium --only-shell
+uv run pytest tests/test_viewer_browser.py
+```
+
+These headless tests use local fixture observations and no Yahoo traffic. They
+cover palette/season colors, ticker changes with preserved controls, visibility,
+rank/relative recalculation, atomic refresh, and failed-load recovery. They skip when Playwright or its Chromium binary
+is unavailable; the `browser` marker allows selecting them separately.

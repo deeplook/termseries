@@ -85,6 +85,7 @@ def _run_source(
     debug_msg: str | None = None,
     interval_label: str | None = None,
     value_unit: str | None = None,
+    unit_resolver: Callable[[str], str] | None = None,
     anchor_now: bool = False,
     xlim_fn: Callable[[dict[str, TimeSeries]], Any] | None = None,
     labels_fn: Callable[[dict[str, TimeSeries]], list[str]] | None = None,
@@ -100,6 +101,188 @@ def _run_source(
     """
     opts = ctx.obj
     display_period = period_label or period
+
+    if opts["serve"]:
+        from threading import Lock
+        from uuid import uuid4
+
+        from termseries.browser import render_html
+        from termseries.viewer import prepare_view
+        from termseries.viewer_server import serve_viewer
+
+        snapshots: dict[
+            str, tuple[tuple[str, ...], dict[str, TimeSeries], dict[str, str]]
+        ] = {}
+        latest: dict[tuple[str, ...], str] = {}
+        fetch_lock = Lock()
+
+        def load_data(
+            symbols: list[str], snapshot: str | None = None, refresh: bool = False
+        ) -> tuple[str, dict[str, TimeSeries], dict[str, str]]:
+            with fetch_lock:
+                key = tuple(symbols)
+                if snapshot is not None:
+                    record = snapshots.get(snapshot)
+                    if record is None or record[0] != key:
+                        raise ValueError(
+                            "This data snapshot has expired. Use Refresh data."
+                        )
+                    return snapshot, record[1], record[2]
+                token = latest.get(key)
+                if not refresh and token in snapshots:
+                    record = snapshots[token]
+                    return token, record[1], record[2]
+                fetched = fetch_fn(symbols, period)
+                units = {
+                    name: unit_resolver(name) if unit_resolver else value_unit or "USD"
+                    for name in fetched
+                }
+                if not fetched or not any(fetched.values()):
+                    raise ValueError(
+                        "No observations returned for these source inputs."
+                    )
+                if len(snapshots) >= 8:
+                    expired = next(iter(snapshots))
+                    old_key = snapshots.pop(expired)[0]
+                    if latest.get(old_key) == expired:
+                        latest.pop(old_key)
+                token = uuid4().hex
+                snapshots[token] = (key, fetched, units)
+                latest[key] = token
+                return token, fetched, units
+
+        def live_unit(units: dict[str, str]) -> str:
+            distinct = set(units.values())
+            if len(distinct) > 1:
+                raise ValueError(
+                    "Incompatible sensor units: "
+                    + ", ".join(sorted(distinct))
+                    + ". Select sensors with matching units. "
+                    "--unit labels data; it does not convert it."
+                )
+            return next(iter(distinct), value_unit or "USD")
+
+        def filtered_data(fetched: dict[str, TimeSeries]) -> dict[str, TimeSeries]:
+            bounds: tuple[datetime | None, datetime | None] | None
+            if first_period is not None:
+                duration = parse_period(first_period)
+                assert duration is not None
+                start = min(dt for points in fetched.values() for dt, _ in points)
+                bounds = (start, start + duration)
+            else:
+                bounds = time_range
+            if bounds is not None:
+                start_bound, end_bound = bounds
+                fetched = {
+                    name: [
+                        (dt, v)
+                        for dt, v in points
+                        if (start_bound is None or dt >= start_bound)
+                        and (end_bound is None or dt <= end_bound)
+                    ]
+                    for name, points in fetched.items()
+                }
+            fetched = apply_gaps(fetched, opts["gaps"])
+            return fetched
+
+        def render_live(symbols: list[str], refresh: bool = False) -> str:
+            snapshot, fetched, units = load_data(symbols, refresh=refresh)
+            resolved_unit = live_unit(units)
+            return render_html(
+                filtered_data(fetched),
+                opts["ratio"] or (4, 1),
+                display_period,
+                controls=True,
+                live=True,
+                source=ctx.info_name or "source",
+                source_inputs=symbols,
+                snapshot=snapshot,
+                mode=opts["mode"],
+                cycle=opts["cycle"],
+                color_cycle=opts["colors"],
+                tz=opts["tz"],
+                theme=opts["theme"],
+                line_style=opts["line_style"],
+                show_legend=opts["legend"],
+                title=opts["title"],
+                rank_ties=opts["rank_ties"],
+                rank_one=opts["rank_one"],
+                ridge_values=opts["ridge_values"],
+                ridge_layout=opts["ridge_layout"],
+                aligned_values=opts["aligned_values"],
+                align=opts["align"] if symbols == items else None,
+                value_unit=resolved_unit,
+                interval_label=interval_label or "Daily",
+            )
+
+        def render_view(symbols: list[str], state: dict[str, Any]) -> dict[str, Any]:
+            token = state.get("snapshot")
+            if token is not None and not isinstance(token, str):
+                raise ValueError("Invalid data snapshot.")
+            _, fetched, units = load_data(symbols, snapshot=token)
+            data = filtered_data(fetched)
+            included = state.get("included", list(data))
+            if (
+                not isinstance(included, list)
+                or not included
+                or any(
+                    not isinstance(name, str) or name not in data for name in included
+                )
+            ):
+                raise ValueError("Select at least one loaded series for calculations.")
+            selected = {
+                name: points for name, points in data.items() if name in included
+            }
+            allowed = {
+                "mode",
+                "cycle",
+                "ridge_values",
+                "ridge_layout",
+                "rank_ties",
+                "line_style",
+                "aligned_values",
+            }
+            settings = {key: value for key, value in state.items() if key in allowed}
+            if any(not isinstance(value, str) for value in settings.values()):
+                raise ValueError("View settings must be strings.")
+            if settings.get("mode", "absolute") not in {mode.value for mode in Mode}:
+                raise ValueError("Unknown chart mode.")
+            if settings.get("line_style", "linear") not in (
+                "linear",
+                "step-pre",
+                "step-post",
+                "step-mid",
+            ):
+                raise ValueError("Unknown line style.")
+            settings.update(
+                tz=opts["tz"],
+                color_cycle=opts["colors"],
+                title=opts["title"],
+                value_unit=live_unit({name: units[name] for name in selected}),
+                interval_label=interval_label or "Daily",
+                align={name: opts["align"][name] for name in selected}
+                if symbols == items and opts["align"]
+                else None,
+            )
+            return prepare_view(
+                selected, opts["ratio"] or (4, 1), display_period, settings
+            )
+
+        try:
+            serve_viewer(
+                render_live,
+                items,
+                opts["open_browser"],
+                port=opts["port"],
+                view=render_view,
+                source=ctx.info_name or "source",
+                refresh=lambda inputs: render_live(inputs, refresh=True),
+            )
+        except OSError as exc:
+            raise typer.BadParameter(
+                f"Cannot start viewer on port {opts['port']}: {exc}"
+            ) from exc
+        return
 
     if opts["interactive"]:
         if first_period is not None:
@@ -173,7 +356,7 @@ def _run_source(
                 )
         data = apply_gaps(data, opts["gaps"])
         cycle_count = None
-        if opts["mode"] == "seasonal":
+        if opts["mode"] == "seasonal" and not opts["controls"]:
             cycle_count = count_cycles(data, opts["cycle"], tz=resolve_tz(opts["tz"]))
             wrapped = wrap_series(data, opts["cycle"], tz=resolve_tz(opts["tz"]))
             if len(wrapped) == len(data):
@@ -189,6 +372,8 @@ def _run_source(
             divisor = gcd(width_px, height_px)
             r = (width_px // divisor, height_px // divisor)
         render_kwargs: dict[str, Any] = {}
+        if opts["controls"]:
+            render_kwargs["cycle"] = opts["cycle"]
         if opts["mode"] == "rank":
             render_kwargs["rank_ties"] = opts["rank_ties"]
             render_kwargs["rank_one"] = opts["rank_one"]
@@ -213,7 +398,7 @@ def _run_source(
         # reference-year axis produced by wrap_series -- compute tight
         # bounds from the wrapped data itself instead, so the plot isn't
         # left with matplotlib's default ~5% autoscale margin on each side.
-        if opts["mode"] == "seasonal":
+        if opts["mode"] == "seasonal" and not opts["controls"]:
             render_kwargs["cycle"] = opts["cycle"]
             render_kwargs["cycle_count"] = cycle_count
             all_ts = [dt for series in data.values() for dt, _ in series]
@@ -242,6 +427,7 @@ def _run_source(
                 color_cycle=opts["colors"],
                 fit=opts["ratio"] is None and opts["pixel_size"] is None,
                 html_fragment=opts["html_fragment"],
+                controls=opts["controls"],
                 tz=opts["tz"],
                 line_style=opts["line_style"],
                 theme=opts["theme"],
@@ -515,6 +701,21 @@ def main(
         Backend,
         typer.Option(help="Rendering backend", rich_help_panel="Backend"),
     ] = Backend.matplotlib,
+    port: Annotated[
+        int | None,
+        typer.Option(min=0, max=65535, help="Local viewer port (default: a free port)"),
+    ] = None,
+    serve: Annotated[
+        bool,
+        typer.Option(
+            help="Serve a local source viewer with editable tickers "
+            "(requires --backend plotly)"
+        ),
+    ] = False,
+    controls: Annotated[
+        bool,
+        typer.Option(help="Include offline chart controls (requires --backend plotly)"),
+    ] = False,
     html_fragment: Annotated[
         bool,
         typer.Option(
@@ -691,6 +892,16 @@ def main(
     if interactive and (width is not None or height is not None):
         raise typer.BadParameter("--width/--height cannot be used with --interactive.")
     ctx.obj["backend"] = backend.value
+    if port is not None and not serve:
+        raise typer.BadParameter("--port requires --serve.")
+    ctx.obj["port"] = port or 0
+    ctx.obj["serve"] = serve
+    controls = controls or serve
+    ctx.obj["controls"] = controls
+    if controls and (backend != Backend.plotly or html_fragment):
+        raise typer.BadParameter(
+            "--controls requires --backend plotly and a full HTML document."
+        )
     ctx.obj["html_fragment"] = html_fragment
     ctx.obj["open_browser"] = open_browser
     effective_ratio = ("fit" if interactive else "4:1") if ratio is None else ratio
@@ -1139,6 +1350,7 @@ def hass(
             f"Fetching {', '.join(resolved_entities)} from Home Assistant…"
         ),
         value_unit=resolved_unit,
+        unit_resolver=_detect_unit if unit is None else None,
         anchor_now=True,
         xlim_fn=lambda data: xlim_now(period, data, tz=resolve_tz(tz)),
         time_range=time_range,

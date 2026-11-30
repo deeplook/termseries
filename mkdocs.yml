@@ -52,6 +52,7 @@ nav:
       - Seasonal overlays: seasonal.md
       - Interactive terminal UI: tui.md
       - Browser charts and Python: browser.md
+      - Browser controls and data lifecycle: browser-controls.md
       - Renderer gallery: gallery.md
       - Matplotlib styles: styles.md
   - Reference:

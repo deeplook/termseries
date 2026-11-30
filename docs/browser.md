@@ -263,3 +263,178 @@ that meet at observation points. The default `rank_ties="dashed"` alternates col
 
 Rank charts accept `rank_one="top"` (default) or `rank_one="bottom"` to select
 the position of rank 1 without changing computed ranks.
+
+## Offline control bar
+
+See [Browser controls and data lifecycle](browser-controls.md) for the complete
+button reference, the visible-versus-included rank example, and snapshot/cache
+behavior.
+
+
+```sh
+termseries --backend plotly --controls --output viewer.html --open yahoo TSLA NVDA --last 2y
+```
+
+`--controls` exports a standalone viewer with a compact menu above the chart.
+Plotly and the prepared chart views are embedded, so the file works offline and
+can be shared without a server. Ordinary chart-only exports remain the default.
+Controls require a full HTML document and cannot be combined with `--html-fragment`.
+
+The menu offers a color palette, legend-based visibility, every chart
+mode, line style, theme, legend visibility, and a
+visible-range selector (all loaded data, last half, or last quarter). Relevant
+controls appear for each mode:
+
+| Mode | Controls |
+| --- | --- |
+| Seasonal | Cycle |
+| Ridge | Cycle, raw/returns/delta values, stacked/overlay layout |
+| Aligned | Raw/indexed values |
+| Rank | Dashed/curved ties, rank 1 at top/bottom, sloped/stepped lines |
+
+Cycle choices are `year`, `quarter`, `1w`, `90d`, plus the initial `--cycle` if
+different. Event timestamps are fixed by `--align` at export; without it,
+alignment uses each series' first finite observation. Reset controls restores
+the exported defaults. Click legend entries to hide individual traces; Plotly's
+standard tools provide pan, zoom, reset axes, and PNG download.
+
+Visible range only zooms the prepared view. It does not fetch history, filter
+observations before transformations, or recompute indexing baselines and ridge
+densities. Ridge range selection is disabled because its x-axis represents values.
+Symbols, source, sampling interval, arbitrary cycles, and event timestamps cannot
+be changed after export. Unsupported views show an explanation and remain
+recoverable by choosing another mode (for example, relative mode needs two series).
+
+Exports prepare numerical configurations through the same Python renderers used
+for chart-only output. This avoids differences in rank, density, and seasonal
+calculations, but increases generation time and file size. It is best suited to
+moderate datasets. For large datasets, prefer chart-only HTML. The viewer uses a
+responsive viewport layout rather than the chart-only aspect-ratio/pixel sizing.
+
+Python callers pass **original timestamped data**, including for seasonal mode:
+
+```python
+html = render_html(data, (4, 2), "2y", controls=True, mode="seasonal", cycle="quarter")
+```
+
+Do not call `wrap_series` before a controls export: the viewer prepares seasonal
+views internally so other modes retain their original timelines.
+
+Click legend entries to hide traces without removing series from calculations.
+Offline exports cannot change the calculation population. **Colors** provides the same categorical palettes as the
+CLI/TUI (`tab10`, `Set1`, `Set2`, `Dark2`, `Accent`, `Pastel1`, `tab20`). Ridge series retain their chosen color across periods. Seasonal mode instead
+assigns a distinct palette color to each source-season curve, matching terminal
+and TUI output. Palettes repeat when there are more curves than colors.
+
+## Local viewer with editable source inputs
+
+```sh
+termseries --backend plotly --serve --open yahoo MSFT AAPL --last 2y
+```
+
+`--serve` starts a local server on `127.0.0.1` using a free port and enables the
+control bar. For Yahoo, enter symbols in **Yahoo tickers**, separated by commas or spaces,
+then press Enter in the source field to load them. Loading reuses a retained snapshot when available, or fetches data through the
+source adapter otherwise. **Refresh data** always fetches fresh observations.
+The original period, interval, and range settings are retained.
+Keep the CLI running; Ctrl-C stops it. `--open` opens the printed URL.
+
+Live mode supports every source subcommand, with up to 20 source inputs per request.
+Chart controls persist across ticker reloads through the URL, including mode,
+palette, theme, cycle, line style, legend, range, and mode-specific settings. Explicit alignment
+events revert to automatic origins when the symbol list changes. Failed input reloads and refreshes keep the previous chart and controls visible,
+show an inline error, and allow correction/retry or **Keep current inputs**. Live pages
+need the local server to load different symbols; ordinary `--controls` exports
+remain portable and offline, with legend-based visibility only. `--output` does
+not write a file in server mode.
+
+### Live calculation controls and stable URLs
+
+Use `--port 8765` with `--serve` for a stable local URL. The default (or `--port 0`)
+selects a free port. A port already in use produces an error; the viewer never
+stops another process to claim it.
+
+Live mode separates three actions:
+
+- **Source inputs + Enter** fetches a different input set and preserves
+  compatible controls. Explicit alignment events reset when symbols change.
+- **Include in calculations** recomputes the chart from selected loaded series.
+  Rank populations and relative comparisons change accordingly. Rank still needs
+  at least two series, and relative mode exactly two; invalid selections show an
+  error that can be corrected without a reload.
+- **Legend entries** hide traces without recomputing calculations. In seasonal
+  mode, each legend entry controls one source-season curve. There is no separate
+  visibility field.
+
+Server mode prepares one requested numerical view at a time, rather than all
+possible views. Live views are pinned to an immutable data snapshot. The server retains up to
+eight snapshots; **Refresh data** fetches a new snapshot and replaces all prepared
+views together. Other open pages retain their previous snapshot until it is
+evicted; an expired snapshot requires an explicit refresh. Changing calculation inputs reuses the pinned data; changing presentation controls reuses the current prepared view.
+Offline exports still embed their selectable views for portability.
+
+### Source input syntax
+
+The source is fixed by the launch subcommand; reloads retain its period, interval,
+resampling, aggregation, credentials, and unit settings. Credentials stay in the
+Python process and are not embedded in the viewer. Plot modes and calculation
+selection operate on the resulting series, which may differ from source inputs.
+
+| Source | Editable inputs |
+| --- | --- |
+| Yahoo | Tickers, separated by commas or spaces |
+| CSV | File paths with optional `:column1,column2` selectors |
+| Home Assistant | Entity IDs such as `sensor.temperature` |
+| Polymarket | The same market/token identifiers accepted by its CLI |
+| Obsidian | Daily-note directories with `:field1,field2` selectors |
+
+For non-Yahoo sources, separate inputs with spaces and quote paths containing
+spaces, just as in the shell. Commas in column or field selectors are preserved;
+inputs are never uppercased. For example, the CSV field can contain:
+
+```text
+'/Users/me/My Readings.csv:temp,humidity' other.csv:power
+```
+
+Launch examples:
+
+```sh
+termseries --backend plotly --serve --port 8765 --open csv 'My Readings.csv' --last max
+termseries --backend plotly --serve --open obsidian 'My Vault/Daily:mood,weight'
+termseries --backend plotly --serve --open hass sensor.temperature --last 7d
+termseries --backend plotly --serve --open polymarket market-slug --last 1mo
+```
+
+CSV and Obsidian inputs can each produce several chart series. Reload requests
+retain the original file/directory selectors; **Include in calculations** selects
+among the expanded output series. Reading a file or directory that does not exist shows an inline error while
+retaining the previous chart. Use **Refresh data** to read changed file contents;
+there is no automatic expiry that could mix data across chart modes.
+
+### Refresh and Home Assistant units
+
+Pressing Enter in the source field selects a source input set, reusing its retained snapshot when
+available. **Refresh data** always fetches fresh observations for the currently
+loaded inputs, re-detects Home Assistant units, and discards prepared browser
+views atomically after success. Failure leaves the old snapshot, chart, and
+controls intact. Presentation and compatible selection settings are preserved.
+
+Without an explicit `hass --unit`, each loaded sensor's unit is detected for the
+snapshot. Changing from a temperature sensor to a power sensor updates the axis
+label accordingly. Incompatible units in one load produce an explicit error
+rather than reusing the first sensor's label. Use matching sensors, or launch
+with an explicit `--unit` when an intentional shared label is appropriate; this
+option labels values and does **not** convert them.
+
+The toolbar keeps primary actions compact. Open **Chart settings** for colors and presentation, or **Mode settings** for
+calculation inputs and options relevant to the selected mode and source. Panels
+overlay the chart and close with Escape.
+
+**Chart settings → Legend clicks** selects individual-curve or whole-source
+visibility. Whole series groups seasonal/ridge curves by source and adds group
+titles. Rank marker/line components and ridge fill components always toggle
+together. Changing grouping shows all curves again; calculations are unchanged.
+
+Shift-click a legend curve to toggle every curve from its source, independently
+of the Legend clicks setting. Any visible curves cause the whole source to hide;
+when all are hidden, Shift-click shows them all. Calculation inputs are unchanged.

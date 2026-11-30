@@ -82,6 +82,23 @@ with repeated `--align SERIES=TIMESTAMP` options. See
 Compare positions over time with `termseries --mode rank yahoo TSLA NVDA AAPL --last 1y`.
 [Rank comparisons](docs/modes.md#rank-comparisons) explains tie lanes and missing data.
 
+Add an offline control bar to a browser export:
+
+```sh
+termseries --backend plotly --controls --output viewer.html --open yahoo TSLA NVDA --last 2y
+```
+
+Switch modes, line styles, theme, and mode-specific settings without a server.
+See [Browser controls and data lifecycle](docs/browser-controls.md) for settings,
+button behavior, snapshots, and visibility versus calculation inputs.
+
+To load different source inputs from the browser, run a local viewer (all
+source subcommands are supported):
+
+```sh
+termseries --backend plotly --serve --port 8765 --open yahoo MSFT AAPL --last 2y
+```
+
 ## Documentation
 
 The detailed guides live in [`docs/`](docs/index.md) and are published on

@@ -8,9 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Live viewer refreshes replace fetched data and prepared views together; failed loads retain the chart and controls, and Home Assistant reloads detect sensor units instead of retaining stale labels
+- Browser viewer palette selection retains different colors for seasonal curves instead of assigning one color to all seasons of a ticker
 - Ridge duration cycles share one origin across series, so overlaid chunks cover matching time windows
 
 ### Added
+- Source inputs load with Enter in the viewer field; the redundant Load button is removed while Refresh data remains explicit
+- Shift-clicking a viewer legend curve toggles all curves from its source, independently of the default legend-click behavior
+- Browser Chart settings offers individual-curve or whole-series legend toggling, grouping seasonal and ridge curves by source without changing calculation inputs
+- Compact browser toolbar with separate Chart settings (including colors) and contextual Mode settings panels; visibility uses Plotly legend entries instead of a redundant series field
+- Browser control tooltips explain loading, refreshing, calculation inputs, and visibility on hover or keyboard focus, with screen-reader descriptions and Escape dismissal
+- Live viewer controls persist across ticker reloads, with separate calculation inputs and visibility, on-demand numerical views, pinned data snapshots with explicit Refresh data, configurable `--port`, and automated browser regression tests
+- `--serve` runs a loopback viewer for all source subcommands, with editable source inputs and a reload action; quoted paths, case, and column/field selectors are preserved
+- `--controls` adds an optional offline Plotly viewer with loaded-series visibility, color palette, mode, line-style, theme, legend, visible-range, and mode-specific controls; numerical views are prepared at export using the existing Python renderers
 - Ridge charts retain series colors across periods, order periods chronologically, and include sample counts in curve labels and browser hover
 - Aligned charts show event and actual indexing-baseline timestamps in PNG legends and browser hover
 - `--mode rank` displays highest-first competition ranks with `--rank-one top|bottom` axis orientation, selectable sloped or stepped lines and alternating colored segments for tied series, with an optional `--rank-ties curved` fan of parallel connections, preserving each series identity on shared rank segments in terminal, TUI, and Plotly charts

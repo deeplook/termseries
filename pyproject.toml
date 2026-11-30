@@ -73,6 +73,7 @@ dependencies = [
 termseries = "termseries.__main__:main"
 
 [project.optional-dependencies]
+browser-test = ["playwright>=1.50"]
 browser = ["plotly>=6.0,<8", "tzlocal>=5,<6"]
 dev = [
     "pytest>=8.0",
@@ -139,7 +140,7 @@ python_files = ["test_*.py"]
 python_functions = ["test_*"]
 addopts = "-v --tb=short -m 'not docker'"
 asyncio_mode = "auto"
-markers = ["docker: tests that require Docker and image pull access"]
+markers = ["docker: tests that require Docker and image pull access", "browser: automated Chromium viewer checks (requires browser-test extra)"]
 
 [tool.coverage.run]
 source = ["src"]

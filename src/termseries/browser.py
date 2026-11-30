@@ -522,6 +522,18 @@ def render_html(
     Callers prepare temporal gaps and seasonal wrapping before this function;
     numerical mode transformations are applied by the renderer itself.
     """
+    controls = options.pop("controls", False)
+    if controls:
+        if options.get("html_fragment"):
+            raise ValueError("Controls require a full HTML document.")
+        from termseries.viewer import render_viewer
+
+        settings = {
+            k: v
+            for k, v in options.items()
+            if k not in ("html_fragment", "fit", "pixel_size")
+        }
+        return render_viewer(series, ratio, period_label, settings)
     html_fragment = options.pop("html_fragment", False)
     fit = options.pop("fit", False)
     pixel_size = options.pop("pixel_size", None)

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Termseries viewer</title>
+<!--PLOTLY-->
+<style>
+:root{color-scheme:light dark;font:14px system-ui,sans-serif;background:Canvas;color:CanvasText}*{box-sizing:border-box}body{margin:0}header{padding:10px 16px;border-bottom:1px solid #8885}h1{font:600 13px ui-monospace,monospace;margin:0 0 8px}form{display:flex;gap:10px;flex-wrap:wrap;align-items:end}label{display:grid;gap:5px;font-size:12px}select,button,input{font:inherit;padding:7px 10px;border:1px solid #8886;border-radius:5px;background:Canvas;color:CanvasText}button{cursor:pointer}.options{display:contents}.options[hidden]{display:none}#chart{min-width:0;overflow:hidden;height:calc(100vh - 150px);min-height:380px;width:100%}#status{margin:12px 22px;font-size:12px;color:GrayText}#error{margin:14px 22px;color:CanvasText;border-left:3px solid #c75;padding:10px;white-space:pre-wrap}#error:empty{display:none}footer{padding:10px 22px;font-size:12px;color:GrayText}@media(max-width:600px){header{padding:12px}#chart{height:60vh}}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}#control-tip{position:fixed;z-index:10000;max-width:min(340px,calc(100vw - 24px));padding:10px 12px;border:1px solid #8888;border-radius:6px;background:Canvas;color:CanvasText;box-shadow:0 4px 16px #0003;font-size:13px;line-height:1.45;pointer-events:none}
+#source-label{flex:1 1 220px;max-width:440px;min-width:0}#source-label input{min-width:0;width:100%}#settings{margin-left:auto}.settings-menu summary{cursor:pointer;padding:8px 10px;border:1px solid #8886;border-radius:5px;white-space:nowrap}.settings-panel{position:fixed;z-index:100;right:16px;top:100px;width:min(760px,calc(100vw - 32px));max-height:65vh;overflow:auto;padding:18px;border:1px solid #8887;border-radius:8px;background:Canvas;box-shadow:0 8px 32px #0003;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:16px}.settings-panel label{min-width:0}.settings-panel select{min-width:0;width:100%}.legend-hint{grid-column:1/-1;margin:0;font-size:12px;color:GrayText}.settings-menu:not([open]) .settings-panel{display:none}
+</style></head><body>
+<header><h1>termseries / viewer</h1><form id="controls">
+<label id="source-label" hidden>Source inputs<input id="series" type="text" autocomplete="off" spellcheck="false"></label>
+<button type="button" id="refresh" hidden>Refresh data</button>
+<button type="button" id="revert" hidden>Keep current inputs</button>
+<label>Mode<select id="mode"><!--MODES--></select></label>
+<details id="settings" class="settings-menu"><summary id="settings-toggle">Chart settings</summary><div id="settings-panel" class="settings-panel">
+<label>Colors<select id="colors"><!--COLORS--></select></label>
+<label>Line style<select id="line_style"><option value="linear">Sloped / linear</option><option value="step-post">Stepped / post</option><option value="step-pre">Stepped / pre</option><option value="step-mid">Stepped / midpoint</option></select></label>
+<label>Theme<select id="theme"><option>auto</option><option>light</option><option>dark</option></select></label>
+<label>Legend clicks<select id="legend_clicks"><option value="curve">Individual curve</option><option value="series">Whole series</option></select></label>
+<label>Legend<select id="legend"><option value="true">Shown</option><option value="false">Hidden</option></select></label>
+<label>Visible range<select id="range"><option value="1">All loaded</option><option value="0.5">Last half</option><option value="0.25">Last quarter</option></select></label>
+<button type="button" id="reset">Reset controls</button>
+<p class="legend-hint">Click to use the selected behavior; Shift-click always toggles the whole source series. Calculations remain unchanged.</p></div></details>
+<details id="mode-settings" class="settings-menu"><summary id="mode-settings-toggle">Mode settings</summary><div id="mode-settings-panel" class="settings-panel"><p id="mode-note" class="legend-hint"></p>
+<label id="calculation-label" hidden>Include in calculations<select id="calculation" multiple size="2"></select></label>
+
+
+
+<div class="options" id="cycles"><label>Cycle<select id="cycle"><!--CYCLES--></select></label></div>
+<div class="options" id="ridge"><label>Values<select id="ridge_values"><option>raw</option><option>returns</option><option>delta</option></select></label><label>Layout<select id="ridge_layout"><option>stacked</option><option>overlay</option></select></label></div>
+<div class="options" id="rank"><label>Ties<select id="rank_ties"><option>dashed</option><option>curved</option></select></label><label>Rank 1<select id="rank_one"><option>top</option><option>bottom</option></select></label></div>
+<div class="options" id="aligned"><label>Values<select id="aligned_values"><option>indexed</option><option>raw</option></select></label></div>
+</div></details>
+</form></header><div id="status" role="status"></div><div id="error" role="alert"></div><div id="chart"></div>
+<footer>Offline · Legend clicks hide lines without changing calculations. Chart settings controls appearance; Mode settings controls calculations.</footer>
+<div id="control-tip" role="tooltip" hidden></div>
+<script>
+(() => {
+/*PAYLOAD*/
+/*TICKS*/
+const $=id=>document.getElementById(id), chart=$('chart');
+let revision=0, uiRevision=0, cleanupTicks=()=>{}, pending=null, reloading=false;
+function reset(){uiRevision++;for(const [k,v] of Object.entries(initial))if($(k))$(k).value=String(v);if(live)$('series').value=initial.inputs;$('range').value='1';for(const option of $('calculation').options)option.selected=true;}
+function state(){return Object.fromEntries([...document.querySelectorAll('select:not([multiple])')].map(el=>[el.id,el.value]));}
+async function draw(){
+ const s=state(),mode=s.mode, mine=++revision;
+ if(live&&$('series').value.trim()!==initial.inputs){$('status').textContent='Press Enter in the source field to load the new inputs.';return;}
+ const modeLabel=$('mode').selectedOptions[0].textContent;
+ $('mode-settings-toggle').setAttribute('aria-label','Mode settings for '+modeLabel);
+ const subject={yahoo:'Yahoo price series',csv:'CSV columns',hass:'Home Assistant sensors',polymarket:'Polymarket series',obsidian:'Obsidian fields'}[source]||'loaded series';
+ const notes={absolute:'Original values.',indexed:'Rebase each series to 100 at its first observation.',log:'Logarithmic values require positive observations.',drawdown:'Percentage change from each running peak.',returns:'Percentage changes between consecutive observations.',relative:'Choose exactly two series for a ratio.',cumulative:'Running sum of observations.',delta:'Absolute changes between consecutive observations.',seasonal:'Overlay cycles; each season keeps its own color.',ridge:'Compare peak-normalized distributions across periods.',aligned:'Align to the configured events or first finite observations.',rank:'Rank 1 means the highest value; include at least two comparable series.'};
+ $('mode-note').textContent=modeLabel+' · '+subject+' · '+notes[mode]+(live?' Calculation selection uses the current snapshot.':' Calculation inputs are fixed in this offline export.');
+ $('cycles').hidden=!['ridge','seasonal'].includes(mode);for(const m of ['ridge','rank','aligned'])$(m).hidden=mode!==m;
+ $('line_style').disabled=mode==='ridge';$('range').disabled=mode==='ridge';
+ const key=JSON.stringify([mode,...['cycle','ridge_values','ridge_layout','rank_ties','line_style','aligned_values'].map(k=>
+ (k==='cycle'&&['ridge','seasonal'].includes(mode))||(k.startsWith('ridge_')&&mode==='ridge')||(['rank_ties','line_style'].includes(k)&&mode==='rank')||(k==='aligned_values'&&mode==='aligned')?s[k]:'' )]);
+ const included=[...$('calculation').selectedOptions].map(option=>option.value);
+ const cacheKey=live?key+'|'+JSON.stringify(included):key;
+ if(live&&!views[cacheKey]){
+  pending?.abort();pending=new AbortController();$('status').textContent='Preparing '+mode+'…';
+  try {
+   const response=await fetch('/view?'+new URLSearchParams({items:JSON.stringify(sourceInputs),state:JSON.stringify({...s,included,snapshot:initial.snapshot})}),{signal:pending.signal});
+   if(!response.ok){const text=await response.text();throw new Error(new DOMParser().parseFromString(text,'text/html').body.textContent);}
+   const prepared=await response.json();if(mine!==revision)return;views[cacheKey]=prepared;
+  }catch(error){if(error.name==='AbortError'||mine!==revision)return;$('error').textContent=error.message;chart.hidden=!chart.data?.length;$('status').textContent='Could not update chart; previous chart retained.';return;}
+ }
+ if(!views[cacheKey]){ $('error').textContent=errors[key]||'This view is unavailable.';chart.hidden=true;return; }
+ chart.hidden=false;$('error').textContent='';
+ cleanupTicks(); if(chart.removeAllListeners){chart.removeAllListeners("plotly_relayout");chart.removeAllListeners("plotly_legendclick");chart.removeAllListeners("plotly_legenddoubleclick");}
+ const fig=JSON.parse(JSON.stringify(views[cacheKey])), dark=s.theme==='dark'||(s.theme==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
+ const palette=palettes[s.colors];
+ fig.data.forEach((trace,i)=>{
+  const owners=fig.viewer_sources[i]||[];
+  const ownerGroup=JSON.stringify(owners);
+  trace.legendgroup=s.legend_clicks==='series'||mode==='rank'?ownerGroup:'curve-'+(mode==='ridge'?Math.floor(i/2):i);
+  if(s.legend_clicks==='series'&&owners.length){
+   const safeTitle=document.createElement('span');safeTitle.textContent=owners.join(' / ');
+   trace.legendgrouptitle={text:safeTitle.innerHTML};
+  }else delete trace.legendgrouptitle;
+  const colorIndex=mode==='seasonal'?i:Math.max(0,seriesNames.indexOf(owners[0]));
+  const color=palette[colorIndex%palette.length];
+  trace.line??={};trace.line.color=color;
+  if(trace.marker)trace.marker.color=color;
+ });
+ document.documentElement.style.colorScheme=dark?"dark":"light";
+ fig.layout.template={};fig.layout.paper_bgcolor=dark?'#15191f':'#fff';fig.layout.plot_bgcolor=dark?'#15191f':'#fff';fig.layout.font={color:dark?'#e5e7eb':'#263241',family:'system-ui, sans-serif'};
+ fig.layout.legend={...fig.layout.legend,groupclick:'togglegroup',traceorder:'grouped',uirevision:cacheKey+'|'+uiRevision+'|'+s.legend_clicks};
+ fig.layout.uirevision=cacheKey+'|'+uiRevision;fig.layout.showlegend=s.legend==='true';fig.layout.autosize=true;fig.layout.margin={l:85,r:25,t:60,b:65};
+ for(const axis of ['xaxis','yaxis']){fig.layout[axis]??={};fig.layout[axis].automargin=true;fig.layout[axis].gridcolor=dark?'#ffffff18':'#00000015';}
+ if(mode==='rank'){const r=fig.layout.yaxis.range;fig.layout.yaxis.range=s.rank_one==='top'?[Math.max(...r),Math.min(...r)]:[Math.min(...r),Math.max(...r)];}
+ if(!['rank','ridge'].includes(mode))for(const trace of fig.data)if(trace.line)trace.line.shape={linear:'linear','step-post':'hv','step-pre':'vh','step-mid':'hvh'}[s.line_style];
+ if(mode!=='ridge'&&s.range!=='1'){
+  const numeric=mode==='aligned',xs=fig.data.flatMap(t=>(t.x||[]).filter(v=>v!==null).map(v=>numeric?Number(v):Date.parse(v))).filter(Number.isFinite);
+  if(xs.length){const lo=xs.reduce((a,b)=>Math.min(a,b),Infinity),hi=xs.reduce((a,b)=>Math.max(a,b),-Infinity),start=hi-(hi-lo)*Number(s.range);fig.layout.xaxis.range=numeric?[start,hi]:[new Date(start).toISOString(),new Date(hi).toISOString()];}
+ }
+ $('status').textContent='Loaded data · '+mode+' · '+(mode==='aligned'?'Event origins fixed at export':mode==='ridge'?'Peak-normalized distributions':'Zoom and hover to inspect');
+ await Plotly.react(chart,fig.data,fig.layout,{responsive:true,displaylogo:false});
+ if(mine!==revision)return;
+ chart.on('plotly_legendclick',event=>{
+  if(!event.event?.shiftKey)return;
+  const owners=fig.viewer_sources[event.curveNumber];if(!owners?.length)return;
+  const key=JSON.stringify(owners),indices=[];
+  fig.viewer_sources.forEach((source,index)=>{if(JSON.stringify(source)===key)indices.push(index);});
+  const visible=indices.every(index=>chart.data[index].visible==='legendonly'||chart.data[index].visible===false);
+  Plotly.restyle(chart,{visible:visible?true:'legendonly'},indices);
+  return false;
+ });
+ chart.on('plotly_legenddoubleclick',event=>{if(event.event?.shiftKey)return false;});
+ if(fig.layout.meta?.timezone)cleanupTicks=installTicks(chart);
+}
+$('refresh').hidden=!live;
+if(live){$('source-label').hidden=false;$('calculation-label').hidden=false;for(const name of seriesNames){const option=new Option(name,name,true,true);$('calculation').add(option);}const labels={yahoo:'Yahoo tickers (commas or spaces)',csv:'CSV files / columns (quote paths with spaces)',hass:'Home Assistant entity IDs',polymarket:'Polymarket markets / tokens',obsidian:'Obsidian directories / fields (quote paths with spaces)'};document.querySelector('label:has(#series)').firstChild.textContent=(labels[source]||'Source inputs')+' · Enter to load';$('series').placeholder='Press Enter to load';document.querySelector('footer').textContent='Legend clicks hide curves; Shift-click toggles a whole source series. Refresh data fetches a new snapshot.';}
+async function reloadData(refresh=false){
+ if(reloading)return;
+ const inputs=refresh?initial.inputs:$('series').value.trim();
+ if(!inputs){$('error').textContent='Enter at least one source input.';return;}
+ pending?.abort();++revision;
+ reloading=true;$('series').readOnly=true;$('refresh').disabled=true;
+ $('status').textContent=refresh?'Refreshing source data…':'Loading source inputs…';
+ try{
+  const params=new URLSearchParams({inputs,refresh:refresh?'1':'0',state:JSON.stringify({...state(),included:[...$('calculation').selectedOptions].map(option=>option.value)})});
+  const response=await fetch('/chart?'+params);
+  const html=await response.text();
+  if(!response.ok)throw new Error(new DOMParser().parseFromString(html,'text/html').body.textContent);
+  cleanupTicks();Plotly.purge(chart);
+  history.replaceState(null,'','/chart?'+params);
+  document.open();document.write(html);document.close();
+ }catch(error){
+  $('error').textContent=error.message;$('revert').hidden=false;
+  $('status').textContent='Load failed; previous chart and controls retained.';
+  reloading=false;$('series').readOnly=false;$('refresh').disabled=false;
+ }
+}
+$('refresh').onclick=()=>reloadData(true);
+$('revert').onclick=()=>{$('series').value=initial.inputs;$('error').textContent='';$('revert').hidden=true;draw();};
+const controlHelp={
+ 'settings-toggle':'Open colors, line style, theme, legend behavior, visible range, and reset controls. Close this panel with Escape.',
+ 'mode-settings-toggle':'Open calculation inputs and options for the selected mode. The description identifies the current data source. Close with Escape.',
+ series:live?(source==='yahoo'?'Enter Yahoo symbols separated by commas or spaces, then press Enter to load. Editing alone does not fetch data. Retained snapshots are reused; Refresh data forces a fresh fetch.':'Enter source inputs separated by spaces; quote paths with spaces. Preserve commas in column/field selectors. Press Enter to load. Retained snapshots are reused; Refresh data forces a fresh fetch.'):'Source inputs are fixed in an offline export.',
+
+ refresh:'Fetch fresh data for the currently loaded inputs, then replace the snapshot and all prepared views together. Unsubmitted input edits are ignored. A failure retains the previous chart.',
+ revert:'Restore the input field to the currently loaded inputs and clear the load error. Does not fetch data or reset chart controls.',
+ calculation:'Choose which loaded series participate in calculations. Excluding B from ranks A=1, B=2, C=3 makes C rank 2. Uses the same snapshot; no fetch. Ctrl/Cmd-click to select multiple. Rank needs at least two; relative needs exactly two.',
+ colors:'Choose the color palette. Seasonal curves get separate colors; ridge periods retain each source series color. Does not fetch data.',
+ mode:'Choose the chart calculation. Live views use the same data snapshot until Refresh data; offline views use exported observations.',
+ line_style:'Connect observations with slopes or steps. Rank connections follow this choice. Intermediate slopes are visual, not observed ranks. Unavailable for ridge densities.',
+ cycle:'Choose period boundaries for seasonal overlays or ridge distributions. Uses loaded observations; does not fetch a longer history.',
+ ridge_values:'Estimate distributions of raw observations, percentage returns, or absolute changes. Missing observations break consecutive changes.',
+ ridge_layout:'Stack one row per series and period, or overlay series within each period. Each density is normalized to its own peak; counts are shown in labels.',
+ rank_ties:'Shared rank connections alternate series colors (dashed) or fan into close curves that rejoin at observation points (curved). Underlying integer ranks are unchanged.',
+ rank_one:'Place rank 1 at the top or bottom. Higher values still receive rank 1; only axis orientation changes.',
+ aligned_values:'Keep raw units or index each series to 100 at its first finite observation at or after the event. Event timestamps are set at launch with --align.',
+ theme:'Choose light, dark, or automatic system appearance. Does not fetch or recalculate data.',
+ legend_clicks:'Individual curve hides one season or distribution. Whole series hides every curve from the same source series. Rank markers and their lines always stay together. Shift-click always toggles the whole source series. Changing this setting shows all curves again. Visibility only; calculations are unchanged.',
+ legend:'Show or hide the legend. Legend clicks hide a curve or source group according to Legend clicks, without removing series from calculations. Shift-click always toggles the whole source series.',
+ range:'Zoom to all loaded data, its last half, or last quarter. Does not filter calculation inputs, change baselines, or fetch history. Unavailable for ridge value axes.',
+ reset:'Restore launch controls, include all loaded series, and reset visibility and range. Does not refresh data or return to an earlier snapshot.'
+};
+const settingsMenus=[$('settings'),$('mode-settings')];
+function positionSettings(){
+ for(const menu of settingsMenus){
+  const bottom=menu.querySelector('summary').getBoundingClientRect().bottom;
+  const panel=menu.querySelector('.settings-panel');
+  panel.style.top=(bottom+8)+'px';panel.style.maxHeight=Math.max(120,innerHeight-bottom-24)+'px';
+ }
+}
+for(const menu of settingsMenus)menu.addEventListener('toggle',()=>{if(menu.open)for(const other of settingsMenus)if(other!==menu)other.open=false;positionSettings();});
+addEventListener('resize',positionSettings);
+document.addEventListener('pointerdown',event=>{for(const menu of settingsMenus)if(!menu.contains(event.target))menu.open=false;});
+document.addEventListener('keydown',event=>{if(event.key==='Escape')for(const menu of settingsMenus)menu.open=false;});
+const tip=$('control-tip');
+for(const [id,text] of Object.entries(controlHelp)){
+ const el=$(id);if(!el)continue;
+ const description=document.createElement('span');description.id='help-'+id;description.className='sr-only';description.textContent=text;document.body.append(description);el.setAttribute('aria-describedby',description.id);
+}
+function hideTip(){tip.hidden=true;}
+function showTip(el){
+ if(!el||!controlHelp[el.id])return;
+ tip.textContent=controlHelp[el.id];tip.hidden=false;
+ const rect=el.getBoundingClientRect(),width=tip.offsetWidth,height=tip.offsetHeight;
+ tip.style.left=Math.max(12,Math.min(rect.left,innerWidth-width-12))+'px';
+ tip.style.top=Math.max(12,rect.bottom+8+height<innerHeight?rect.bottom+8:rect.top-height-8)+'px';
+}
+function helpTarget(target){const label=target.closest('label');return label?label.querySelector('input,select'):target.closest('button,summary');}
+$('controls').addEventListener('pointerover',event=>showTip(helpTarget(event.target)));
+$('controls').addEventListener('pointerout',hideTip);
+$('controls').addEventListener('focusin',event=>showTip(event.target));
+$('controls').addEventListener('focusout',hideTip);
+document.addEventListener('keydown',event=>{if(event.key==='Escape')hideTip();});
+addEventListener('resize',hideTip);addEventListener('scroll',hideTip,true);
+$('series').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(live)reloadData(false);}});
+$('controls').addEventListener('submit',event=>event.preventDefault());$('controls').addEventListener('change',()=>draw().catch(e=>$('error').textContent=e.message));$('reset').onclick=()=>{reset();draw();};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if($('theme').value==='auto')draw();});reset();try{const restored=JSON.parse(new URLSearchParams(location.search).get('state')||'{}');for(const [key,value] of Object.entries(restored)){const el=$(key);if(el?.tagName==='SELECT'&&!el.multiple&&[...el.options].some(option=>option.value===String(value)))el.value=String(value);}if(live){const kept=Array.isArray(restored.included)?restored.included.filter(name=>seriesNames.includes(name)):[];if(kept.length)for(const option of $('calculation').options)option.selected=kept.includes(option.value);}}catch{}draw().catch(e=>$('error').textContent=e.message);
+})();
+</script></body></html>

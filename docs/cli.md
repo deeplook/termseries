@@ -56,3 +56,14 @@ connections for ties (default `dashed`); requires `--mode rank`.
 `--rank-one top|bottom` places rank 1 at the top (default) or bottom of the
 chart. It changes only axis orientation, preserving rankings and tie handling.
 Requires `--mode rank`.
+
+`--controls` adds an offline menu to `--backend plotly` output. Requires a full
+HTML document; see [Offline control bar](browser.md#offline-control-bar).
+
+`--serve` enables a local viewer with editable source inputs and implies
+`--controls`. Requires `--backend plotly`; keep the command running and use
+Enter in the source field to load different inputs.
+
+`--port NUMBER` fixes the local viewer port (requires `--serve`); omit it or use
+`0` for a free port. Live viewers preserve controls across ticker changes and
+provide separate visibility and calculation-selection controls.
