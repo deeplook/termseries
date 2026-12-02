@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Ridge duration cycles share one origin across series, so overlaid chunks cover matching time windows
 
 ### Added
+- `--ratio fill` makes Plotly HTML cover the whole browser viewport: full documents get a zero-margin, non-scrolling page in the theme's background color and a viewport-height chart, and `--html-fragment` charts fill their container (the parent needs a height) without global styles. It is rejected with bitmap output, `--interactive`, `--controls`/`--serve`, and `--width`/`--height`
 - Source inputs load with Enter in the viewer field; the redundant Load button is removed while Refresh data remains explicit
 - Shift-clicking a viewer legend curve toggles all curves from its source, independently of the default legend-click behavior
 - Browser Chart settings offers individual-curve or whole-series legend toggling, grouping seasonal and ridge curves by source without changing calculation inputs

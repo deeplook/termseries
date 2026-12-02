@@ -160,6 +160,16 @@ Arguments and keyword options for `render_html`:
 `ratio` is an explicit function argument, not an option with a default. Values in
 the table describe the other defaults. `--ratio fit` on the CLI maps to `fit=True`.
 
+`--ratio fill` (`fill=True` in Python) makes the chart cover the whole viewport,
+for example when a page is shown full screen in a web view. A full document gets
+`margin:0`, `height:100%`, `overflow:hidden` and a page background matching the
+theme (`#111` for dark, white for light; `auto` follows the system preference)
+with a `100vh` chart, so no margin or strip remains. With `--html-fragment` the
+chart fills its container (`height:100%;width:100%`), so the parent element needs
+a definite height; no `<style>` element or global rule is emitted. `fill` is
+accepted only with `--backend plotly`, and not with `--controls`, `--serve`,
+`--width`/`--height` or `pixel_size`.
+
 Width is responsive. A fragment's height follows its containing element's width
 according to `ratio`, with a minimum of 240 pixels. Full-page output uses viewport
 width for the ratio, a 320-pixel minimum, and an 85%-of-viewport-height preferred

@@ -57,7 +57,8 @@ Precedence (highest to lowest): CLI flag → config file → auto-detection.
 `--backend plotly` writes self-contained HTML. `--output auto` saves an automatically
 named `.html` file; `--output report.html` writes an explicit path; `--output -`
 writes UTF-8 HTML to stdout. `--open` opens a saved file. `--html-fragment` exports
-markup and scripts for an existing document. Inline PNG protocols and clipboard
+markup and scripts for an existing document. `--ratio fill` makes the chart cover the
+whole browser viewport (or, with `--html-fragment`, its container). Inline PNG protocols and clipboard
 copy are not supported by this backend.
 
 For Plotly HTML, `--width` and `--height` set the chart's CSS pixel dimensions.
