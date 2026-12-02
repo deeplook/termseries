@@ -425,7 +425,10 @@ def _run_source(
                 display_period,
                 mode=opts["mode"],
                 color_cycle=opts["colors"],
-                fit=opts["ratio"] is None and opts["pixel_size"] is None,
+                fit=opts["ratio"] is None
+                and opts["pixel_size"] is None
+                and not opts["fill"],
+                fill=opts["fill"],
                 html_fragment=opts["html_fragment"],
                 controls=opts["controls"],
                 tz=opts["tz"],
@@ -736,8 +739,9 @@ def main(
         str | None,
         typer.Option(
             help=(
-                'Aspect ratio "W:H" or "fit" (default: 4:1; TUI: fit; '
-                "pixel dimensions infer it when omitted)"
+                'Aspect ratio "W:H", "fit", or "fill" (fill: chart covers the '
+                "whole browser viewport; requires --backend plotly) "
+                "(default: 4:1; TUI: fit; pixel dimensions infer it when omitted)"
             ),
             rich_help_panel="Chart",
         ),
@@ -904,16 +908,32 @@ def main(
         )
     ctx.obj["html_fragment"] = html_fragment
     ctx.obj["open_browser"] = open_browser
+    fill = ratio is not None and ratio.strip().lower() == "fill"
+    if fill:
+        if backend != Backend.plotly:
+            raise typer.BadParameter(
+                "--ratio fill requires --backend plotly (it is not available "
+                "for bitmap output or --interactive)."
+            )
+        if controls:
+            raise typer.BadParameter(
+                "--ratio fill cannot be used with --controls or --serve."
+            )
+        if width is not None or height is not None:
+            raise typer.BadParameter(
+                "--ratio fill cannot be used with --width/--height."
+            )
+    ctx.obj["fill"] = fill
     effective_ratio = ("fit" if interactive else "4:1") if ratio is None else ratio
     ctx.obj["ratio"] = (
         None
-        if effective_ratio.strip().lower() == "fit"
+        if fill or effective_ratio.strip().lower() == "fit"
         else _parse_ratio(effective_ratio)
     )
     ctx.obj["ratio_option"] = ratio.strip().lower() if ratio is not None else None
     ctx.obj["pixel_size"] = _resolve_pixel_size(
         _parse_ratio(ratio)
-        if ratio is not None and ratio.strip().lower() != "fit"
+        if ratio is not None and ratio.strip().lower() not in ("fit", "fill")
         else None,
         width,
         height,

@@ -501,6 +501,22 @@ ticks();
 """
 
 
+# Page backgrounds for ``fill``: match the chart's paper color so no strip shows.
+_FILL_BACKGROUND = {"dark": "#111", "light": "#fff"}
+
+
+def _fill_style(theme: str) -> str:
+    """Return the full-document ``<style>`` that lets the chart fill the screen."""
+    css = "html,body{margin:0;height:100%;overflow:hidden;"
+    if theme == "auto":
+        # Light by default; the chart script switches to black on dark systems.
+        return (
+            f"<style>{css}background:{_FILL_BACKGROUND['light']}}}"
+            "@media (prefers-color-scheme:dark){html,body{background:#000}}</style>"
+        )
+    return f"<style>{css}background:{_FILL_BACKGROUND[theme]}}}</style>"
+
+
 def render_html(
     series: dict[str, TimeSeries],
     ratio: tuple[int, int],
@@ -515,6 +531,9 @@ def render_html(
 
     Set ``html_fragment=True`` to omit document wrappers and size the chart
     relative to its host container. ``fit=True`` uses viewport height instead.
+    ``fill=True`` makes the chart cover the whole viewport (full document, with
+    a zero-margin themed page) or its container (fragment, whose parent needs a
+    height); it cannot be combined with ``controls`` or ``pixel_size``.
     ``pixel_size=(width, height)`` sets explicit CSS pixel dimensions.
     Other keyword options are forwarded to :func:`build_figure`, including
     mode, theme, tz, title, units, line style, legend and initial time bounds.
@@ -526,17 +545,22 @@ def render_html(
     if controls:
         if options.get("html_fragment"):
             raise ValueError("Controls require a full HTML document.")
+        if options.get("fill"):
+            raise ValueError("Controls cannot be combined with fill.")
         from termseries.viewer import render_viewer
 
         settings = {
             k: v
             for k, v in options.items()
-            if k not in ("html_fragment", "fit", "pixel_size")
+            if k not in ("html_fragment", "fit", "fill", "pixel_size")
         }
         return render_viewer(series, ratio, period_label, settings)
     html_fragment = options.pop("html_fragment", False)
     fit = options.pop("fit", False)
     pixel_size = options.pop("pixel_size", None)
+    fill = options.pop("fill", False)
+    if fill and pixel_size is not None:
+        raise ValueError("fill cannot be combined with pixel_size.")
     fig = build_figure(series, ratio, period_label, **options)
     script = "" if options.get("mode") in ("ridge", "aligned", "rank") else _TICKS
     if options.get("theme", "auto") == "auto":
@@ -545,14 +569,17 @@ const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 if (dark) Plotly.relayout(chart, {paper_bgcolor: 'black',
   plot_bgcolor: 'black', 'font.color': 'white'});
 """
-    if pixel_size is not None:
+    if fill:
+        width = "100%"
+        height = "100%" if html_fragment else "100vh"
+    elif pixel_size is not None:
         width, height = (f"{dimension}px" for dimension in pixel_size)
     else:
         width = "100%"
         height = (
             "90vh" if fit else f"max(320px, min(85vh, {100 * ratio[1] / ratio[0]:g}vw))"
         )
-    if html_fragment and not fit and pixel_size is None:
+    if html_fragment and not fit and not fill and pixel_size is None:
         # Container-query units size the embedded chart relative to its host.
         height = f"max(240px, {100 * ratio[1] / ratio[0]:g}cqw)"
     html = str(
@@ -566,11 +593,18 @@ if (dark) Plotly.relayout(chart, {paper_bgcolor: 'black',
         )
     )
 
+    if html_fragment and fill:
+        # Only inline styles: nothing global that could leak into a host page.
+        return '<div style="width:100%;height:100%;min-width:0">' + html + "</div>"
     if html_fragment:
         return (
             '<div style="container-type:inline-size;width:100%;min-width:0">'
             + html
             + "</div>"
+        )
+    if fill:
+        html = html.replace(
+            "</head>", _fill_style(options.get("theme", "auto")) + "</head>", 1
         )
     return html
 

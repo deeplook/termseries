@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from click.testing import Result
 from typer.testing import CliRunner
 
 from termseries.browser import build_figure, output_html, render_html, require_plotly
@@ -316,3 +317,105 @@ def test_fragment_requires_browser_backend() -> None:
     result = CliRunner().invoke(app, ["--html-fragment", "yahoo", "FAKE"])
     assert result.exit_code != 0
     assert "requires" in result.output and "plotly" in result.output
+
+
+def _head_style(html: str) -> str:
+    return html.split("</head>")[0].split("<head>")[1]
+
+
+@pytest.mark.parametrize("theme,background", [("dark", "#111"), ("light", "#fff")])
+def test_fill_document_covers_viewport(theme: str, background: str) -> None:
+    pytest.importorskip("plotly")
+    html = render_html(DATA, (4, 1), "1d", fill=True, theme=theme)
+    style = _head_style(html)
+    assert "html,body{margin:0;height:100%;overflow:hidden;" in style
+    assert f"background:{background}}}" in style
+    assert "height:100vh; width:100%;" in html
+    assert "85vh" not in html and "90vh" not in html
+
+
+def test_fill_background_matches_chart_paper() -> None:
+    pytest.importorskip("plotly")
+    import plotly.io as pio
+    from plotly.colors import unlabel_rgb
+
+    from termseries.browser import _FILL_BACKGROUND
+
+    dark = unlabel_rgb(pio.templates["plotly_dark"].layout.paper_bgcolor)
+    assert _FILL_BACKGROUND["dark"] == "#111" and dark == (17, 17, 17)
+    assert pio.templates["plotly_white"].layout.paper_bgcolor == "white"
+
+
+def test_fill_auto_theme_follows_system() -> None:
+    pytest.importorskip("plotly")
+    style = _head_style(render_html(DATA, (4, 1), "1d", fill=True))
+    assert "background:#fff}" in style
+    assert "prefers-color-scheme:dark" in style
+
+
+def test_fill_fragment_has_no_global_styles() -> None:
+    pytest.importorskip("plotly")
+    html = render_html(DATA, (4, 1), "1d", fill=True, html_fragment=True)
+    assert html.startswith('<div style="width:100%;height:100%;min-width:0">')
+    assert "height:100%; width:100%;" in html
+    assert "<style" not in html and "<html" not in html and "cqw" not in html
+
+
+def test_fill_rejects_controls_and_pixel_size() -> None:
+    pytest.importorskip("plotly")
+    with pytest.raises(ValueError, match="fill"):
+        render_html(DATA, (4, 1), "1d", fill=True, controls=True)
+    with pytest.raises(ValueError, match="pixel_size"):
+        render_html(DATA, (4, 1), "1d", fill=True, pixel_size=(800, 600))
+
+
+def test_non_fill_output_has_no_fill_markup() -> None:
+    pytest.importorskip("plotly")
+    default = render_html(DATA, (4, 1), "1d")
+    assert "<style" not in default
+    assert "max(320px, min(85vh, 25vw))" in default
+    assert "90vh" in render_html(DATA, (4, 1), "1d", fit=True)
+    assert "cqw" in render_html(DATA, (4, 1), "1d", html_fragment=True)
+
+
+def _invoke_fill(*args: str) -> Result:
+    with patch("termseries.cli.fetch_yahoo_series", return_value=DATA):
+        return CliRunner().invoke(app, [*args, "yahoo", "FAKE"])
+
+
+def test_cli_ratio_fill_document_and_fragment() -> None:
+    pytest.importorskip("plotly")
+    doc = _invoke_fill(
+        "--backend", "plotly", "--ratio", "fill", "--theme", "dark", "--output", "-"
+    )
+    assert doc.exit_code == 0, doc.output
+    assert "background:#111}" in doc.stdout
+    assert "height:100vh; width:100%;" in doc.stdout
+    frag = _invoke_fill(
+        "--backend", "plotly", "--ratio", "fill", "--html-fragment", "--output", "-"
+    )
+    assert frag.exit_code == 0, frag.output
+    assert frag.stdout.startswith('<div style="width:100%;height:100%')
+
+
+@pytest.mark.parametrize(
+    "args,message",
+    [
+        (["--ratio", "fill"], "requires --backend plotly"),
+        (["--ratio", "fill", "--interactive"], "requires --backend plotly"),
+        (["--backend", "plotly", "--ratio", "fill", "--controls"], "--controls"),
+        (["--backend", "plotly", "--ratio", "fill", "--serve"], "--serve"),
+        (["--backend", "plotly", "--ratio", "fill", "--width", "800"], "--width"),
+    ],
+)
+def test_cli_ratio_fill_invalid_combinations(args: list[str], message: str) -> None:
+    result = _invoke_fill(*args)
+    assert result.exit_code != 0
+    assert message in " ".join(result.output.split())
+
+
+def test_help_mentions_fill() -> None:
+    for flag in ("--help", "-h"):
+        result = CliRunner().invoke(app, [flag], terminal_width=200)
+        assert result.exit_code == 0
+        assert "fill" in result.output
