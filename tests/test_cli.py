@@ -1305,3 +1305,25 @@ class TestInfoCommand:
         ):
             result = runner.invoke(app, ["info"])
         assert "TERM=xterm-kitty" in result.output
+
+
+def test_terminal_ratio_fit_uses_window_dimensions() -> None:
+    from types import SimpleNamespace
+
+    with (
+        patch("termseries.cli.fetch_yahoo_series", return_value=_FAKE_DATA),
+        patch("termseries.cli._render_png", return_value=_FAKE_PNG) as render,
+        patch("termseries.cli._output_png"),
+        patch(
+            "shutil.get_terminal_size",
+            return_value=SimpleNamespace(columns=100, lines=31),
+        ),
+        patch(
+            "textual_image._terminal.get_cell_size",
+            return_value=SimpleNamespace(width=10, height=20),
+        ),
+    ):
+        result = runner.invoke(app, ["--ratio", "fit", "yahoo", "FAKE"])
+    assert result.exit_code == 0, result.output
+    assert render.call_args.kwargs["figsize"] == (10.0, 6.0)
+    assert render.call_args.kwargs["save_dpi"] == 100

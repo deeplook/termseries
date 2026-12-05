@@ -48,6 +48,10 @@ termseries --backend plotly --mode indexed --ratio 16:9 --theme light \
   --output stocks.html --open yahoo --last 1y TSLA NVDA
 ```
 
+One-shot terminal plots default to a 4:1 aspect ratio. Use
+`termseries --ratio fit yahoo AAPL` to size the plot to the terminal window,
+leaving one row for the shell prompt. The interactive TUI (`-i`) defaults to `fit`.
+
 Chart dimensions can be selected explicitly with `--width` and `--height`:
 
 ```sh

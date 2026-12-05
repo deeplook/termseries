@@ -14,6 +14,9 @@ termseries --mode seasonal --cycle 1w -i yahoo TSLA --last 6mo
 termseries --reload 30 -i hass sensor.power_consumption --last 1d
 ```
 
+The TUI defaults to `--ratio fit`, filling the available chart area. Pass an
+explicit ratio such as `--ratio 4:1` to preserve that aspect ratio instead.
+
 The TUI uses Matplotlib PNGs. It has controls for source items, period, aspect
 ratio, chart mode and color cycle. The period menu includes custom durations and
 fixed from/to bounds. Initial `--from`/`--to` values seed a selected range.

@@ -32,6 +32,19 @@ This is especially useful inside tmux or other multiplexers where terminal detec
 termseries --output inline --protocol iterm2 yahoo TSLA
 ```
 
+One-shot plots default to a 4:1 aspect ratio rather than the terminal's aspect
+ratio. Use `--ratio fit` to size a PNG to the current terminal's columns, rows,
+and cell pixel dimensions, leaving one row for the shell prompt:
+
+```sh
+termseries --ratio fit yahoo AAPL
+```
+
+This also applies when saving the PNG to a file. Explicit `--width` or `--height`
+takes precedence over terminal fitting. The interactive TUI (`-i`) defaults to
+`fit` and resizes its chart when the window changes; a one-shot plot uses the
+window dimensions at rendering time.
+
 Set output dimensions in pixels with `--width` and `--height`. If you provide
 only one dimension, the CLI infers the other using `--ratio` (4:1 by default).
 If you provide both, they define the size; when `--ratio` is also explicit,

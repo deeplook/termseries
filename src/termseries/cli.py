@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -448,6 +449,18 @@ def _run_source(
             return
         if opts["pixel_size"] is not None:
             width_px, height_px = opts["pixel_size"]
+            render_kwargs["figsize"] = (width_px / 100, height_px / 100)
+            render_kwargs["save_dpi"] = 100
+        elif opts["ratio"] is None:
+            from textual_image._terminal import get_cell_size
+
+            size = shutil.get_terminal_size()
+            cell = get_cell_size()
+            width_px = max(1, size.columns * cell.width)
+            # Leave a row for the shell prompt after the inline image.
+            height_px = max(1, (size.lines - 1) * cell.height)
+            divisor = gcd(width_px, height_px)
+            r = (width_px // divisor, height_px // divisor)
             render_kwargs["figsize"] = (width_px / 100, height_px / 100)
             render_kwargs["save_dpi"] = 100
         png = _render_png(
