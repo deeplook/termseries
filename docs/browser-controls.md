@@ -215,3 +215,8 @@ ranges. The visible time window stays fixed while new observations load. Plots
 without a manual zoom continue to use their normal data bounds. Reset controls,
 loading source inputs, changing the visible-range preset, or changing calculation
 settings clears the saved zoom.
+
+Refresh now uses a circular-arrow icon in the toolbar. Auto-reload uses a
+clock-and-arrow icon beside its interval in Chart settings, accented when active.
+Hover or focus either icon for its description. Refresh spins while fetching
+(unless reduced motion is enabled).

@@ -486,3 +486,20 @@ def test_refresh_preserves_manual_zoom(page):
     }""")
     assert zoom["x"] == ["2023-04-01", "2023-10-01"]
     assert zoom["y"] == [12, 24]
+
+
+def test_reload_icon_buttons_have_accessible_state(page):
+    refresh = page.locator("#refresh")
+    assert refresh.get_attribute("aria-label") == "Refresh data now"
+    assert refresh.locator("svg").count() == 1
+    page.locator("#settings-toggle").click()
+    field = page.locator("#reload-interval")
+    field.fill("5m")
+    field.press("Enter")
+    toggle = page.locator("#auto-reload")
+    assert toggle.locator("svg").count() == 1
+    assert toggle.get_attribute("aria-pressed") == "true"
+    assert toggle.get_attribute("aria-label") == "Pause auto-reload"
+    toggle.click()
+    assert toggle.get_attribute("aria-pressed") == "false"
+    assert toggle.get_attribute("aria-label") == "Resume auto-reload"
