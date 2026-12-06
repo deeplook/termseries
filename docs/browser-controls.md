@@ -30,9 +30,9 @@ The main row keeps source inputs, Refresh, and Mode visible, with two menus:
 | Menu | Controls |
 | --- | --- |
 | **Chart settings** | Colors, line style, theme, legend visibility/click behavior, visible range, and reset |
-| **Mode settings** | Calculation inputs and only the selected mode's options: seasonal/ridge cycles, ridge values/layout, aligned values, or rank ties/orientation |
+| **Mode options** | Calculation inputs and only the selected mode's options: seasonal/ridge cycles, ridge values/layout, aligned values, or rank ties/orientation |
 
-Mode settings identifies the selected mode and source (Yahoo price series, CSV
+Mode options identifies the selected mode and source (Yahoo price series, CSV
 columns, Home Assistant sensors, Polymarket series, or Obsidian fields). Modes
 work across all sources; source input syntax and launch settings remain specific
 to the subcommand. Offline exports keep calculation inputs fixed.
@@ -154,7 +154,7 @@ explicitly supplied. Changing sensors or refreshing updates detected units.
 Incompatible units produce an error rather than retaining an incorrect axis
 label. An explicit `--unit` overrides the label; it does not convert values.
 
-**Legend clicks** lives in Chart settings; **Include in calculations** lives in Mode settings. Whole-series groups have source titles
+**Legend clicks** lives in Chart settings; **Include in calculations** lives in Mode options. Whole-series groups have source titles
 in the legend; individual curves retain their own colors. Grouping changes only
 visibility and never removes series from calculations. The choice persists across
 source reloads and refreshes, and Reset controls restores Individual curve.
@@ -200,7 +200,13 @@ for a trusted network; do not expose this server directly to the public internet
 
 ## Appearance shortcut
 
-The toolbar's **Theme: Auto / Dark / Light** button cycles through system
+The top navigation bar's **Auto / Dark / Light** button cycles through system
 appearance, dark mode, and light mode. It updates both the page and chart and
 stays in sync with the Theme selector in Chart settings. Auto follows your
 system's appearance. Served refreshes preserve the selected theme.
+
+When all calculation inputs are selected, loading additional source inputs
+also includes their series in the plot. A deliberately selected calculation
+subset is preserved when it remains compatible with the loaded inputs.
+
+The browser viewer carries a **Beta** badge: its controls and layout may change.

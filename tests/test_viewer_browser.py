@@ -435,17 +435,35 @@ def test_reload_settings_preserve_interval_and_pause(page):
 def test_theme_button_cycles_and_syncs_with_settings(page):
     page.emulate_media(color_scheme="light")
     button = page.locator("#theme-toggle")
-    assert button.inner_text() == "Theme: Auto"
+    assert page.locator("#theme-label").inner_text() == "Auto"
     for value in ("dark", "light", "auto"):
         button.click()
         assert page.locator("#theme").input_value() == value
-        assert button.inner_text() == "Theme: " + value.title()
+        assert page.locator("#theme-label").inner_text() == value.title()
         page.wait_for_function(
             "expected => document.documentElement.style.colorScheme === expected",
             arg="light" if value == "auto" else value,
         )
     page.locator("#settings-toggle").click()
     page.select_option("#theme", "dark")
-    assert button.inner_text() == "Theme: Dark"
+    assert page.locator("#theme-label").inner_text() == "Dark"
     page.locator("#reset").click()
-    assert button.inner_text() == "Theme: Auto"
+    assert page.locator("#theme-label").inner_text() == "Auto"
+
+
+def test_added_ticker_is_plotted_and_used_by_refresh(page):
+    page.fill("#series", "A B C D")
+    page.press("#series", "Enter")
+    page.wait_for_function("document.getElementById('chart').data?.length===4")
+    assert page.locator("#calculation option:checked").all_text_contents() == [
+        "A",
+        "B",
+        "C",
+        "D",
+    ]
+    page.locator("#refresh").click()
+    page.wait_for_function(
+        "document.getElementById('chart').data?.length===4 && "
+        "document.getElementById('chart').data[0].y[0]===110"
+    )
+    assert page.locator("#series").input_value() == "A, B, C, D"
