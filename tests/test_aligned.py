@@ -131,3 +131,20 @@ def test_baseline_timestamp_exposed():
     assert fig.data[0].meta == labels["A"]
     assert "%{meta}" in fig.data[0].hovertemplate
     assert fig.layout.yaxis.title.text == "Index (baseline = 100)"
+
+
+def test_aligned_png_legend_uses_only_series_names():
+    from unittest.mock import patch
+
+    from termseries.render import _render_png
+
+    labels = []
+
+    def capture_legend(ax):
+        labels.extend(ax.get_legend_handles_labels()[1])
+
+    with patch(
+        "matplotlib.axes.Axes.legend", autospec=True, side_effect=capture_legend
+    ):
+        _render_png(DATA, (4, 1), "7d", mode="aligned")
+    assert labels == ["A", "B"]

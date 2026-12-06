@@ -312,16 +312,15 @@ def _render_png(
             fig.savefig(buf, format="png", dpi=save_dpi or "figure")
             return buf.getvalue()
         if mode == "aligned":
-            from termseries.aligned import align_series, alignment_labels, elapsed_unit
+            from termseries.aligned import align_series, elapsed_unit
 
             aligned = align_series(series, align, aligned_values)
-            alignment_info = alignment_labels(series, align, aligned_values)
             unit_label, days_per_unit = elapsed_unit(aligned)
             for name, (elapsed, observations) in aligned.items():
                 ax.plot(
                     [day / days_per_unit for day in elapsed],
                     observations,
-                    label=f"{display_names[name]}\n{alignment_info[name]}",
+                    label=display_names[name],
                     drawstyle={
                         "step-pre": "steps-pre",
                         "step-post": "steps-post",

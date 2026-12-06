@@ -163,8 +163,8 @@ reporting their fractional drawing positions as ranks. Hover at observation
 markers for exact integer ranks; unified hover makes tied series inspectable.
 
 Aligned charts expose each series’ event timestamp and, for indexed values, the
-actual baseline observation timestamp: in the PNG legend and browser hover.
-Timestamps use UTC; hiding the PNG legend also hides this metadata. The indexed
+actual baseline observation timestamp in browser hover details, using UTC.
+PNG legends show only series names to keep aligned charts compact. The indexed
 y-axis is labeled “baseline = 100” because the event may fall between samples.
 
 Rank charts split partially overlapping vertical transitions into shared
