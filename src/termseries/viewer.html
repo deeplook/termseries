@@ -31,7 +31,7 @@ nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margi
 </div>
 <label>Colors<select id="colors"><!--COLORS--></select></label>
 <label>Line style<select id="line_style"><option value="linear">Sloped / linear</option><option value="step-post">Stepped / post</option><option value="step-pre">Stepped / pre</option><option value="step-mid">Stepped / midpoint</option></select></label>
-<label>Theme<select id="theme"><option>auto</option><option>light</option><option>dark</option></select></label>
+<input type="hidden" id="theme" value="auto">
 <label>Legend clicks<select id="legend_clicks"><option value="curve">Individual curve</option><option value="series">Whole series</option></select></label>
 <label>Legend<select id="legend"><option value="true">Shown</option><option value="false">Hidden</option></select></label>
 <label>Visible range<select id="range"><option value="1">All loaded</option><option value="0.5">Last half</option><option value="0.25">Last quarter</option></select></label>
@@ -46,8 +46,9 @@ nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margi
 /*TICKS*/
 const $=id=>document.getElementById(id), chart=$('chart');
 let revision=0, uiRevision=0, cleanupTicks=()=>{}, pending=null, reloading=false;
-function reset(){uiRevision++;for(const [k,v] of Object.entries(initial))if($(k))$(k).value=String(v);if(live)$('series').value=initial.inputs;$('range').value='1';for(const option of $('calculation').options)option.selected=true;}
-function state(){return {...Object.fromEntries([...document.querySelectorAll('select:not([multiple])')].map(el=>[el.id,el.value])),reloadInterval,reloadPaused};}
+let manualZoom={};
+function reset(){manualZoom={};uiRevision++;for(const [k,v] of Object.entries(initial))if($(k))$(k).value=String(v);if(live)$('series').value=initial.inputs;$('range').value='1';for(const option of $('calculation').options)option.selected=true;}
+function state(){return {...Object.fromEntries([...document.querySelectorAll('select:not([multiple])')].map(el=>[el.id,el.value])),theme:$('theme').value,reloadInterval,reloadPaused};}
 async function draw(){
  const s=state(),mode=s.mode, mine=++revision;
  document.documentElement.style.colorScheme=s.theme==='auto'?'light dark':s.theme;
@@ -103,9 +104,23 @@ async function draw(){
   const numeric=mode==='aligned',xs=fig.data.flatMap(t=>(t.x||[]).filter(v=>v!==null).map(v=>numeric?Number(v):Date.parse(v))).filter(Number.isFinite);
   if(xs.length){const lo=xs.reduce((a,b)=>Math.min(a,b),Infinity),hi=xs.reduce((a,b)=>Math.max(a,b),-Infinity),start=hi-(hi-lo)*Number(s.range);fig.layout.xaxis.range=numeric?[start,hi]:[new Date(start).toISOString(),new Date(hi).toISOString()];}
  }
+ if(manualZoom.mode===mode)for(const axis of ['xaxis','yaxis']){
+  const range=manualZoom[axis];
+  if(Array.isArray(range)&&range.length===2){fig.layout[axis].range=range;fig.layout[axis].autorange=false;}
+ }
  $('status').textContent='Loaded data · '+mode+' · '+(mode==='aligned'?'Event origins fixed at export':mode==='ridge'?'Peak-normalized distributions':'Zoom and hover to inspect');
  await Plotly.react(chart,fig.data,fig.layout,{responsive:true,displaylogo:false});
  if(mine!==revision)return;
+ chart.on('plotly_relayout',event=>{
+  if(manualZoom.mode!==mode)manualZoom={mode};
+  for(const axis of ['xaxis','yaxis']){
+   if(event[axis+'.autorange']===true)delete manualZoom[axis];
+   else if(event[axis+'.range']||event[axis+'.range[0]']!==undefined){
+    const range=chart.layout[axis]?.range;
+    if(range)manualZoom[axis]=[...range];
+   }
+  }
+ });
  chart.on('plotly_legendclick',event=>{
   if(!event.event?.shiftKey)return;
   const owners=fig.viewer_sources[event.curveNumber];if(!owners?.length)return;
@@ -128,7 +143,7 @@ async function reloadData(refresh=false){
  reloading=true;$('series').readOnly=true;$('refresh').disabled=true;
  $('status').textContent=refresh?'Refreshing source data…':'Loading source inputs…';
  try{
-  const params=new URLSearchParams({inputs,refresh:refresh?'1':'0',state:JSON.stringify({...state(),allIncluded:$('calculation').selectedOptions.length===$('calculation').options.length,included:[...$('calculation').selectedOptions].map(option=>option.value)})});
+  const params=new URLSearchParams({inputs,refresh:refresh?'1':'0',state:JSON.stringify({...state(),zoom:refresh?manualZoom:{},allIncluded:$('calculation').selectedOptions.length===$('calculation').options.length,included:[...$('calculation').selectedOptions].map(option=>option.value)})});
   const response=await fetch('/chart?'+params);
   const html=await response.text();
   if(!response.ok)throw new Error(new DOMParser().parseFromString(html,'text/html').body.textContent);
@@ -176,10 +191,10 @@ updateReload();
 
 $('revert').onclick=()=>{$('series').value=initial.inputs;$('error').textContent='';$('revert').hidden=true;draw();};
 const controlHelp={
- 'theme-toggle':'Cycle appearance between Auto (system), Dark, and Light. Applies to the page and chart; stays in sync with Chart settings.',
+ 'theme-toggle':'Cycle appearance between Auto (system), Dark, and Light. Applies to the page and chart.',
  'reload-interval':'Auto-reload interval: use 0 to disable, integer seconds, or 30s, 5m, 1h, 1d. Press Enter to apply. Invalid values retain the current schedule.',
  'auto-reload':'Pause or resume scheduled refreshes without changing the interval. Manual Refresh data remains available.',
- 'settings-toggle':'Open colors, line style, theme, legend behavior, visible range, and reset controls. Close this panel with Escape.',
+ 'settings-toggle':'Open colors, line style, legend behavior, visible range, and reset controls. Close this panel with Escape.',
  'mode-settings-toggle':'Open calculation inputs and options for the selected mode. The description identifies the current data source. Close with Escape.',
  series:live?(source==='yahoo'?'Enter Yahoo symbols separated by commas or spaces, then press Enter to load. Editing alone does not fetch data. Retained snapshots are reused; Refresh data forces a fresh fetch.':'Enter source inputs separated by spaces; quote paths with spaces. Preserve commas in column/field selectors. Press Enter to load. Retained snapshots are reused; Refresh data forces a fresh fetch.'):'Source inputs are fixed in an offline export.',
 
@@ -195,7 +210,6 @@ const controlHelp={
  rank_ties:'Shared rank connections alternate series colors (dashed) or fan into close curves that rejoin at observation points (curved). Underlying integer ranks are unchanged.',
  rank_one:'Place rank 1 at the top or bottom. Higher values still receive rank 1; only axis orientation changes.',
  aligned_values:'Keep raw units or index each series to 100 at its first finite observation at or after the event. Event timestamps are set at launch with --align.',
- theme:'Choose light, dark, or automatic system appearance. Does not fetch or recalculate data.',
  legend_clicks:'Individual curve hides one season or distribution. Whole series hides every curve from the same source series. Rank markers and their lines always stay together. Shift-click always toggles the whole source series. Changing this setting shows all curves again. Visibility only; calculations are unchanged.',
  legend:'Show or hide the legend. Legend clicks hide a curve or source group according to Legend clicks, without removing series from calculations. Shift-click always toggles the whole source series.',
  range:'Zoom to all loaded data, its last half, or last quarter. Does not filter calculation inputs, change baselines, or fetch history. Unavailable for ridge value axes.',
@@ -235,7 +249,7 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')hideTip();})
 addEventListener('resize',hideTip);addEventListener('scroll',hideTip,true);
 $('series').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(live)reloadData(false);}});
 $('theme-toggle').onclick=()=>{$('theme').value={auto:'dark',dark:'light',light:'auto'}[$('theme').value];draw().catch(e=>$('error').textContent=e.message);};
-$('controls').addEventListener('submit',event=>event.preventDefault());$('controls').addEventListener('change',()=>draw().catch(e=>$('error').textContent=e.message));$('reset').onclick=()=>{reset();draw();};
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if($('theme').value==='auto')draw();});reset();try{const restored=JSON.parse(new URLSearchParams(location.search).get('state')||'{}');for(const [key,value] of Object.entries(restored)){const el=$(key);if(el?.tagName==='SELECT'&&!el.multiple&&[...el.options].some(option=>option.value===String(value)))el.value=String(value);}if(live){const kept=Array.isArray(restored.included)?restored.included.filter(name=>seriesNames.includes(name)):[];if(kept.length&&!restored.allIncluded)for(const option of $('calculation').options)option.selected=kept.includes(option.value);}}catch{}draw().catch(e=>$('error').textContent=e.message);
+$('controls').addEventListener('submit',event=>event.preventDefault());$('controls').addEventListener('change',event=>{if(['range','mode','cycle','ridge_values','ridge_layout','aligned_values','rank_one','calculation'].includes(event.target.id))manualZoom={};draw().catch(e=>$('error').textContent=e.message);});$('reset').onclick=()=>{reset();draw();};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if($('theme').value==='auto')draw();});reset();try{const restored=JSON.parse(new URLSearchParams(location.search).get('state')||'{}');if(restored.zoom&&typeof restored.zoom==='object')manualZoom=restored.zoom;if(['auto','dark','light'].includes(restored.theme))$('theme').value=restored.theme;for(const [key,value] of Object.entries(restored)){const el=$(key);if(el?.tagName==='SELECT'&&!el.multiple&&[...el.options].some(option=>option.value===String(value)))el.value=String(value);}if(live){const kept=Array.isArray(restored.included)?restored.included.filter(name=>seriesNames.includes(name)):[];if(kept.length&&!restored.allIncluded)for(const option of $('calculation').options)option.selected=kept.includes(option.value);}}catch{}draw().catch(e=>$('error').textContent=e.message);
 })();
 </script></body></html>

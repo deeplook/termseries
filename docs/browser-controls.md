@@ -201,8 +201,7 @@ for a trusted network; do not expose this server directly to the public internet
 ## Appearance shortcut
 
 The top navigation bar's **Auto / Dark / Light** button cycles through system
-appearance, dark mode, and light mode. It updates both the page and chart and
-stays in sync with the Theme selector in Chart settings. Auto follows your
+appearance, dark mode, and light mode. It updates both the page and chart. Auto follows your
 system's appearance. Served refreshes preserve the selected theme.
 
 When all calculation inputs are selected, loading additional source inputs
@@ -210,3 +209,9 @@ also includes their series in the plot. A deliberately selected calculation
 subset is preserved when it remains compatible with the loaded inputs.
 
 The browser viewer carries a **Beta** badge: its controls and layout may change.
+
+Manual and scheduled data refreshes preserve manually zoomed or panned axis
+ranges. The visible time window stays fixed while new observations load. Plots
+without a manual zoom continue to use their normal data bounds. Reset controls,
+loading source inputs, changing the visible-range preset, or changing calculation
+settings clears the saved zoom.

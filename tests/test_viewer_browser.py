@@ -107,7 +107,7 @@ def test_ticker_reload_preserves_controls(page):
     page.locator("#settings").evaluate("el => el.open = true")
     page.select_option("#colors", "Set2")
     page.locator("#settings").evaluate("el => el.open = true")
-    page.select_option("#theme", "dark")
+    page.locator("#theme-toggle").click()
     page.locator("#settings").evaluate("el => el.open = true")
     page.select_option("#legend_clicks", "series")
     page.fill("#series", "NVDA TSLA")
@@ -292,7 +292,7 @@ def test_control_tooltips_support_hover_keyboard_and_escape(page):
         ".getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;})()"
     )
     for control in page.locator(
-        "#controls input, #controls select, #controls button"
+        "#controls input:not([type=hidden]), #controls select, #controls button"
     ).all():
         assert control.get_attribute("aria-describedby")
 
@@ -432,7 +432,7 @@ def test_reload_settings_preserve_interval_and_pause(page):
     assert page.locator("#reload-interval").input_value() == "300s"
 
 
-def test_theme_button_cycles_and_syncs_with_settings(page):
+def test_theme_button_cycles_and_reset_restores_default(page):
     page.emulate_media(color_scheme="light")
     button = page.locator("#theme-toggle")
     assert page.locator("#theme-label").inner_text() == "Auto"
@@ -445,8 +445,9 @@ def test_theme_button_cycles_and_syncs_with_settings(page):
             arg="light" if value == "auto" else value,
         )
     page.locator("#settings-toggle").click()
-    page.select_option("#theme", "dark")
+    page.locator("#theme-toggle").click()
     assert page.locator("#theme-label").inner_text() == "Dark"
+    page.locator("#settings").evaluate("el => el.open = true")
     page.locator("#reset").click()
     assert page.locator("#theme-label").inner_text() == "Auto"
 
@@ -467,3 +468,21 @@ def test_added_ticker_is_plotted_and_used_by_refresh(page):
         "document.getElementById('chart').data[0].y[0]===110"
     )
     assert page.locator("#series").input_value() == "A, B, C, D"
+
+
+def test_refresh_preserves_manual_zoom(page):
+    page.evaluate("""async () => {
+        await Plotly.relayout(document.getElementById('chart'), {
+            'xaxis.range': ['2023-04-01', '2023-10-01'],
+            'yaxis.range': [12, 24],
+            'xaxis.autorange': false, 'yaxis.autorange': false
+        });
+    }""")
+    page.locator("#refresh").click()
+    page.wait_for_function("document.getElementById('chart').data?.[0]?.y[0]===110")
+    zoom = page.evaluate("""() => {
+        const layout=document.getElementById('chart').layout;
+        return {x:layout.xaxis.range,y:layout.yaxis.range};
+    }""")
+    assert zoom["x"] == ["2023-04-01", "2023-10-01"]
+    assert zoom["y"] == [12, 24]
