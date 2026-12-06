@@ -30,7 +30,7 @@ termseries csv --help
 | `--style PATH` | Extra `.mplstyle` file layered on top of the base theme (see [Custom Styles](styles.md)) |
 | `-c` / `--copy` | Copy plot to system clipboard |
 | `-i` / `--interactive` | Launch Textual TUI |
-| `--reload N` | TUI auto-reload interval in seconds; `0` disables it |
+| `--reload DURATION` | Auto-reload for `-i` or Plotly `--serve`: integer seconds or an integer with `s`, `m`, `h`, `d`; `0` disables it |
 | `--protocol` | PNG inline protocol: `auto`, `kitty`, `iterm2`, or `sixel` |
 | `--version` | Print the installed version and exit |
 
@@ -67,3 +67,8 @@ Enter in the source field to load different inputs.
 `--port NUMBER` fixes the local viewer port (requires `--serve`); omit it or use
 `0` for a free port. Live viewers preserve controls across ticker changes and
 provide separate visibility and calculation-selection controls.
+
+`--host ADDRESS` selects the viewer bind address (requires `--serve`; default:
+`127.0.0.1`). Use `0.0.0.0` for network access only on a trusted network: the
+viewer has no authentication and can fetch data or access local sources. See
+[network access](browser-controls.md#access-from-another-device).

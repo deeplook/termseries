@@ -276,3 +276,28 @@ def test_live_hass_units_follow_selected_sensors(monkeypatch, override):
         args += ["--unit", "custom"]
     result = CliRunner().invoke(app, args)
     assert result.exit_code == 0, result.exception
+
+
+def test_server_wildcard_host():
+    with make_server(Mock(return_value="chart"), ["A"], host="0.0.0.0") as server:
+        assert server.server_address[0] == "0.0.0.0"
+
+
+def test_cli_host_requires_serve():
+    result = CliRunner().invoke(app, ["--host", "0.0.0.0", "yahoo", "AAPL"])
+    assert result.exit_code != 0
+    assert "--host requires --serve" in result.output
+
+
+@pytest.mark.parametrize("host", [None, "0.0.0.0"])
+def test_cli_passes_bind_host(monkeypatch, host):
+    import termseries.viewer_server as server_module
+
+    serve = Mock()
+    monkeypatch.setattr(server_module, "serve_viewer", serve)
+    args = ["--backend", "plotly", "--serve"]
+    if host:
+        args += ["--host", host]
+    result = CliRunner().invoke(app, args + ["yahoo", "BTC-USD"])
+    assert result.exit_code == 0, result.output
+    assert serve.call_args.kwargs["host"] == (host or "127.0.0.1")

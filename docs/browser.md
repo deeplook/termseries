@@ -342,7 +342,7 @@ and TUI output. Palettes repeat when there are more curves than colors.
 termseries --backend plotly --serve --open yahoo MSFT AAPL --last 2y
 ```
 
-`--serve` starts a local server on `127.0.0.1` using a free port and enables the
+`--serve` starts a local server on `127.0.0.1` by default using a free port and enables the
 control bar. For Yahoo, enter symbols in **Yahoo tickers**, separated by commas or spaces,
 then press Enter in the source field to load them. Loading reuses a retained snapshot when available, or fetches data through the
 source adapter otherwise. **Refresh data** always fetches fresh observations.
@@ -360,6 +360,8 @@ not write a file in server mode.
 
 ### Live calculation controls and stable URLs
 
+Use `--host ADDRESS` to change the bind address (see the
+[network access and authentication caveat](browser-controls.md#access-from-another-device)).
 Use `--port 8765` with `--serve` for a stable local URL. The default (or `--port 0`)
 selects a free port. A port already in use produces an error; the viewer never
 stops another process to claim it.

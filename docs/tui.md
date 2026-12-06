@@ -22,8 +22,10 @@ ratio, chart mode and color cycle. The period menu includes custom durations and
 fixed from/to bounds. Initial `--from`/`--to` values seed a selected range.
 
 Source inputs accept quoted items containing spaces. Chart resizing is debounced
-and uses cached observations. Reloading fetches new observations; `--reload N`
-sets an interval in seconds. The seasonal cycle is set at launch with `--cycle`,
+and uses cached observations. Reloading fetches new observations using the current UI selections and launch
+settings. `--reload` accepts positive integer seconds (`30`) or an integer with
+a lowercase suffix: `30s`, `5m`, `1h`, or `1d`. `0` disables it (the default).
+Fractions, compound durations, spaces, and calendar units are not accepted. The seasonal cycle is set at launch with `--cycle`,
 not changed through a cycle dropdown.
 
 | Key | Action |

@@ -160,3 +160,12 @@ def test_live_source_inputs_differ_from_output_series(series):
     assert 'const sourceInputs=["/tmp/My Readings.csv:temp,humidity"]' in html
     assert "items:JSON.stringify(sourceInputs)" in html
     assert "source_inputs" not in views(html)
+
+
+def test_live_viewer_embeds_reload_interval(series):
+    pytest.importorskip("plotly")
+    html = render_html(
+        series, (4, 1), "1y", controls=True, live=True, reload_interval=60
+    )
+    assert '"reload_interval": 60' in html
+    assert 'id="auto-reload"' in html

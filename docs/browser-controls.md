@@ -158,3 +158,42 @@ label. An explicit `--unit` overrides the label; it does not convert values.
 in the legend; individual curves retain their own colors. Grouping changes only
 visibility and never removes series from calculations. The choice persists across
 source reloads and refreshes, and Reset controls restores Individual curve.
+
+## Scheduled reloads
+
+Use `--reload 1m` with `--backend plotly --serve` to fetch fresh data periodically:
+
+```sh
+termseries --backend plotly --serve --open --reload 1m yahoo AAPL
+```
+
+Values are positive integer seconds (`30`) or integers with lowercase `s`, `m`,
+`h`, or `d` suffixes. `0` disables scheduled reloads. Fractions, compound durations,
+spaces, and calendar units are rejected. Standalone HTML cannot reload sources.
+
+Scheduled reloads use the same action as **Refresh data**, preserving applied
+controls and ignoring unsubmitted source-input edits. Requests do not overlap;
+failures retain the previous chart and retry on the next interval. Use
+**Chart settings → Auto-reload interval** to edit the duration and press Enter
+to apply it. Invalid values show an inline error. **Pause auto-reload** /
+**Resume auto-reload** controls the timer. The toolbar shows the current status.
+The interval and paused state survive refreshes and source loads. Set the
+interval to `0` to disable it; these controls are available even without a
+launch-time `--reload` value.
+
+## Access from another device
+
+The server binds to `127.0.0.1` by default. Use `--host` to choose another bind
+address, for example to access charts from your network or a container:
+
+```sh
+termseries --backend plotly --serve --host 0.0.0.0 --port 8765 \
+  --reload 1m yahoo BTC-USD
+```
+
+Open `http://<server-ip>:8765` on the other device. `0.0.0.0` is the bind address,
+not the address to open; `--open` uses localhost when binding to `0.0.0.0`.
+
+The viewer has no authentication. Its source controls can trigger data fetches
+or access local sources. Binding beyond localhost should be an explicit choice
+for a trusted network; do not expose this server directly to the public internet.

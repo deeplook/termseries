@@ -9,9 +9,15 @@
 <header><h1>termseries / viewer</h1><form id="controls">
 <label id="source-label" hidden>Source inputs<input id="series" type="text" autocomplete="off" spellcheck="false"></label>
 <button type="button" id="refresh" hidden>Refresh data</button>
+<span id="reload-status" role="status" hidden></span>
 <button type="button" id="revert" hidden>Keep current inputs</button>
 <label>Mode<select id="mode"><!--MODES--></select></label>
 <details id="settings" class="settings-menu"><summary id="settings-toggle">Chart settings</summary><div id="settings-panel" class="settings-panel">
+<div id="reload-controls" hidden>
+<label>Auto-reload interval<input id="reload-interval" type="text" placeholder="30s, 5m, 1h" autocomplete="off" aria-describedby="reload-error"></label>
+<button type="button" id="auto-reload">Resume auto-reload</button>
+<span id="reload-error" role="alert"></span>
+</div>
 <label>Colors<select id="colors"><!--COLORS--></select></label>
 <label>Line style<select id="line_style"><option value="linear">Sloped / linear</option><option value="step-post">Stepped / post</option><option value="step-pre">Stepped / pre</option><option value="step-mid">Stepped / midpoint</option></select></label>
 <label>Theme<select id="theme"><option>auto</option><option>light</option><option>dark</option></select></label>
@@ -40,7 +46,7 @@
 const $=id=>document.getElementById(id), chart=$('chart');
 let revision=0, uiRevision=0, cleanupTicks=()=>{}, pending=null, reloading=false;
 function reset(){uiRevision++;for(const [k,v] of Object.entries(initial))if($(k))$(k).value=String(v);if(live)$('series').value=initial.inputs;$('range').value='1';for(const option of $('calculation').options)option.selected=true;}
-function state(){return Object.fromEntries([...document.querySelectorAll('select:not([multiple])')].map(el=>[el.id,el.value]));}
+function state(){return {...Object.fromEntries([...document.querySelectorAll('select:not([multiple])')].map(el=>[el.id,el.value])),reloadInterval,reloadPaused};}
 async function draw(){
  const s=state(),mode=s.mode, mine=++revision;
  if(live&&$('series').value.trim()!==initial.inputs){$('status').textContent='Press Enter in the source field to load the new inputs.';return;}
@@ -131,8 +137,42 @@ async function reloadData(refresh=false){
  }
 }
 $('refresh').onclick=()=>reloadData(true);
+let reloadTimer=null, reloadInterval=initial.reload_interval||0, reloadPaused=false;
+try{
+ const saved=JSON.parse(new URLSearchParams(location.search).get('state')||'{}');
+ if(Number.isSafeInteger(saved.reloadInterval)&&saved.reloadInterval>=0)reloadInterval=saved.reloadInterval;
+ if(typeof saved.reloadPaused==='boolean')reloadPaused=saved.reloadPaused;
+}catch{}
+const reloadButton=$('auto-reload'), reloadInput=$('reload-interval');
+function updateReload(){
+ if(reloadTimer!==null)clearInterval(reloadTimer);
+ reloadTimer=null;
+ if(!live)return;
+ $('reload-controls').hidden=false;$('reload-status').hidden=false;
+ reloadInput.value=String(reloadInterval)+'s';
+ if(reloadInterval===0)reloadInput.value='0';
+ reloadButton.disabled=reloadInterval===0;
+ reloadButton.textContent=reloadPaused?'Resume auto-reload':'Pause auto-reload';
+ $('reload-status').textContent=reloadInterval===0?'Reload off':reloadPaused?'Reload paused':'Every '+reloadInterval+'s';
+ if(reloadInterval>0&&!reloadPaused)reloadTimer=setInterval(()=>reloadData(true),reloadInterval*1000);
+}
+reloadButton.onclick=()=>{reloadPaused=!reloadPaused;updateReload();};
+reloadInput.addEventListener('keydown',event=>{
+ if(event.key!=='Enter')return;
+ event.preventDefault();event.stopPropagation();
+ const value=reloadInput.value, match=/^([0-9]+)([smhd]?)$/.exec(value);
+ const seconds=match?Number(match[1])*({'':1,s:1,m:60,h:3600,d:86400}[match[2]]):NaN;
+ if(!Number.isSafeInteger(seconds)||seconds<0||(seconds===0&&value!=='0')){
+  $('reload-error').textContent='Use 0, positive integer seconds, or 30s, 5m, 1h, 1d.';return;
+ }
+ $('reload-error').textContent='';reloadInterval=seconds;updateReload();
+});
+updateReload();
+
 $('revert').onclick=()=>{$('series').value=initial.inputs;$('error').textContent='';$('revert').hidden=true;draw();};
 const controlHelp={
+ 'reload-interval':'Auto-reload interval: use 0 to disable, integer seconds, or 30s, 5m, 1h, 1d. Press Enter to apply. Invalid values retain the current schedule.',
+ 'auto-reload':'Pause or resume scheduled refreshes without changing the interval. Manual Refresh data remains available.',
  'settings-toggle':'Open colors, line style, theme, legend behavior, visible range, and reset controls. Close this panel with Escape.',
  'mode-settings-toggle':'Open calculation inputs and options for the selected mode. The description identifies the current data source. Close with Escape.',
  series:live?(source==='yahoo'?'Enter Yahoo symbols separated by commas or spaces, then press Enter to load. Editing alone does not fetch data. Retained snapshots are reused; Refresh data forces a fresh fetch.':'Enter source inputs separated by spaces; quote paths with spaces. Preserve commas in column/field selectors. Press Enter to load. Retained snapshots are reused; Refresh data forces a fresh fetch.'):'Source inputs are fixed in an offline export.',

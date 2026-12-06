@@ -1327,3 +1327,29 @@ def test_terminal_ratio_fit_uses_window_dimensions() -> None:
     assert result.exit_code == 0, result.output
     assert render.call_args.kwargs["figsize"] == (10.0, 6.0)
     assert render.call_args.kwargs["save_dpi"] == 100
+
+
+@pytest.mark.parametrize(
+    ("value", "seconds"),
+    [("0", 0), ("30", 30), ("30s", 30), ("5m", 300), ("1h", 3600), ("1d", 86400)],
+)
+def test_reload_durations(value: str, seconds: int) -> None:
+    with patch("termseries.cli._run_interactive") as run:
+        result = runner.invoke(app, ["-i", "--reload", value, "yahoo", "AAPL"])
+    assert result.exit_code == 0, result.output
+    assert run.call_args.kwargs["reload_interval"] == seconds
+
+
+@pytest.mark.parametrize(
+    "value", ["-1", "0s", "0.5m", "1m30s", "1mo", "1y", "1H", "1 m"]
+)
+def test_reload_rejects_invalid_duration(value: str) -> None:
+    result = runner.invoke(app, ["-i", "--reload", value, "yahoo", "AAPL"])
+    assert result.exit_code != 0
+    assert "positive integer seconds" in result.output
+
+
+def test_reload_requires_live_output() -> None:
+    result = runner.invoke(app, ["--reload", "1m", "yahoo", "AAPL"])
+    assert result.exit_code != 0
+    assert "--reload requires" in result.output

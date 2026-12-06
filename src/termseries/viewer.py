@@ -94,6 +94,7 @@ def render_viewer(
             "source",
             "source_inputs",
             "snapshot",
+            "reload_interval",
         )
     }
     for mode in [] if options.get("live") else list(Mode):
@@ -144,6 +145,7 @@ def render_viewer(
     source = options.get("source", "yahoo")
     source_inputs = options.get("source_inputs", list(series))
     initial = {
+        "reload_interval": options.get("reload_interval", 0),
         "snapshot": options.get("snapshot"),
         "inputs": ", ".join(source_inputs)
         if source == "yahoo"

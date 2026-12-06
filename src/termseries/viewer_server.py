@@ -1,4 +1,4 @@
-"""Loopback-only source viewer with explicit input reloads and refreshes."""
+"""HTTP source viewer with explicit input reloads and refreshes."""
 
 from __future__ import annotations
 
@@ -18,11 +18,12 @@ def make_server(
     symbols: list[str],
     *,
     port: int = 0,
+    host: str = "127.0.0.1",
     source: str = "yahoo",
     view: Callable[[list[str], dict[str, Any]], dict[str, Any]] | None = None,
     refresh: Callable[[list[str]], str] | None = None,
 ) -> HTTPServer:
-    """Create a loopback server on a free port; callers own its lifecycle."""
+    """Create a server (loopback by default); callers own its lifecycle."""
 
     class Handler(BaseHTTPRequestHandler):
         def write_body(self, body: bytes) -> None:
@@ -134,7 +135,7 @@ def make_server(
         def log_message(self, format: str, *args: object) -> None:
             pass
 
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    return ThreadingHTTPServer((host, port), Handler)
 
 
 def serve_viewer(
@@ -143,15 +144,18 @@ def serve_viewer(
     open_browser: bool,
     *,
     port: int = 0,
+    host: str = "127.0.0.1",
     source: str = "yahoo",
     view: Callable[[list[str], dict[str, Any]], dict[str, Any]] | None = None,
     refresh: Callable[[list[str]], str] | None = None,
 ) -> None:
-    """Serve until Ctrl-C; no background daemon or external binding."""
+    """Serve until Ctrl-C at the requested bind address."""
     with make_server(
-        render, symbols, port=port, view=view, source=source, refresh=refresh
+        render, symbols, port=port, host=host, view=view, source=source, refresh=refresh
     ) as server:
-        url = f"http://127.0.0.1:{server.server_port}/"
+        browser_host = "127.0.0.1" if host == "0.0.0.0" else host
+        url = f"http://{browser_host}:{server.server_port}/"
+        print(f"Listening on {host}:{server.server_port}", flush=True)
         print(f"Termseries viewer: {url} (Ctrl-C to stop)", flush=True)
         if open_browser:
             webbrowser.open(url)

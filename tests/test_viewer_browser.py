@@ -411,3 +411,22 @@ def test_chart_and_mode_settings_are_separate_and_contextual(page):
     assert "Absolute · Yahoo price series" in page.locator("#mode-note").text_content()
     page.keyboard.press("Escape")
     assert not page.locator("#calculation").is_visible()
+
+
+def test_reload_settings_preserve_interval_and_pause(page):
+    page.locator("#settings-toggle").click()
+    field = page.locator("#reload-interval")
+    field.fill("0.5m")
+    field.press("Enter")
+    assert "Use 0" in page.locator("#reload-error").inner_text()
+    field.fill("5m")
+    field.press("Enter")
+    assert page.locator("#reload-status").inner_text() == "Every 300s"
+    page.locator("#auto-reload").click()
+    assert page.locator("#reload-status").inner_text() == "Reload paused"
+    page.locator("#settings-toggle").click()
+    page.locator("#refresh").click()
+    page.wait_for_function("document.getElementById('chart').data?.length===3")
+    assert page.locator("#reload-status").inner_text() == "Reload paused"
+    page.locator("#settings-toggle").click()
+    assert page.locator("#reload-interval").input_value() == "300s"

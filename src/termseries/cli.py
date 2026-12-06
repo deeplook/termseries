@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import sys
@@ -195,6 +196,7 @@ def _run_source(
                 display_period,
                 controls=True,
                 live=True,
+                reload_interval=opts["reload"],
                 source=ctx.info_name or "source",
                 source_inputs=symbols,
                 snapshot=snapshot,
@@ -275,6 +277,7 @@ def _run_source(
                 items,
                 opts["open_browser"],
                 port=opts["port"],
+                host=opts["host"],
                 view=render_view,
                 source=ctx.info_name or "source",
                 refresh=lambda inputs: render_live(inputs, refresh=True),
@@ -488,6 +491,18 @@ def _run_source(
     except (RuntimeError, ValueError) as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(1) from None
+
+
+def _parse_reload(value: str) -> int:
+    """Accept integer seconds or a positive integer with s/m/h/d suffix."""
+    if value == "0":
+        return 0
+    match = re.fullmatch(r"([0-9]+)([smhd]?)", value)
+    if match and int(match[1]) > 0:
+        return int(match[1]) * {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}[match[2]]
+    raise typer.BadParameter(
+        "Use 0 (off), positive integer seconds, or a duration such as 30s, 5m, 1h, 1d."
+    )
 
 
 def _validate_period(value: str | None) -> str | None:
@@ -721,6 +736,10 @@ def main(
         int | None,
         typer.Option(min=0, max=65535, help="Local viewer port (default: a free port)"),
     ] = None,
+    host: Annotated[
+        str | None,
+        typer.Option(help="Viewer bind address (default: 127.0.0.1; requires --serve)"),
+    ] = None,
     serve: Annotated[
         bool,
         typer.Option(
@@ -852,12 +871,12 @@ def main(
         ),
     ] = False,
     reload: Annotated[
-        int,
+        str,
         typer.Option(
-            help="Auto-reload interval in seconds (0=off, TUI only)",
+            help="Auto-reload: seconds or integer + s/m/h/d (0=off; TUI or --serve)",
             rich_help_panel="Interactive",
         ),
-    ] = 0,
+    ] = "0",
     tz: Annotated[
         str,
         typer.Option(
@@ -911,6 +930,9 @@ def main(
     ctx.obj["backend"] = backend.value
     if port is not None and not serve:
         raise typer.BadParameter("--port requires --serve.")
+    if host is not None and not serve:
+        raise typer.BadParameter("--host requires --serve.")
+    ctx.obj["host"] = host if host is not None else "127.0.0.1"
     ctx.obj["port"] = port or 0
     ctx.obj["serve"] = serve
     controls = controls or serve
@@ -1004,7 +1026,10 @@ def main(
     ctx.obj["style"] = style
     ctx.obj["copy"] = copy
     ctx.obj["interactive"] = interactive
-    ctx.obj["reload"] = reload
+    reload_seconds = _parse_reload(reload)
+    if reload_seconds and not (interactive or serve):
+        raise typer.BadParameter("--reload requires --interactive or --serve.")
+    ctx.obj["reload"] = reload_seconds
     ctx.obj["tz"] = tz
     ctx.obj["line_style"] = line_style.value
     ctx.obj["gaps"] = gaps
@@ -1048,7 +1073,7 @@ def main(
     if backend == Backend.plotly:
         if (
             interactive
-            or reload
+            or (reload_seconds and not serve)
             or copy
             or style
             or output == "inline"
