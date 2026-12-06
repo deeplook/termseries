@@ -197,3 +197,10 @@ not the address to open; `--open` uses localhost when binding to `0.0.0.0`.
 The viewer has no authentication. Its source controls can trigger data fetches
 or access local sources. Binding beyond localhost should be an explicit choice
 for a trusted network; do not expose this server directly to the public internet.
+
+## Appearance shortcut
+
+The toolbar's **Theme: Auto / Dark / Light** button cycles through system
+appearance, dark mode, and light mode. It updates both the page and chart and
+stays in sync with the Theme selector in Chart settings. Auto follows your
+system's appearance. Served refreshes preserve the selected theme.

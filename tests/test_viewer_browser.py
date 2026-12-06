@@ -430,3 +430,22 @@ def test_reload_settings_preserve_interval_and_pause(page):
     assert page.locator("#reload-status").inner_text() == "Reload paused"
     page.locator("#settings-toggle").click()
     assert page.locator("#reload-interval").input_value() == "300s"
+
+
+def test_theme_button_cycles_and_syncs_with_settings(page):
+    page.emulate_media(color_scheme="light")
+    button = page.locator("#theme-toggle")
+    assert button.inner_text() == "Theme: Auto"
+    for value in ("dark", "light", "auto"):
+        button.click()
+        assert page.locator("#theme").input_value() == value
+        assert button.inner_text() == "Theme: " + value.title()
+        page.wait_for_function(
+            "expected => document.documentElement.style.colorScheme === expected",
+            arg="light" if value == "auto" else value,
+        )
+    page.locator("#settings-toggle").click()
+    page.select_option("#theme", "dark")
+    assert button.inner_text() == "Theme: Dark"
+    page.locator("#reset").click()
+    assert button.inner_text() == "Theme: Auto"

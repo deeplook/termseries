@@ -11,6 +11,7 @@
 <button type="button" id="refresh" hidden>Refresh data</button>
 <span id="reload-status" role="status" hidden></span>
 <button type="button" id="revert" hidden>Keep current inputs</button>
+<button type="button" id="theme-toggle">Theme: Auto</button>
 <label>Mode<select id="mode"><!--MODES--></select></label>
 <details id="settings" class="settings-menu"><summary id="settings-toggle">Chart settings</summary><div id="settings-panel" class="settings-panel">
 <div id="reload-controls" hidden>
@@ -49,6 +50,9 @@ function reset(){uiRevision++;for(const [k,v] of Object.entries(initial))if($(k)
 function state(){return {...Object.fromEntries([...document.querySelectorAll('select:not([multiple])')].map(el=>[el.id,el.value])),reloadInterval,reloadPaused};}
 async function draw(){
  const s=state(),mode=s.mode, mine=++revision;
+ document.documentElement.style.colorScheme=s.theme==='auto'?'light dark':s.theme;
+ $('theme-toggle').textContent='Theme: '+s.theme[0].toUpperCase()+s.theme.slice(1);
+ $('theme-toggle').setAttribute('aria-label','Theme: '+s.theme+'. Switch to '+({auto:'dark',dark:'light',light:'auto'}[s.theme]));
  if(live&&$('series').value.trim()!==initial.inputs){$('status').textContent='Press Enter in the source field to load the new inputs.';return;}
  const modeLabel=$('mode').selectedOptions[0].textContent;
  $('mode-settings-toggle').setAttribute('aria-label','Mode settings for '+modeLabel);
@@ -171,6 +175,7 @@ updateReload();
 
 $('revert').onclick=()=>{$('series').value=initial.inputs;$('error').textContent='';$('revert').hidden=true;draw();};
 const controlHelp={
+ 'theme-toggle':'Cycle appearance between Auto (system), Dark, and Light. Applies to the page and chart; stays in sync with Chart settings.',
  'reload-interval':'Auto-reload interval: use 0 to disable, integer seconds, or 30s, 5m, 1h, 1d. Press Enter to apply. Invalid values retain the current schedule.',
  'auto-reload':'Pause or resume scheduled refreshes without changing the interval. Manual Refresh data remains available.',
  'settings-toggle':'Open colors, line style, theme, legend behavior, visible range, and reset controls. Close this panel with Escape.',
@@ -228,6 +233,7 @@ $('controls').addEventListener('focusout',hideTip);
 document.addEventListener('keydown',event=>{if(event.key==='Escape')hideTip();});
 addEventListener('resize',hideTip);addEventListener('scroll',hideTip,true);
 $('series').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(live)reloadData(false);}});
+$('theme-toggle').onclick=()=>{$('theme').value={auto:'dark',dark:'light',light:'auto'}[$('theme').value];draw().catch(e=>$('error').textContent=e.message);};
 $('controls').addEventListener('submit',event=>event.preventDefault());$('controls').addEventListener('change',()=>draw().catch(e=>$('error').textContent=e.message));$('reset').onclick=()=>{reset();draw();};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if($('theme').value==='auto')draw();});reset();try{const restored=JSON.parse(new URLSearchParams(location.search).get('state')||'{}');for(const [key,value] of Object.entries(restored)){const el=$(key);if(el?.tagName==='SELECT'&&!el.multiple&&[...el.options].some(option=>option.value===String(value)))el.value=String(value);}if(live){const kept=Array.isArray(restored.included)?restored.included.filter(name=>seriesNames.includes(name)):[];if(kept.length)for(const option of $('calculation').options)option.selected=kept.includes(option.value);}}catch{}draw().catch(e=>$('error').textContent=e.message);
 })();
