@@ -45,6 +45,36 @@ takes precedence over terminal fitting. The interactive TUI (`-i`) defaults to
 `fit` and resizes its chart when the window changes; a one-shot plot uses the
 window dimensions at rendering time.
 
+### Embedded terminals: Herdr and Rex
+
+Normal inline output recognizes terminals through environment variables such as
+`TERM`, `TERM_PROGRAM`, and iTerm2 markers. It does not actively query image
+protocol support; the `termseries info` command runs those additional probes.
+An embedded terminal can render images while exposing only a generic environment
+(for example, `TERM=xterm-256color`), so automatic detection can fall back to a
+PNG file. Running inside iTerm2 does not necessarily mean an embedded terminal
+exposes iTerm2's identity or graphics protocol.
+
+If Kitty graphics work in your Herdr or Rex terminal, select both inline output
+and the protocol explicitly:
+
+```sh
+uv run termseries --output inline --protocol kitty yahoo TSLA
+```
+
+Both flags matter: `--output inline` requests inline display even in an
+unrecognized terminal; `--protocol kitty` selects the image encoding. With the
+default `--output auto`, an explicit protocol alone still requires a recognized
+terminal. Inline output also requires stdout to be a TTY, including when a
+protocol is forced.
+
+Use `uv run termseries info` in each terminal to compare its environment and
+protocol probe results. Missing probe replies can also reflect an intermediary
+that does not forward terminal queries, rather than an inability to show images.
+You can persist `OUTPUT=inline` and `PROTOCOL=kitty` using the config files
+listed in [Configuration](configuration.md); use these overrides only in
+terminals known to support the selected protocol.
+
 Set output dimensions in pixels with `--width` and `--height`. If you provide
 only one dimension, the CLI infers the other using `--ratio` (4:1 by default).
 If you provide both, they define the size; when `--ratio` is also explicit,
