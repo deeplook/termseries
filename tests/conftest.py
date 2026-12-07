@@ -59,3 +59,11 @@ def make_series(n: int = 5, base: float = 100.0) -> TimeSeries:
         (datetime(2024, 1, 1 + i, tzinfo=timezone.utc), base + i * 1.5)
         for i in range(n)
     ]
+
+
+@pytest.fixture(autouse=True)
+def plain_cli_diagnostics(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Assert diagnostic text independently of CI's forced terminal styling."""
+    import typer.rich_utils
+
+    monkeypatch.setattr(typer.rich_utils, "COLOR_SYSTEM", None)

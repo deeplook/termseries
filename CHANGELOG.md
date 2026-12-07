@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Plotly dependency supports versions from 6 up to, but excluding, 8
 
 ### Fixed
+- Browser templates load as UTF-8 on Windows, and viewer ports use exclusive binding where supported
 - Terminal `--ratio fit` uses window and cell dimensions, leaving a row for the shell prompt; explicit pixel dimensions take precedence
 - Live viewer refreshes preserve manual zoom and pan ranges and applied controls; failed loads retain the chart, controls, and cached observations
 - Newly added browser inputs are included when all calculation series were selected, while deliberate compatible subsets remain selected

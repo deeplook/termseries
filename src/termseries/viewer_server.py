@@ -5,12 +5,23 @@ from __future__ import annotations
 import json
 import re
 import shlex
+import socket
 import webbrowser
 from collections.abc import Callable
 from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import parse_qs, urlencode, urlsplit
+
+
+class ViewerServer(ThreadingHTTPServer):
+    # Windows SO_REUSEADDR permits another listener to take over this port.
+    allow_reuse_address = not hasattr(socket, "SO_EXCLUSIVEADDRUSE")
+
+    def server_bind(self) -> None:
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 
 def make_server(
@@ -135,7 +146,7 @@ def make_server(
         def log_message(self, format: str, *args: object) -> None:
             pass
 
-    return ThreadingHTTPServer((host, port), Handler)
+    return ViewerServer((host, port), Handler)
 
 
 def serve_viewer(

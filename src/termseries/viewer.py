@@ -193,7 +193,7 @@ def render_viewer(
     template = (
         Path(__file__)
         .with_name("viewer.html")
-        .read_text()
+        .read_text(encoding="utf-8")
         .replace("<!--COLORS-->", color_options)
     )
     ticks = _TICKS.replace("const chart = document.getElementById('{plot_id}');", "")
