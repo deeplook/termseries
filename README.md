@@ -16,7 +16,7 @@ fields, or local CSV data.
 [Python and embedding](https://deeplook.github.io/termseries/browser/) ·
 [Changelog](CHANGELOG.md)
 
-![termseries Yahoo output](images/termseries-yahoo.png)
+![termseries output in Rex](images/termseries-rex.png)
 
 ## Install
 

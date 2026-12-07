@@ -8,6 +8,10 @@ exclude = [
     ".github/",
     ".pre-commit-config.yaml",
     "attic/",
+    "chart.png",
+    "steps.png",
+    "termseries.cast",
+    "termseries.gif",
     "demo/",
     "demo.cast",
     "demo.yaml",
@@ -30,7 +34,7 @@ packages = ["src/termseries"]
 
 [project]
 name = "termseries"
-version = "0.5.0"
+version = "0.6.0"
 description = "Render time series in terminals or as interactive browser charts."
 readme = "README.md"
 authors = [{ name = "Dinu Gherman", email = "gherman@darwin.in-berlin.de" }]

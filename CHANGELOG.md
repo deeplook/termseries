@@ -7,27 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-- Live viewer refreshes replace fetched data and prepared views together; failed loads retain the chart and controls, and Home Assistant reloads detect sensor units instead of retaining stale labels
-- Browser viewer palette selection retains different colors for seasonal curves instead of assigning one color to all seasons of a ticker
-- Ridge duration cycles share one origin across series, so overlaid chunks cover matching time windows
+## [0.6.0] - 2026-12-07
 
 ### Added
-- `--ratio fill` makes Plotly HTML cover the whole browser viewport: full documents get a zero-margin, non-scrolling page in the theme's background color and a viewport-height chart, and `--html-fragment` charts fill their container (the parent needs a height) without global styles. It is rejected with bitmap output, `--interactive`, `--controls`/`--serve`, and `--width`/`--height`
-- Source inputs load with Enter in the viewer field; the redundant Load button is removed while Refresh data remains explicit
-- Shift-clicking a viewer legend curve toggles all curves from its source, independently of the default legend-click behavior
-- Browser Chart settings offers individual-curve or whole-series legend toggling, grouping seasonal and ridge curves by source without changing calculation inputs
-- Compact browser toolbar with separate Chart settings (including colors) and contextual Mode settings panels; visibility uses Plotly legend entries instead of a redundant series field
-- Browser control tooltips explain loading, refreshing, calculation inputs, and visibility on hover or keyboard focus, with screen-reader descriptions and Escape dismissal
-- Live viewer controls persist across ticker reloads, with separate calculation inputs and visibility, on-demand numerical views, pinned data snapshots with explicit Refresh data, configurable `--port`, and automated browser regression tests
-- `--serve` runs a loopback viewer for all source subcommands, with editable source inputs and a reload action; quoted paths, case, and column/field selectors are preserved
-- `--controls` adds an optional offline Plotly viewer with loaded-series visibility, color palette, mode, line-style, theme, legend, visible-range, and mode-specific controls; numerical views are prepared at export using the existing Python renderers
-- Ridge charts retain series colors across periods, order periods chronologically, and include sample counts in curve labels and browser hover
-- Aligned charts show event and actual indexing-baseline timestamps in PNG legends and browser hover
-- `--mode rank` displays highest-first competition ranks with `--rank-one top|bottom` axis orientation, selectable sloped or stepped lines and alternating colored segments for tied series, with an optional `--rank-ties curved` fan of parallel connections, preserving each series identity on shared rank segments in terminal, TUI, and Plotly charts
-- `--mode aligned` compares series with automatic elapsed-time axis units from their first finite observations or explicit `--align SERIES=TIMESTAMP` events, with `--aligned-values raw|indexed` (default `indexed`), in terminal, TUI, and Plotly charts
-- `--mode ridge` plots translucent, vertically offset density curves per period in terminal, TUI, and Plotly charts. `--cycle year|quarter|<duration>` defaults to `year`; `--ridge-values raw|returns|delta` selects observations or changes (default `raw`), and `--ridge-layout stacked|overlay` selects separate series-period rows or series overlaid within each period (default `stacked`). Curves are normalized to their own peaks
-- `--width` and `--height` options set explicit pixel dimensions for rendered charts, with the missing dimension inferred from the selected aspect ratio
+- Ridge density charts with seasonal cycles, raw/returns/delta values, stacked or overlaid layouts, consistent series colors, and sample counts
+- Event-aligned charts with automatic elapsed-time units, optional per-series event timestamps, and raw or indexed values; exact event and indexing-baseline timestamps remain available in browser hover details
+- Rank charts with competition ranks, selectable axis orientation, sloped or stepped connections, and alternating colors or curved connections for ties
+- Explicit chart pixel dimensions through `--width` and `--height`
+- `--ratio fill` for viewport-filling Plotly pages and container-filling HTML fragments
+- Offline browser controls using views prepared by the existing Python renderers
+- A live browser viewer for all sources through `--serve`, with editable source inputs, immutable snapshots, calculation selections, manual refresh, and on-demand mode calculations
+- `--host` and `--port` for the live viewer; localhost remains the default, with documentation of unauthenticated access and trusted-network use
+- Duration values for `--reload`: integer seconds or integers with `s`, `m`, `h`, or `d` suffixes, retaining `0` to disable; scheduled browser reloads with editable intervals and pause/resume controls
+- Browser navigation with an Auto/Dark/Light theme button and Beta badge, separate Chart settings and Mode options panels, accessible refresh icons, and keyboard/hover tooltips
+- Browser legend controls for individual curves or whole source series, plus Shift-click to toggle a source group
+- Automated browser regression coverage and documentation for embedded-terminal image protocol overrides in Herdr and Rex
+
+### Changed
+- Interactive viewers reuse bounded in-memory source observations for redraws, compatible ranges, and input sets; missing inputs are fetched where series map directly to inputs
+- Cache compatibility is declared by each source: raw CSV, Home Assistant, and Obsidian support narrower duration windows; Yahoo and Polymarket retain interval checks; resampled CSV keeps period-specific requests
+- Manual and scheduled reloads continue to fetch the full applied request; incremental fetching is deferred
+- TUI redraws and reloads use applied inputs rather than unsubmitted edits
+- Aligned PNG legends show only series names instead of verbose event/baseline timestamps
+- Package and CLI version strings read installed metadata generated from the sole version definition in `pyproject.toml`
+- Plotly dependency supports versions from 6 up to, but excluding, 8
+
+### Fixed
+- Terminal `--ratio fit` uses window and cell dimensions, leaving a row for the shell prompt; explicit pixel dimensions take precedence
+- Live viewer refreshes preserve manual zoom and pan ranges and applied controls; failed loads retain the chart, controls, and cached observations
+- Newly added browser inputs are included when all calculation series were selected, while deliberate compatible subsets remain selected
+- Browser scheduled reloads preserve interval and paused state across refreshes and source loads
+- Home Assistant refreshes detect sensor units instead of retaining stale labels
+- Browser seasonal curves retain distinct palette colors
+- Ridge duration cycles share an origin across series so corresponding periods align
+- Renderers respect configured style font sizes, and the browser header retains compact spacing
 
 ## [0.5.0] - 2026-11-16
 
