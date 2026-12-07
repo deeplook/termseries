@@ -65,6 +65,11 @@ version bump is needed for documentation-only changes.
 
 ## PyPI releases and provenance
 
+The package version is defined only in `pyproject.toml`. Both
+`termseries.__version__` and `termseries --version` read installed package
+metadata generated from that value. After changing it, run `uv lock` and
+`uv sync` to update the lockfile and editable installation.
+
 The separate `Publish` workflow runs when a GitHub release is published. It builds
 the wheel and source archive with `uv build`, then uses the pinned PyPA publishing
 action with Trusted Publishing and signed PEP 740 attestations enabled. No package
