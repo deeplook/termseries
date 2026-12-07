@@ -301,3 +301,34 @@ def test_cli_passes_bind_host(monkeypatch, host):
     result = CliRunner().invoke(app, args + ["yahoo", "BTC-USD"])
     assert result.exit_code == 0, result.output
     assert serve.call_args.kwargs["host"] == (host or "127.0.0.1")
+
+
+def test_live_viewer_reuses_tickers_but_refresh_fetches_full_set(monkeypatch):
+    import termseries.browser as browser
+    import termseries.cli as cli
+    import termseries.viewer_server as server_module
+    from tests.test_aligned import DATA
+
+    fetch = Mock(
+        side_effect=lambda names, period, **kwargs: dict.fromkeys(names, DATA["A"])
+    )
+    monkeypatch.setattr(cli, "fetch_yahoo_series", fetch)
+    monkeypatch.setattr(browser, "render_html", Mock(return_value="<html></html>"))
+
+    def serve(render, symbols, open_browser, **options):
+        render(["A", "B"])
+        assert fetch.call_count == 1
+        render(["B", "A"])
+        assert fetch.call_count == 1
+        render(["B", "A", "C"])
+        assert fetch.call_args.args[0] == ["C"]
+        assert fetch.call_count == 2
+        options["refresh"](["B", "A", "C"])
+        assert fetch.call_args.args[0] == ["B", "A", "C"]
+        assert fetch.call_count == 3
+
+    monkeypatch.setattr(server_module, "serve_viewer", serve)
+    result = CliRunner().invoke(
+        app, ["--backend", "plotly", "--serve", "yahoo", "A", "B"]
+    )
+    assert result.exit_code == 0, result.output

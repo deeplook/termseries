@@ -1353,3 +1353,34 @@ def test_reload_requires_live_output() -> None:
     result = runner.invoke(app, ["--reload", "1m", "yahoo", "AAPL"])
     assert result.exit_code != 0
     assert "--reload requires" in result.output
+
+
+@pytest.mark.parametrize(
+    ("source", "args", "compatible"),
+    [
+        ("yahoo", ["AAPL"], True),
+        ("yahoo", ["AAPL"], False),
+        ("csv", ["data.csv"], True),
+        ("csv", ["data.csv", "--resample", "1d"], False),
+        ("obsidian", ["notes"], True),
+        ("hass", ["sensor.weight"], True),
+        ("polymarket", ["example-market"], False),
+        ("polymarket", ["example-market", "--interval", "1w"], True),
+    ],
+)
+def test_source_declares_cache_compatibility(source, args, compatible):
+    with (
+        patch("termseries.cli._run_interactive") as run,
+        patch("termseries.cli.expand_entities", return_value=["sensor.weight"]),
+        patch("termseries.cli._detect_unit", return_value="kg"),
+    ):
+        result = runner.invoke(app, ["-i", source, *args])
+    assert result.exit_code == 0, result.output
+    policy = run.call_args.kwargs["cache_resolution"]
+    # Yahoo's auto resolution changes for intraday requests; raw data does not.
+    old, new = "1y", "3mo"
+    if source == "yahoo" and not compatible:
+        old, new = "1y", "1d"
+    if source == "polymarket" and not compatible:
+        old, new = "1w", "1d"
+    assert (policy is not None and policy(old) == policy(new)) == compatible

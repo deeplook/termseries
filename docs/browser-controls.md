@@ -220,3 +220,15 @@ Refresh now uses a circular-arrow icon in the toolbar. Auto-reload uses a
 clock-and-arrow icon beside its interval in Chart settings, accented when active.
 Hover or focus either icon for its description. Refresh spins while fetching
 (unless reduced motion is enabled).
+
+## Source observation cache
+
+The live server keeps a bounded in-memory cache of source observations in addition
+to its immutable viewer snapshots. Reordering ticker inputs reuses observations;
+adding tickers fetches only missing tickers. Expanded sources such as CSV selectors
+retain request-level identity. New selections may combine retained observations
+with newly fetched inputs; use Refresh data to fetch the full applied set together.
+Manual and scheduled refreshes bypass observation reuse and still fetch the full
+requested history. Cached observations have no automatic freshness expiry and
+are discarded when the server stops. Existing browser snapshots remain unchanged
+until explicitly refreshed. Standalone HTML performs no source fetching.

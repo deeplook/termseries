@@ -1,0 +1,73 @@
+"""Observation reuse without incremental source fetching."""
+
+from datetime import datetime, timedelta, timezone
+from unittest.mock import Mock
+
+import pytest
+
+from termseries.cache import ObservationCache
+from termseries.period import yahoo_auto_interval
+
+
+def test_reorder_add_subset_and_refresh():
+    now = datetime.now(timezone.utc)
+    fetch = Mock(side_effect=lambda names, period: {n: [(now, 1.0)] for n in names})
+    cache = ObservationCache(fetch)
+    cache.load(["A", "B"], "1y")
+    assert list(cache.load(["B", "A"], "1y")) == ["B", "A"]
+    assert fetch.call_count == 1
+    cache.load(["B", "A", "C"], "1y")
+    fetch.assert_called_with(["C"], "1y")
+    cache.load(["A"], "1y", refresh=True)
+    fetch.assert_called_with(["A"], "1y")
+    assert fetch.call_count == 3
+
+
+def test_narrow_range_requires_matching_resolution():
+    now = datetime.now(timezone.utc)
+    points = [(now - timedelta(days=d), float(d)) for d in (200, 30, 0)]
+    fetch = Mock(return_value={"A": points})
+    cache = ObservationCache(fetch, yahoo_auto_interval)
+    cache.load(["A"], "1y")
+    result = cache.load(["A"], "3mo")
+    assert result["A"] == points[1:]
+    assert fetch.call_count == 1
+    cache.load(["A"], "1d")
+    assert fetch.call_count == 2
+    cache.load(["A"], "max")
+    assert fetch.call_count == 3
+
+
+def test_failed_refresh_retains_cache_and_returned_data_is_not_mutable_cache():
+    fetch = Mock(return_value={"A": [(datetime.now(timezone.utc), 1.0)]})
+    cache = ObservationCache(fetch)
+    result = cache.load(["A"], "1y")
+    result["A"].clear()
+    fetch.side_effect = RuntimeError("offline")
+    with pytest.raises(RuntimeError):
+        cache.load(["A"], "1y", refresh=True)
+    assert len(cache.load(["A"], "1y")["A"]) == 1
+
+
+def test_expanded_inputs_are_not_split_into_series():
+    fetch = Mock(
+        return_value={"sensor / temperature": [(datetime.now(timezone.utc), 1.0)]}
+    )
+    cache = ObservationCache(fetch)
+    cache.load(["file.csv"], "1y")
+    cache.load(["file.csv"], "1y")
+    assert fetch.call_count == 1
+    cache.load(["file.csv", "other.csv"], "1y")
+    fetch.assert_called_with(["file.csv", "other.csv"], "1y")
+
+
+def test_generic_raw_policy_reuses_expanded_source_window():
+    now = datetime.now(timezone.utc)
+    points = [(now - timedelta(days=d), float(d)) for d in (200, 30, 0)]
+    fetch = Mock(return_value={"notes.weight": points})
+    cache = ObservationCache(fetch, lambda period: "raw")
+    cache.load(["notes/"], "1y")
+    assert cache.load(["notes/"], "3mo")["notes.weight"] == points[1:]
+    assert fetch.call_count == 1
+    cache.load(["notes/"], "2y")
+    assert fetch.call_count == 2

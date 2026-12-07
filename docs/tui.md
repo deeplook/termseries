@@ -39,3 +39,27 @@ not changed through a cycle dropdown.
 The clipboard can be limited by SSH/container boundaries. Browser charts provide
 client-side snapshot interaction instead; `--backend plotly` cannot be combined
 with `--interactive` or `--reload`.
+
+## Observation reuse
+
+Changing ratio, palette, or chart mode redraws loaded observations without a new
+source fetch. Enter applies source-input edits; unsubmitted text does not change
+the data used by redraws or auto-reload. Reordering loaded inputs reuses their
+observations. For sources whose input names match series names, adding an input
+fetches only missing inputs; expanded selectors such as CSV files retain their
+request-level identity.
+
+Each source declares which request windows have compatible sampling. Raw CSV,
+Home Assistant, and Obsidian observations can reuse wider cached duration windows.
+Yahoo requires matching sampling intervals; Polymarket requires matching native
+history intervals (and retains its launch-time fidelity). CSV with `--resample`
+reuses only identical periods because trimming before aggregation changes edge
+buckets. Finer resolution, wider windows without cached coverage, and incompatible
+requests fetch again. Full-history (`max`),
+`auto`, and calendar-relative periods are reused only for matching requests.
+Explicit date ranges are filtered from cached fetch results where compatible.
+The cache retains raw observations before range filtering and gap processing.
+
+Caches are bounded, held in memory for the viewer session, and have no automatic
+freshness expiry. Manual/scheduled reloads fetch the full applied request and
+replace the cache after a successful fetch. Incremental fetching is not used.

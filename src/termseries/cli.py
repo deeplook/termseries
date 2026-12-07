@@ -29,6 +29,7 @@ from termseries.period import (
     parse_period,
     parse_time_bound,
     polymarket_auto_interval,
+    polymarket_covering_range,
     resolve_tz,
     xlim_now,
     yahoo_auto_interval,
@@ -85,6 +86,7 @@ def _run_source(
     *,
     fetching_message: str,
     debug_msg: str | None = None,
+    cache_resolution: Callable[[str], str] | None = None,
     interval_label: str | None = None,
     value_unit: str | None = None,
     unit_resolver: Callable[[str], str] | None = None,
@@ -103,6 +105,10 @@ def _run_source(
     """
     opts = ctx.obj
     display_period = period_label or period
+
+    from termseries.cache import ObservationCache
+
+    observation_cache = ObservationCache(fetch_fn, cache_resolution)
 
     if opts["serve"]:
         from threading import Lock
@@ -134,7 +140,7 @@ def _run_source(
                 if not refresh and token in snapshots:
                     record = snapshots[token]
                     return token, record[1], record[2]
-                fetched = fetch_fn(symbols, period)
+                fetched = observation_cache.load(symbols, period, refresh=refresh)
                 units = {
                     name: unit_resolver(name) if unit_resolver else value_unit or "USD"
                     for name in fetched
@@ -320,6 +326,7 @@ def _run_source(
             legend=opts["legend"],
             colors=opts["colors"],
             fetch_fn=fetch_fn,
+            cache_resolution=cache_resolution,
             style_override=opts["style"],
             reload_interval=opts["reload"],
             tz=opts["tz"],
@@ -1165,6 +1172,11 @@ def yahoo(
         tickers,
         period,
         partial(fetch_yahoo_series, interval=interval.value, tz=ctx.obj["tz"]),
+        cache_resolution=(
+            yahoo_auto_interval
+            if interval.value == "auto"
+            else lambda p: interval.value
+        ),
         fetching_message=f"Fetching {', '.join(tickers)} from Yahoo Finance…",
         debug_msg=(
             f"yahoo: period={period} interval={interval.value} resolved={resolved}"
@@ -1248,6 +1260,11 @@ def polymarket(
             interval=interval.value,
             fidelity=fidelity,
             tz=ctx.obj["tz"],
+        ),
+        cache_resolution=(
+            polymarket_covering_range
+            if interval.value == "auto"
+            else lambda p: interval.value
         ),
         fetching_message=f"Fetching {', '.join(markets)} from Polymarket…",
         debug_msg=(
@@ -1334,6 +1351,8 @@ def csv_cmd(
         files,
         period,
         partial(fetch_csv_series, tz=tz, resample=resample, aggregate=aggregate),
+        # Resampling after trimming changes edge buckets; do not reuse across windows.
+        cache_resolution=(lambda p: "raw") if resample is None else None,
         fetching_message=f"Reading {', '.join(files)}…",
         value_unit=unit,
         anchor_now=True,
@@ -1404,6 +1423,7 @@ def hass(
         resolved_entities,
         period,
         partial(fetch_hass_series, tz=tz),
+        cache_resolution=lambda p: "raw",
         fetching_message=(
             f"Fetching {', '.join(resolved_entities)} from Home Assistant…"
         ),
@@ -1473,6 +1493,7 @@ def obsidian(
         dirs,
         period,
         partial(fetch_obsidian_series, tz=tz),
+        cache_resolution=lambda p: "raw",
         fetching_message=f"Reading {', '.join(dirs)}…",
         value_unit=unit,
         anchor_now=True,

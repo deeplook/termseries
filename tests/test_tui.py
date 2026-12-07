@@ -825,3 +825,24 @@ async def test_rank_options_forwarded_to_renderer() -> None:
         assert options["rank_ties"] == "curved"
         assert options["rank_one"] == "bottom"
         assert options["line_style"] == "step-mid"
+
+
+async def test_redraw_reuses_applied_inputs_and_reload_fetches_fresh():
+    from unittest.mock import Mock
+
+    fetch = Mock(side_effect=_fake_fetch)
+    with patch("termseries.tui._render_png", return_value=_SMALL_PNG):
+        async with _make_app(fetch_fn=fetch).run_test() as pilot:
+            await pilot.pause()
+            count = fetch.call_count
+            pilot.app.query_one("#tickers", Input).value = "UNSUBMITTED"
+            selects = pilot.app.query(Select)
+            selects[1].value = "2:1"
+            selects[2].value = "indexed"
+            selects[3].value = "Set2"
+            await pilot.pause()
+            assert fetch.call_count == count
+            assert list(pilot.app._last_data) == ["TSLA"]
+            pilot.app._reload_tick()
+            assert fetch.call_count == count + 1
+            fetch.assert_called_with(["TSLA"], "7d")

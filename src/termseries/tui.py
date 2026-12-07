@@ -11,6 +11,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import Any
 
+from termseries.cache import ObservationCache
 from termseries.gaps import apply_gaps
 from termseries.period import parse_period, parse_time_bound, resolve_tz, xlim_now
 from termseries.render import _render_png
@@ -42,6 +43,7 @@ def _build_app(
     ridge_layout: str = "stacked",
     colors: str | None = None,
     fetch_fn: Callable[[list[str], str], dict[str, TimeSeries]],
+    cache_resolution: Callable[[str], str] | None = None,
     value_unit: str = "USD",
     style_override: Path | None = None,
     reload_interval: int = 0,
@@ -69,6 +71,8 @@ def _build_app(
     from textual.timer import Timer
     from textual.widgets import Input, Select, Static
     from textual.widgets._select import SelectOverlay
+
+    observation_cache = ObservationCache(fetch_fn, cache_resolution)
 
     if _is_ghostty():
         from textual.geometry import Region
@@ -244,6 +248,7 @@ def _build_app(
 
         _last_png: bytes | None = None
         _last_ctrl_c: float | None = None
+        _applied_inputs: list[str] = list(initial_columns or [])
         _last_data: dict[str, TimeSeries] | None = None
         _last_mode: str = "absolute"
         _reverting: bool = False
@@ -409,7 +414,8 @@ def _build_app(
             mode: str | None = None,
             color_cycle: str | None = None,
             *,
-            data: dict[str, TimeSeries] | None = None,
+            refresh: bool = False,
+            submit: bool = False,
         ) -> None:
             if period is None:
                 return
@@ -434,7 +440,11 @@ def _build_app(
                 ratio_tuple = _parse_ratio(ratio) if ratio else (4, 1)
                 chart.styles.width = "auto"
                 chart.styles.height = "auto"
-            tickers_str = self.query_one("#tickers", Input).value.strip()
+            tickers_str = (
+                self.query_one("#tickers", Input).value.strip()
+                if submit
+                else shlex.join(self._applied_inputs)
+            )
             if not tickers_str:
                 self.notify("Enter at least one ticker symbol", severity="warning")
                 return
@@ -465,11 +475,7 @@ def _build_app(
                 else:
                     fetch_period = "max"
             try:
-                if data is None:
-                    data = fetch_fn(columns, fetch_period)
-                    just_fetched = data
-                else:
-                    just_fetched = None
+                data = observation_cache.load(columns, fetch_period, refresh=refresh)
                 xlim = None
                 if explicit_range is not None:
                     start, end = explicit_range
@@ -492,8 +498,7 @@ def _build_app(
                     xlim = (start or min(all_ts), end or max(all_ts))
                 elif anchor_now:
                     xlim = xlim_now(period, data, tz=resolve_tz(tz))
-                if just_fetched is not None:
-                    data = apply_gaps(data, gaps)
+                data = apply_gaps(data, gaps)
                 render_data = data
                 render_cycle_count: int | None = None
                 if mode == "seasonal":
@@ -548,6 +553,7 @@ def _build_app(
                     self._reverting = True
                     mode_select.value = self._last_mode
                 return
+            self._applied_inputs = columns
             self._last_data = data
             self._last_mode = mode or "absolute"
             self._last_png = png_bytes
@@ -626,7 +632,7 @@ def _build_app(
 
         def _reload_tick(self) -> None:
             try:
-                self.callback(*self._get_selections())
+                self.callback(*self._get_selections(), refresh=True)
             except Exception as e:
                 self.notify(f"Reload failed: {e}", severity="warning")
 
@@ -812,7 +818,7 @@ def _build_app(
             if event.input.id == "custom-period":
                 self._accept_custom_period(event.value.strip())
             else:
-                self.callback(*self._get_selections())
+                self.callback(*self._get_selections(), submit=True)
 
         def on_key(self, event: events.Key) -> None:
             if event.key == "escape":
@@ -827,7 +833,7 @@ def _build_app(
             # self.query() targets the topmost screen; skip while a modal
             # (e.g. HelpScreen) is on top, since it has no Select widgets.
             if self._last_data is not None and len(self.screen_stack) == 1:
-                self.callback(*self._get_selections(), data=self._last_data)
+                self.callback(*self._get_selections())
 
         def on_resize(self, event: events.Resize) -> None:
             if self._last_data is None:
@@ -855,6 +861,7 @@ def _run_interactive(
     ridge_layout: str = "stacked",
     colors: str | None = None,
     fetch_fn: Callable[[list[str], str], dict[str, TimeSeries]],
+    cache_resolution: Callable[[str], str] | None = None,
     value_unit: str = "USD",
     style_override: Path | None = None,
     reload_interval: int = 0,
@@ -884,6 +891,7 @@ def _run_interactive(
         ridge_layout=ridge_layout,
         colors=colors,
         fetch_fn=fetch_fn,
+        cache_resolution=cache_resolution,
         value_unit=value_unit,
         style_override=style_override,
         reload_interval=reload_interval,
