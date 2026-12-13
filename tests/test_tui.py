@@ -17,6 +17,7 @@ from PIL import Image as PILImage
 from textual.widgets import Input, Select
 
 from termseries.tui import _build_app
+from termseries.tui.app import _CUSTOM, _FROM_TO
 from tests.conftest import make_series
 
 # ---------------------------------------------------------------------------
@@ -24,11 +25,6 @@ from tests.conftest import make_series
 # ---------------------------------------------------------------------------
 
 _PERIOD_CHOICES = ["7d", "1mo", "3mo", "1y"]
-
-# Mirrors the closure-local sentinels in termseries.tui that mark the
-# "custom…" and "from-to…" period options (not importable, keep in sync).
-_CUSTOM = "__custom__"
-_FROM_TO = "__from_to__"
 
 
 def _make_png(width: int = 4, height: int = 3) -> bytes:
@@ -846,3 +842,29 @@ async def test_redraw_reuses_applied_inputs_and_reload_fetches_fresh():
             pilot.app._reload_tick()
             assert fetch.call_count == count + 1
             fetch.assert_called_with(["TSLA"], "7d")
+
+
+def test_app_instances_do_not_share_inputs_or_ranges() -> None:
+    first = _make_app()
+    second = _make_app()
+    first._applied_inputs.append("EXTRA")
+    first._explicit_ranges["example"] = (None, None)
+    assert second._applied_inputs == ["TSLA"]
+    assert second._explicit_ranges == {}
+
+
+def test_ghostty_overlay_lifecycle() -> None:
+    from unittest.mock import Mock
+
+    from termseries.tui.ghostty import GhosttyImage
+
+    driver = Mock()
+    image = GhosttyImage(PILImage.open(BytesIO(_SMALL_PNG)))
+    image.draw_overlay(driver, False)
+    assert driver.flush.call_count == 1
+    image.draw_overlay(driver, False)
+    assert driver.flush.call_count == 1
+    image.draw_overlay(driver, True)
+    driver.write.assert_called_with("\x1b_Ga=d,d=a\x1b\\")
+    image.draw_overlay(driver, False)
+    assert driver.flush.call_count == 3

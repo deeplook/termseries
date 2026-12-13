@@ -128,11 +128,6 @@ strict = true
 warn_return_any = true
 warn_unused_ignores = true
 
-[[tool.mypy.overrides]]
-# Textual stubs vary across environments, so some TUI ignores are conditional.
-module = ["termseries.tui"]
-warn_unused_ignores = false
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
