@@ -38,13 +38,13 @@ jobs:
 
       - name: Verify minimum Plotly version
         if: matrix.python-version == '3.10'
-        run: uv run --with 'plotly==6.0.0' pytest tests/test_browser.py tests/test_cli.py
+        run: uv run --with 'plotly==6.0.0' pytest tests/browser tests/cli
 
       - name: Verify installation without the browser extra
         run: |
           uv sync --extra dev
           uv run --no-sync python -c "import importlib.util; assert importlib.util.find_spec('plotly') is None"
-          uv run --no-sync pytest tests/test_browser.py tests/test_cli.py
+          uv run --no-sync pytest tests/browser tests/cli
 
       - name: Upload coverage
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5  # v7.1.1

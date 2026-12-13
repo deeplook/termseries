@@ -30,8 +30,26 @@ The console script and `python -m termseries` use the same Typer app. The
 
 For a new source, define its callback under `commands/`, register it in
 `app.py`, and pass its fetch function to `_run_source` in `pipeline.py`.
-Run `pytest tests/test_cli.py tests/test_cli_package.py` to check option
-handling, imports and help output.
+Run `pytest tests/cli` to check option handling, imports and help output.
+
+## Terminal and browser code
+
+Start with the behavior you want to change. Numerical transformations belong
+in `chart.py` or the appropriate mode module so both backends use the same
+values. Each renderer owns its drawing and layout.
+
+| Area under `src/termseries/` | Responsibilities | Focused tests |
+| --- | --- | --- |
+| `tui/` | `TuiConfig` holds launch settings. The app owns selections, timers and event handling. Dialogs, chart refresh and Ghostty graphics have separate modules. | `pytest tests/tui` |
+| `render/` | Matplotlib figures, mode drawing, calendar axes, legends and terminal output | `pytest tests/render tests/test_chart_contract.py` |
+| `browser/` | Plotly figures, mode drawing, HTML assembly and file output | `pytest tests/browser tests/test_chart_contract.py` |
+| `viewer.py`, `viewer_server.py` | Offline view preparation, live selections and the local HTTP server | `pytest tests/test_viewer.py tests/test_viewer_server.py` |
+
+The template, styles, controls and time-axis script live in `browser/assets/`.
+Edit those files directly. The exporter inlines them into a single document
+without a frontend build step. Both standalone charts and controlled views use
+`ticks.js`. Run `pytest tests/test_viewer_browser.py` to exercise the exported
+pages in Chromium, including a test with networking disabled.
 
 ## Preview the documentation
 

@@ -1,0 +1,344 @@
+"""Global appearance, sizing and validation."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+
+from termseries.cli import app
+from tests.cli.support import _FAKE_DATA, _FAKE_PNG, runner
+
+
+class TestThemeResolution:
+    def test_invalid_theme_in_config_warns_and_falls_back_to_auto(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Invalid THEME in config emits a warning and resolves to 'auto'."""
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+        (tmp_path / ".termseries.env").write_text("THEME=midnight\n")
+
+        captured: dict[str, str] = {}
+
+        def mock_render(*args: object, **kwargs: object) -> bytes:
+            captured["theme"] = str(kwargs.get("theme", "auto"))
+            return _FAKE_PNG
+
+        with (
+            patch("termseries.cli.fetch_yahoo_series", return_value=_FAKE_DATA),
+            patch("termseries.cli._render_png", mock_render),
+            patch("termseries.cli._output_png"),
+        ):
+            result = runner.invoke(app, ["yahoo", "FAKE"])
+
+        assert "midnight" in result.output, (
+            f"Expected warning about 'midnight' in output, got: {result.output!r}"
+        )
+        assert captured.get("theme") == "auto"
+
+    def test_cli_flag_overrides_config_file(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """--theme CLI flag takes precedence over config file value."""
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+        (tmp_path / ".termseries.env").write_text("THEME=light\n")
+
+        captured: dict[str, str] = {}
+
+        def mock_render(*args: object, **kwargs: object) -> bytes:
+            captured["theme"] = str(kwargs.get("theme", ""))
+            return _FAKE_PNG
+
+        with (
+            patch("termseries.cli.fetch_yahoo_series", return_value=_FAKE_DATA),
+            patch("termseries.cli._render_png", mock_render),
+            patch("termseries.cli._output_png"),
+        ):
+            runner.invoke(app, ["--theme", "dark", "yahoo", "FAKE"])
+
+        assert captured.get("theme") == "dark"
+
+    def test_config_file_overrides_auto_detection(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Config file THEME is used when no --theme flag is given."""
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+        (tmp_path / ".termseries.env").write_text("THEME=dark\n")
+
+        captured: dict[str, str] = {}
+
+        def mock_render(*args: object, **kwargs: object) -> bytes:
+            captured["theme"] = str(kwargs.get("theme", ""))
+            return _FAKE_PNG
+
+        with (
+            patch("termseries.cli.fetch_yahoo_series", return_value=_FAKE_DATA),
+            patch("termseries.cli._render_png", mock_render),
+            patch("termseries.cli._output_png"),
+        ):
+            runner.invoke(app, ["yahoo", "FAKE"])
+
+        assert captured.get("theme") == "dark"
+
+
+class TestTitleOption:
+    def test_default_omits_title_kwarg(self) -> None:
+        """No --title given: _render_png isn't passed a title override."""
+        captured: dict[str, object] = {"title": "sentinel"}
+
+        def mock_render(*args: object, **kwargs: object) -> bytes:
+            captured["title"] = kwargs.get("title")
+            return _FAKE_PNG
+
+        with (
+            patch("termseries.cli.fetch_yahoo_series", return_value=_FAKE_DATA),
+            patch("termseries.cli._render_png", mock_render),
+            patch("termseries.cli._output_png"),
+        ):
+            result = runner.invoke(app, ["yahoo", "FAKE"])
+
+        assert result.exit_code == 0
+        assert captured["title"] is None
+
+    def test_custom_title_passed_through(self) -> None:
+        captured: dict[str, object] = {}
+
+        def mock_render(*args: object, **kwargs: object) -> bytes:
+            captured["title"] = kwargs.get("title")
+            return _FAKE_PNG
+
+        with (
+            patch("termseries.cli.fetch_yahoo_series", return_value=_FAKE_DATA),
+            patch("termseries.cli._render_png", mock_render),
+            patch("termseries.cli._output_png"),
+        ):
+            result = runner.invoke(app, ["--title", "My Custom Title", "yahoo", "FAKE"])
+
+        assert result.exit_code == 0
+        assert captured["title"] == "My Custom Title"
+
+    def test_custom_title_forwarded_to_interactive(self) -> None:
+        with (
+            patch("termseries.cli._run_interactive") as run_tui,
+            patch("termseries.cli.fetch_yahoo_series", return_value=_FAKE_DATA),
+        ):
+            result = runner.invoke(
+                app, ["--title", "Custom", "--interactive", "yahoo", "FAKE"]
+            )
+
+        assert result.exit_code == 0
+        run_tui.assert_called_once()
+        assert run_tui.call_args.kwargs["title"] == "Custom"
+
+
+class TestLegendOption:
+    def test_default_shows_legend(self) -> None:
+        captured: dict[str, object] = {"show_legend": "sentinel"}
+
+        def mock_render(*args: object, **kwargs: object) -> bytes:
+            captured["show_legend"] = kwargs.get("show_legend")
+            return _FAKE_PNG
+
+        with (
+            patch("termseries.cli.fetch_yahoo_series", return_value=_FAKE_DATA),
+            patch("termseries.cli._render_png", mock_render),
+            patch("termseries.cli._output_png"),
+        ):
+            result = runner.invoke(app, ["yahoo", "FAKE"])
+
+        assert result.exit_code == 0
+        assert captured["show_legend"] is True
+
+    def test_no_legend_flag_disables_legend(self) -> None:
+        captured: dict[str, object] = {}
+
+        def mock_render(*args: object, **kwargs: object) -> bytes:
+            captured["show_legend"] = kwargs.get("show_legend")
+            return _FAKE_PNG
+
+        with (
+            patch("termseries.cli.fetch_yahoo_series", return_value=_FAKE_DATA),
+            patch("termseries.cli._render_png", mock_render),
+            patch("termseries.cli._output_png"),
+        ):
+            result = runner.invoke(app, ["--no-legend", "yahoo", "FAKE"])
+
+        assert result.exit_code == 0
+        assert captured["show_legend"] is False
+
+    def test_no_legend_forwarded_to_interactive(self) -> None:
+        with (
+            patch("termseries.cli._run_interactive") as run_tui,
+            patch("termseries.cli.fetch_yahoo_series", return_value=_FAKE_DATA),
+        ):
+            result = runner.invoke(
+                app, ["--no-legend", "--interactive", "yahoo", "FAKE"]
+            )
+
+        assert result.exit_code == 0
+        run_tui.assert_called_once()
+        assert run_tui.call_args.kwargs["legend"] is False
+
+
+class TestValidators:
+    def test_validate_period_invalid_raises(self) -> None:
+        """`_validate_period` with a garbage string raises BadParameter."""
+        result = runner.invoke(app, ["--period", "xyz123", "yahoo", "FAKE"])
+        assert result.exit_code != 0
+
+    def test_validate_theme_invalid_raises(self) -> None:
+        """`_validate_theme` with an unknown theme raises BadParameter."""
+        result = runner.invoke(app, ["--theme", "neon", "yahoo", "FAKE"])
+        assert result.exit_code != 0
+
+    def test_validate_tz_invalid_iana_name_raises(self) -> None:
+        """`_validate_tz` with a bogus IANA zone raises BadParameter cleanly,
+        instead of crashing deep inside rendering with ZoneInfoNotFoundError."""
+        result = runner.invoke(app, ["--tz", "Not/ARealZone", "yahoo", "FAKE"])
+        assert result.exit_code != 0
+        assert "Traceback" not in result.output
+
+    def test_validate_tz_accepts_utc_local_and_iana(self) -> None:
+        for value in ("UTC", "local", "Europe/Berlin"):
+            result = runner.invoke(app, ["--tz", value, "--version"])
+            assert result.exit_code == 0
+
+    def test_version_flag(self) -> None:
+        """--version prints the version string and exits 0."""
+        result = runner.invoke(app, ["--version"])
+        assert result.exit_code == 0
+        assert "termseries" in result.output
+
+
+class TestPixelSizeOptions:
+    def test_width_infers_height_from_ratio(self) -> None:
+        captured: dict[str, object] = {}
+
+        def render(*args: object, **kwargs: object) -> bytes:
+            captured["ratio"] = args[1]
+            captured.update(kwargs)
+            return _FAKE_PNG
+
+        with (
+            patch("termseries.cli.fetch_yahoo_series", return_value=_FAKE_DATA),
+            patch("termseries.cli._render_png", side_effect=render),
+            patch("termseries.cli._output_png"),
+        ):
+            result = runner.invoke(
+                app, ["--ratio", "16:9", "--width", "1920", "yahoo", "FAKE"]
+            )
+
+        assert result.exit_code == 0, result.output
+        assert captured["figsize"] == (19.2, 10.8)
+        assert captured["ratio"] == (16, 9)
+        assert captured["save_dpi"] == 100
+        assert "pixel_size" not in captured
+
+    def test_height_infers_width_from_ratio(self) -> None:
+        captured: dict[str, object] = {}
+
+        def render(*args: object, **kwargs: object) -> bytes:
+            captured.update(kwargs)
+            return _FAKE_PNG
+
+        with (
+            patch("termseries.cli.fetch_yahoo_series", return_value=_FAKE_DATA),
+            patch("termseries.cli._render_png", side_effect=render),
+            patch("termseries.cli._output_png"),
+        ):
+            result = runner.invoke(
+                app, ["--ratio", "16:9", "--height", "1080", "yahoo", "FAKE"]
+            )
+
+        assert result.exit_code == 0, result.output
+        assert captured["figsize"] == (19.2, 10.8)
+        assert captured["save_dpi"] == 100
+
+    def test_both_dimensions_allow_custom_ratio_without_ratio_option(self) -> None:
+        captured: dict[str, object] = {}
+
+        def render(*args: object, **kwargs: object) -> bytes:
+            captured["ratio"] = args[1]
+            captured.update(kwargs)
+            return _FAKE_PNG
+
+        with (
+            patch("termseries.cli.fetch_yahoo_series", return_value=_FAKE_DATA),
+            patch("termseries.cli._render_png", side_effect=render),
+            patch("termseries.cli._output_png"),
+        ):
+            result = runner.invoke(
+                app,
+                ["--width", "1920", "--height", "1080", "yahoo", "FAKE"],
+            )
+
+        assert result.exit_code == 0, result.output
+        assert captured["figsize"] == (19.2, 10.8)
+        assert captured["ratio"] == (16, 9)
+
+    def test_explicit_ratio_rejects_conflicting_dimensions(self) -> None:
+        result = runner.invoke(
+            app,
+            ["--ratio", "16:9", "--width", "1920", "--height", "1200", "yahoo", "FAKE"],
+        )
+        assert result.exit_code != 0
+        assert "do not match --ratio" in result.output
+
+    def test_pixel_dimensions_are_rejected_with_interactive(self) -> None:
+        result = runner.invoke(
+            app, ["--width", "1920", "--interactive", "yahoo", "FAKE"]
+        )
+        assert result.exit_code != 0
+        assert "cannot be used with --interactive" in result.output
+
+
+def test_terminal_ratio_fit_uses_window_dimensions() -> None:
+    from types import SimpleNamespace
+
+    with (
+        patch("termseries.cli.fetch_yahoo_series", return_value=_FAKE_DATA),
+        patch("termseries.cli._render_png", return_value=_FAKE_PNG) as render,
+        patch("termseries.cli._output_png"),
+        patch(
+            "shutil.get_terminal_size",
+            return_value=SimpleNamespace(columns=100, lines=31),
+        ),
+        patch(
+            "textual_image._terminal.get_cell_size",
+            return_value=SimpleNamespace(width=10, height=20),
+        ),
+    ):
+        result = runner.invoke(app, ["--ratio", "fit", "yahoo", "FAKE"])
+    assert result.exit_code == 0, result.output
+    assert render.call_args.kwargs["figsize"] == (10.0, 6.0)
+    assert render.call_args.kwargs["save_dpi"] == 100
+
+
+@pytest.mark.parametrize(
+    ("value", "seconds"),
+    [("0", 0), ("30", 30), ("30s", 30), ("5m", 300), ("1h", 3600), ("1d", 86400)],
+)
+def test_reload_durations(value: str, seconds: int) -> None:
+    with patch("termseries.cli._run_interactive") as run:
+        result = runner.invoke(app, ["-i", "--reload", value, "yahoo", "AAPL"])
+    assert result.exit_code == 0, result.output
+    assert run.call_args.kwargs["reload_interval"] == seconds
+
+
+@pytest.mark.parametrize(
+    "value", ["-1", "0s", "0.5m", "1m30s", "1mo", "1y", "1H", "1 m"]
+)
+def test_reload_rejects_invalid_duration(value: str) -> None:
+    result = runner.invoke(app, ["-i", "--reload", value, "yahoo", "AAPL"])
+    assert result.exit_code != 0
+    assert "positive integer seconds" in result.output
+
+
+def test_reload_requires_live_output() -> None:
+    result = runner.invoke(app, ["--reload", "1m", "yahoo", "AAPL"])
+    assert result.exit_code != 0
+    assert "--reload requires" in result.output

@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Split the CLI into source commands, option handling, rendering and live viewer modules while preserving command syntax and existing Python imports.
+- Split Textual interaction, chart refresh, PNG drawing and Plotly rendering into focused modules.
+- Separated viewer markup, styles and scripts while keeping offline HTML exports self-contained.
+
+### Fixed
+- Standalone rank, aligned and ridge charts can now apply the automatic dark theme without a missing chart reference.
 
 ## [0.6.1] - 2026-12-13
 

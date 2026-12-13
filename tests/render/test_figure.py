@@ -1,6 +1,5 @@
-"""Tests for termseries.render functions."""
+"""PNG dimensions, chart modes, labels and figure lifecycle."""
 
-import math
 import warnings
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
@@ -11,28 +10,16 @@ import pytest
 from matplotlib.figure import Figure
 
 from termseries.render import (
-    _auto_output_filename,
     _calendar_divider_locator,
     _display_series_name,
     _legend_layout,
-    _output_png,
     _render_png,
-    _transform_cumulative,
-    _transform_delta,
-    _transform_drawdown,
-    _transform_indexed,
-    _transform_returns,
     _xtick_labels_fit_horizontally,
 )
 from termseries.terminal import _png_dimensions
 from tests.conftest import make_series
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-
-
-# ===================================================================
-# _render_png
-# ===================================================================
 
 
 class TestRenderPng:
@@ -292,159 +279,6 @@ class TestRenderPng:
         assert png[:8] == PNG_SIGNATURE
 
 
-# ===================================================================
-# _output_png -- dispatch logic
-# ===================================================================
-
-
-@pytest.mark.usefixtures("_clean_env")
-class TestOutputPng:
-    def test_kitty_dispatch(
-        self, small_png: bytes, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setenv("TERM", "xterm-kitty")
-        with (
-            patch("sys.stdout.isatty", return_value=True),
-            patch("termseries.render._print_kitty_png") as mock,
-        ):
-            _output_png(small_png, ["A"], (4, 1), "7d")
-        mock.assert_called_once_with(small_png)
-
-    def test_iterm2_dispatch(
-        self, small_png: bytes, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setenv("TERM_PROGRAM", "iTerm.app")
-        with (
-            patch("sys.stdout.isatty", return_value=True),
-            patch("termseries.render._print_iterm2_png") as mock,
-        ):
-            _output_png(small_png, ["A"], (4, 1), "7d")
-        mock.assert_called_once_with(small_png)
-
-    def test_sixel_dispatch(
-        self, small_png: bytes, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setenv("TERM_PROGRAM", "WezTerm")
-        with (
-            patch("sys.stdout.isatty", return_value=True),
-            patch("termseries.render._print_sixel_png") as mock,
-        ):
-            _output_png(small_png, ["A"], (4, 1), "7d")
-        mock.assert_called_once_with(small_png)
-
-    def test_explicit_sixel_protocol_bypasses_auto_detection(
-        self, small_png: bytes, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """--output inline --protocol sixel is the escape hatch for terminals
-        (e.g. a Sixel-patched xterm build) that auto-detection can't
-        recognize -- unlike output="auto", output="inline" always honors an
-        explicit protocol without gating on auto-detection first."""
-        monkeypatch.setenv("TERM", "xterm")  # auto-detection alone says False
-        with (
-            patch("sys.stdout.isatty", return_value=True),
-            patch("termseries.render._print_sixel_png") as mock,
-        ):
-            _output_png(
-                small_png, ["A"], (4, 1), "7d", output="inline", protocol="sixel"
-            )
-        mock.assert_called_once_with(small_png)
-
-    def test_fallback_writes_file(
-        self,
-        small_png: bytes,
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: pytest.TempPathFactory,
-    ) -> None:
-        monkeypatch.chdir(tmp_path)
-        _output_png(small_png, ["AAPL", "MSFT"], (16, 9), "1mo")
-        written = tmp_path / "termseries_AAPL-MSFT_1mo_16x9.png"
-        assert written.exists()
-        assert written.read_bytes() == small_png
-
-    def test_named_output_bad_path_raises_runtime_error(self, small_png: bytes) -> None:
-        """A named output path whose parent directory doesn't exist must
-        raise a clean RuntimeError, not a raw FileNotFoundError."""
-        with pytest.raises(RuntimeError, match="Could not write to"):
-            _output_png(small_png, ["A"], (4, 1), "7d", output="/no/such/dir/out.png")
-
-    def test_cascade_kitty_before_iterm2(
-        self, small_png: bytes, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """When both Kitty and iTerm2 env vars are set, Kitty wins."""
-        monkeypatch.setenv("TERM", "xterm-kitty")
-        monkeypatch.setenv("TERM_PROGRAM", "iTerm.app")
-        with (
-            patch("sys.stdout.isatty", return_value=True),
-            patch("termseries.render._print_kitty_png") as kitty_mock,
-            patch("termseries.render._print_iterm2_png") as iterm_mock,
-        ):
-            _output_png(small_png, ["A"], (4, 1), "7d")
-        kitty_mock.assert_called_once()
-        iterm_mock.assert_not_called()
-
-    def test_cascade_iterm2_before_sixel(
-        self, small_png: bytes, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """When both iTerm2 and Sixel env vars are set, iTerm2 wins."""
-        monkeypatch.setenv("TERM_PROGRAM", "iTerm.app")
-        monkeypatch.setenv("TERM", "foot")
-        with (
-            patch("sys.stdout.isatty", return_value=True),
-            patch("termseries.render._print_iterm2_png") as iterm_mock,
-            patch("termseries.render._print_sixel_png") as sixel_mock,
-        ):
-            _output_png(small_png, ["A"], (4, 1), "7d")
-        iterm_mock.assert_called_once()
-        sixel_mock.assert_not_called()
-
-    def test_many_tickers_filename(
-        self,
-        small_png: bytes,
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: pytest.TempPathFactory,
-    ) -> None:
-        """Filenames with >6 tickers get truncated with a 'plus' suffix."""
-        monkeypatch.chdir(tmp_path)
-        tickers = ["A", "B", "C", "D", "E", "F", "G", "H"]
-        _output_png(small_png, tickers, (4, 1), "7d")
-        written = tmp_path / "termseries_A-B-C-D-E-F-plus2_7d_4x1.png"
-        assert written.exists()
-
-    def test_long_series_names_filename_is_shortened(
-        self,
-        small_png: bytes,
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: pytest.TempPathFactory,
-    ) -> None:
-        """Very long series names are shortened to avoid OS filename limits."""
-        monkeypatch.chdir(tmp_path)
-        names = [
-            "VERY-LONG-GENERIC-PREDICTION-MARKET-LABEL-FOR-CANDIDATE-ALPHA-WITH-EXTRA-DESCRIPTIVE-TEXT:YES",
-            "VERY-LONG-GENERIC-PREDICTION-MARKET-LABEL-FOR-CANDIDATE-BETA-WITH-EXTRA-DESCRIPTIVE-TEXT:YES",
-            "VERY-LONG-GENERIC-PREDICTION-MARKET-LABEL-FOR-CANDIDATE-GAMMA-WITH-EXTRA-DESCRIPTIVE-TEXT:YES",
-            "VERY-LONG-GENERIC-PREDICTION-MARKET-LABEL-FOR-CANDIDATE-DELTA-WITH-EXTRA-DESCRIPTIVE-TEXT:YES",
-            "VERY-LONG-GENERIC-PREDICTION-MARKET-LABEL-FOR-CANDIDATE-EPSILON-WITH-EXTRA-DESCRIPTIVE-TEXT:YES",
-            "VERY-LONG-GENERIC-PREDICTION-MARKET-LABEL-FOR-CANDIDATE-ZETA-WITH-EXTRA-DESCRIPTIVE-TEXT:YES",
-            "VERY-LONG-GENERIC-PREDICTION-MARKET-LABEL-FOR-CANDIDATE-ETA-WITH-EXTRA-DESCRIPTIVE-TEXT:YES",
-        ]
-        _output_png(small_png, names, (4, 1), "30d")
-        written = next(tmp_path.glob("termseries_*_30d_4x1.png"))
-        assert written.exists()
-        assert len(written.name) < 180
-
-
-class TestAutoOutputFilename:
-    def test_reserved_characters_are_sanitized(self) -> None:
-        """Characters invalid in Windows filenames (e.g. ':') are replaced."""
-        name = _auto_output_filename(["MARKET-LABEL:YES"], "30d", (4, 1))
-        assert not set('<>:"/\\|?*').intersection(name)
-
-
-# ===================================================================
-# Style files
-# ===================================================================
-
-
 class TestStyleFiles:
     def test_dark_style_loadable(self) -> None:
         plt.style.use("termseries.dark")
@@ -507,114 +341,3 @@ class TestStyleFiles:
         with patch.object(Figure, "savefig", capture_sizes):
             _render_png(series, (4, 1), "7d", mode=mode, style_override=override)
         assert sizes and all(size == (13, 14, 15) for size in sizes)
-
-
-# ===================================================================
-# Transform functions
-# ===================================================================
-
-
-class TestTransforms:
-    def test_indexed(self) -> None:
-        xs = [1, 2, 3]
-        _, ys = _transform_indexed(xs, [50, 75, 100])
-        assert ys == [100.0, 150.0, 200.0]
-
-    def test_indexed_empty(self) -> None:
-        xs, ys = _transform_indexed([], [])
-        assert xs == [] and ys == []
-
-    def test_drawdown(self) -> None:
-        xs = [1, 2, 3]
-        _, ys = _transform_drawdown(xs, [100, 80, 90])
-        assert ys == pytest.approx([0.0, -20.0, -10.0])
-
-    def test_drawdown_empty(self) -> None:
-        xs, ys = _transform_drawdown([], [])
-        assert xs == [] and ys == []
-
-    def test_returns(self) -> None:
-        xs = [1, 2, 3]
-        rx, ry = _transform_returns(xs, [100, 110, 99])
-        assert rx == [2, 3]
-        assert ry == pytest.approx([10.0, -10.0])
-
-    def test_returns_empty(self) -> None:
-        xs, ys = _transform_returns([], [])
-        assert xs == [] and ys == []
-
-    def test_returns_single(self) -> None:
-        xs, ys = _transform_returns([1], [100])
-        assert xs == [] and ys == []
-
-    def test_cumulative(self) -> None:
-        xs = [1, 2, 3]
-        _, ys = _transform_cumulative(xs, [10, 20, 30])
-        assert ys == [10, 30, 60]
-
-    def test_cumulative_empty(self) -> None:
-        xs, ys = _transform_cumulative([], [])
-        assert xs == [] and ys == []
-
-    def test_delta(self) -> None:
-        xs = [1, 2, 3]
-        dx, dy = _transform_delta(xs, [100, 110, 105])
-        assert dx == [2, 3]
-        assert dy == [10, -5]
-
-    def test_delta_empty(self) -> None:
-        xs, ys = _transform_delta([], [])
-        assert xs == [] and ys == []
-
-    def test_delta_single(self) -> None:
-        xs, ys = _transform_delta([1], [100])
-        assert xs == [] and ys == []
-
-    # --- NaN propagation tests ---
-
-    def test_indexed_nan_propagates(self) -> None:
-        _, ys = _transform_indexed([1, 2, 3], [50, float("nan"), 100])
-        assert ys[0] == 100.0
-        assert math.isnan(ys[1])
-        assert ys[2] == 200.0
-
-    def test_returns_nan_propagates(self) -> None:
-        _, ys = _transform_returns([1, 2, 3], [100, float("nan"), 110])
-        assert math.isnan(ys[0])  # nan / 100
-        assert math.isnan(ys[1])  # 110 / nan
-
-    def test_delta_nan_propagates(self) -> None:
-        _, ys = _transform_delta([1, 2, 3], [100, float("nan"), 110])
-        assert math.isnan(ys[0])  # nan - 100
-        assert math.isnan(ys[1])  # 110 - nan
-
-    def test_drawdown_nan_skipped(self) -> None:
-        _, ys = _transform_drawdown([1, 2, 3, 4], [100, float("nan"), 80, 90])
-        assert ys[0] == pytest.approx(0.0)
-        assert math.isnan(ys[1])
-        assert ys[2] == pytest.approx(-20.0)  # peak stays at 100
-        assert ys[3] == pytest.approx(-10.0)
-
-    # --- zero-division guards (a legitimate 0 reading must not crash) ---
-
-    def test_indexed_zero_base_yields_nan_not_crash(self) -> None:
-        _, ys = _transform_indexed([1, 2, 3], [0, 10, 20])
-        assert all(math.isnan(y) for y in ys)
-
-    def test_drawdown_zero_peak_yields_nan_not_crash(self) -> None:
-        _, ys = _transform_drawdown([1, 2, 3], [0, 0, 5])
-        assert math.isnan(ys[0])
-        assert math.isnan(ys[1])
-        assert ys[2] == pytest.approx(0.0)  # peak became 5, at peak
-
-    def test_returns_zero_prev_yields_nan_not_crash(self) -> None:
-        _, ys = _transform_returns([1, 2, 3], [0, 10, 20])
-        assert math.isnan(ys[0])  # 10 / 0
-        assert ys[1] == pytest.approx(100.0)  # 20 / 10
-
-    def test_cumulative_nan_skipped(self) -> None:
-        _, ys = _transform_cumulative([1, 2, 3, 4], [10, float("nan"), 20, 30])
-        assert ys[0] == 10
-        assert math.isnan(ys[1])
-        assert ys[2] == 30  # 10 + 20, NaN skipped
-        assert ys[3] == 60  # 10 + 20 + 30
