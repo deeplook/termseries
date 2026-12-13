@@ -55,3 +55,12 @@ timezone set by `--tz` (default UTC) — e.g. `--tz local --last dtd` means
 
 For Yahoo, non-native periods (e.g. `14d`, `2w`) are handled automatically by
 overfetching the next-larger native range and trimming client-side.
+
+## Daylight saving time
+
+For time-series PNGs with a visible span of up to 48 hours, a change in UTC
+offset adds offsets to the tick labels. For example, with `--tz Europe/Berlin`,
+the autumn clock change produces two distinct hours labelled `02:00 +0200`
+and `02:00 +0100`. In spring the clock skips directly from 01:59 to 03:00.
+The horizontal distance between observations follows elapsed time. In browser
+charts, hover over a point to see its local timestamp and UTC offset.

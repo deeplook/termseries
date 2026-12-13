@@ -137,3 +137,45 @@ def test_axes_match(mode: str, label: str) -> None:
     )
     assert ylabel.call_args.args[1] == fig.layout.yaxis.title.text == label
     assert xlabel.call_args.args[1] == fig.layout.xaxis.title.text
+
+
+@pytest.mark.parametrize(
+    ("start", "hours"),
+    [
+        (datetime(2026, 10, 24, 22, 30, tzinfo=timezone.utc), ["02:00", "02:00"]),
+        (datetime(2026, 3, 28, 22, 30, tzinfo=timezone.utc), ["01:00", "03:00"]),
+    ],
+)
+def test_dst_coordinates(start: datetime, hours: list[str]) -> None:
+    """Compare actual PNG line coordinates and Plotly UTC timestamps."""
+    pytest.importorskip("plotly")
+    from matplotlib import dates as mdates
+    from matplotlib.figure import Figure
+
+    times = [start + timedelta(hours=i) for i in range(7)]
+    data = {"Meter": [(dt, float(i)) for i, dt in enumerate(times)]}
+    with patch.object(Figure, "savefig", autospec=True) as save:
+        _render_png(data, (3, 1), "7h", tz="Europe/Berlin")
+    ax = save.call_args.args[0].axes[0]
+    png_times = mdates.num2date(ax.lines[0].get_xdata(orig=False), tz=timezone.utc)
+    browser = build_figure(data, (3, 1), "7h", tz="Europe/Berlin")
+    html_times = [
+        datetime.fromisoformat(x).replace(tzinfo=timezone.utc)
+        for x in browser.data[0].x
+    ]
+    assert png_times == html_times == times
+    labels = [tick.get_text() for tick in ax.get_xticklabels()]
+    assert all(
+        any(hour in label and offset in label for label in labels)
+        for hour, offset in zip(
+            hours,
+            ["+0200", "+0100"] if start.month == 10 else ["+0100", "+0200"],
+            strict=True,
+        )
+    )
+    if start.month == 3:
+        assert not any("02:00" in label for label in labels)
+    else:
+        hover = browser.data[0].customdata
+        assert "02:30" in hover[2] and "+0200" in hover[2]
+        assert "02:30" in hover[3] and "+0100" in hover[3]

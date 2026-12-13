@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - PNG and browser charts share time-series axis labels and units. Both report a clear error when no plottable values remain.
 
 ### Fixed
+- Short PNG time ranges that cross a clock change show UTC offsets to distinguish repeated hours.
+- The README gallery expands each chart to the available width on narrow screens.
 - Relative PNG charts now leave gaps where the denominator is zero.
 - Returns and delta charts no longer display a single observation as a change.
 - Logarithmic PNG charts now treat nonpositive values as gaps, matching browser charts.

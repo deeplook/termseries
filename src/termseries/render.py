@@ -7,7 +7,7 @@ import math
 import re
 import sys
 from collections.abc import Sequence
-from datetime import datetime, timedelta, tzinfo
+from datetime import datetime, timedelta, timezone, tzinfo
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -459,6 +459,22 @@ def _render_png(
                     return f"Day {dt.timetuple().tm_yday}"
 
                 ax.xaxis.set_major_formatter(FuncFormatter(_day_of_cycle))
+        elif right_num - left_num <= 2 and (
+            visible_start.astimezone(target_tz).utcoffset()
+            != visible_end.astimezone(target_tz).utcoffset()
+        ):
+            # Locate in UTC so a repeated local hour gets two distinct ticks.
+            # Convert only the labels, including the offset on each side.
+            ax.xaxis.set_major_locator(mdates.AutoDateLocator(tz=timezone.utc))  # type: ignore[no-untyped-call]
+
+            def _transition_label(x: float, _pos: object = None) -> str:
+                instant: datetime = mdates.num2date(x, tz=timezone.utc)  # type: ignore[no-untyped-call]
+                fmt = "%m-%d %H:%M" if right_num - left_num >= 1 else "%H:%M"
+                if (right_num - left_num) * 86400 < 600:
+                    fmt = "%H:%M:%S"
+                return instant.astimezone(target_tz).strftime(fmt + "\n%z")
+
+            ax.xaxis.set_major_formatter(FuncFormatter(_transition_label))
         ax.set_axisbelow(True)
         ax.grid(
             True,

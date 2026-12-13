@@ -18,9 +18,26 @@ Connect directly to Yahoo Finance, Polymarket, Home Assistant or Obsidian.
 
 ![termseries output in Rex](images/termseries-rex.png)
 
-| [Indexed comparison](docs/modes.md) | [Seasonal overlay](docs/seasonal.md) | [Interactive terminal](docs/tui.md) |
-| --- | --- | --- |
-| ![Series rebased to 100](images/indexed.png) | ![Cycles overlaid on a shared axis](images/seasonal.png) | ![Interactive terminal controls](docs/assets/termseries-tui.png) |
+<details>
+<summary>Compare series from a common baseline</summary>
+
+[![Series rebased to 100](images/indexed.png)](docs/modes.md)
+
+</details>
+
+<details>
+<summary>Overlay seasonal cycles</summary>
+
+[![Cycles overlaid on a shared axis](images/seasonal.png)](docs/seasonal.md)
+
+</details>
+
+<details>
+<summary>Explore the interactive terminal controls</summary>
+
+[![Interactive terminal controls](docs/assets/termseries-tui.png)](docs/tui.md)
+
+</details>
 
 ## Install
 
