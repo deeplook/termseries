@@ -1,0 +1,162 @@
+"""Plotly figure construction and time-series traces."""
+
+from __future__ import annotations
+
+import math
+from datetime import datetime, timezone
+from html import escape
+from typing import Any
+
+from termseries.browser.modes import aligned_figure, rank_figure, ridge_figure
+from termseries.chart import prepare_chart, validate_data
+from termseries.period import resolve_tz
+from termseries.seasonal import SECONDS_PER_WEEK, parse_cycle
+from termseries.types import TimeSeries
+
+
+def require_plotly() -> Any:
+    """Import the optional dependency only when browser rendering is requested."""
+    try:
+        import plotly.graph_objects as go  # type: ignore[import-untyped]
+    except ImportError as exc:
+        raise RuntimeError(
+            "Install the browser extra: pip install 'termseries[browser]'"
+        ) from exc
+    return go
+
+
+def build_figure(
+    series: dict[str, TimeSeries],
+    ratio: tuple[int, int],
+    period_label: str,
+    *,
+    mode: str = "absolute",
+    color_cycle: str = "tab10",
+    tz: str = "UTC",
+    line_style: str = "linear",
+    theme: str = "auto",
+    value_unit: str = "USD",
+    interval_label: str = "Daily",
+    title: str | None = None,
+    show_legend: bool = True,
+    xlim: tuple[datetime, datetime] | None = None,
+    cycle: str | None = None,
+    cycle_count: int | None = None,
+    align: dict[str, datetime] | None = None,
+    aligned_values: str = "indexed",
+    rank_ties: str = "dashed",
+    rank_one: str = "top",
+    ridge_values: str = "raw",
+    ridge_layout: str = "stacked",
+) -> Any:
+    """Build a figure without network I/O; inputs already have gap/cycle processing."""
+    go = require_plotly()
+    validate_data(series)
+    if tz == "local":
+        from tzlocal import get_localzone_name
+
+        tz = get_localzone_name()
+    target_tz = resolve_tz(tz)
+    label = f"{interval_label} {mode}" if mode in ("returns", "delta") else mode.title()
+    layout: dict[str, Any] = {
+        "title": escape(title if title is not None else f"{label} ({period_label})"),
+        "template": "plotly_dark" if theme == "dark" else "plotly_white",
+        "showlegend": show_legend,
+    }
+    if mode == "rank":
+        return rank_figure(
+            go, series, color_cycle, layout, line_style, rank_ties, rank_one, xlim
+        )
+    if mode == "aligned":
+        return aligned_figure(
+            go,
+            series,
+            color_cycle,
+            layout,
+            align,
+            aligned_values,
+            value_unit,
+            line_style,
+        )
+    if mode == "ridge":
+        return ridge_figure(
+            go,
+            series,
+            color_cycle,
+            layout,
+            cycle,
+            ridge_values,
+            ridge_layout,
+            target_tz,
+            value_unit,
+        )
+    layout["title"] = {"text": layout["title"]}
+    spec = prepare_chart(
+        series, mode, target_tz, tz, value_unit, interval_label, cycle, cycle_count
+    )
+    # Reuse the project's existing categorical palettes exactly.
+    from matplotlib import colormaps
+    from matplotlib.colors import to_hex
+
+    cmap = colormaps[color_cycle]
+    colors = [to_hex(cmap(i)) for i in range(cmap.N)]
+    fig = go.Figure()
+    for index, (name, points) in enumerate(spec.series.items()):
+        xs = [dt for dt, _ in points]
+        ys = [v for _, v in points]
+        hover = [
+            escape(dt.astimezone(target_tz).strftime("%Y-%m-%d %H:%M:%S %Z %z"))
+            for dt in xs
+        ]
+        if mode == "seasonal":
+            hover = [
+                escape(dt.astimezone(target_tz).strftime("%b %d %H:%M")) for dt in xs
+            ]
+        fig.add_trace(
+            go.Scatter(
+                x=[
+                    dt.astimezone(timezone.utc).isoformat().replace("+00:00", "")
+                    for dt in xs
+                ],
+                y=[v if math.isfinite(v) else None for v in ys],
+                name=escape(name),
+                mode="lines+markers" if len(xs) <= 100 else "lines",
+                connectgaps=False,
+                line={
+                    "shape": {
+                        "linear": "linear",
+                        "step-pre": "vh",
+                        "step-post": "hv",
+                        "step-mid": "hvh",
+                    }[line_style],
+                    "color": colors[index % len(colors)],
+                },
+                customdata=hover,
+                hovertemplate="%{customdata}<br>%{y}<extra>%{fullData.name}</extra>",
+            )
+        )
+    cycle_spec = parse_cycle(cycle) if mode == "seasonal" and cycle else None
+    fig.update_layout(
+        **layout,
+        autosize=True,
+        margin={"l": 65, "r": 25, "t": 65, "b": 65},
+        xaxis={"type": "date", "title": escape(spec.xlabel)},
+        yaxis={"type": spec.scale, "title": escape(spec.ylabel)},
+        meta={
+            "timezone": tz,
+            "seasonal": mode == "seasonal",
+            "cycle": cycle,
+            "weekly": cycle_spec is not None
+            and cycle_spec.duration_seconds == SECONDS_PER_WEEK,
+            "duration": cycle_spec is not None and cycle_spec.kind == "duration",
+            "origin": datetime(2000, 1, 1, tzinfo=target_tz).timestamp() * 1000,
+        },
+    )
+    if xlim:
+        fig.update_xaxes(
+            range=[
+                dt.astimezone(timezone.utc).isoformat().replace("+00:00", "")
+                for dt in xlim
+            ]
+        )
+    return fig

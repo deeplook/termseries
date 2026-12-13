@@ -1,0 +1,183 @@
+"""PNG output, terminal protocol dispatch and public renderer imports."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import sys
+from collections.abc import Sequence
+
+import matplotlib
+
+matplotlib.use(
+    "Agg"
+)  # headless: never touch a GUI toolkit (e.g. missing Tk on Windows)
+
+from termseries.chart import (
+    _transform_cumulative as _transform_cumulative,
+)
+from termseries.chart import (
+    _transform_delta as _transform_delta,
+)
+from termseries.chart import (
+    _transform_drawdown as _transform_drawdown,
+)
+from termseries.chart import (
+    _transform_indexed as _transform_indexed,
+)
+from termseries.chart import (
+    _transform_returns as _transform_returns,
+)
+from termseries.render.axes import (
+    _calendar_divider_locator as _calendar_divider_locator,
+)
+from termseries.render.axes import (
+    _xtick_labels_fit_horizontally as _xtick_labels_fit_horizontally,
+)
+from termseries.render.figure import _render_png as _render_png
+from termseries.render.legend import _display_series_name as _display_series_name
+from termseries.render.legend import _legend_layout as _legend_layout
+from termseries.terminal import (
+    _copy_to_clipboard,
+    _is_docker,
+    _is_ghostty,
+    _is_iterm2,
+    _is_kitty,
+    _is_sixel_terminal,
+    _is_ssh_session,
+    _png_dimensions,
+    _print_iterm2_png,
+    _print_kitty_png,
+    _print_sixel_png,
+)
+
+_FILENAME_UNSAFE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+
+
+def _auto_output_filename(
+    series_names: Sequence[str], period: str, ratio: tuple[int, int]
+) -> str:
+    """Build a readable auto-output filename that stays within path limits."""
+    names = [
+        _FILENAME_UNSAFE.sub("_", n.strip().upper()) for n in series_names if n.strip()
+    ]
+    names_part = "-".join(names[:6])
+    if len(names) > 6:
+        names_part += f"-plus{len(names) - 6}"
+    if len(names_part) > 120:
+        digest = hashlib.sha1(names_part.encode("utf-8")).hexdigest()[:10]
+        names_part = f"{names_part[:96].rstrip('-')}-h{digest}"
+    w, h = ratio
+    return f"termseries_{names_part}_{period}_{w}x{h}.png"
+
+
+def _write_png_file(path: str, png: bytes) -> None:
+    """Write *png* to *path*, raising a clean RuntimeError on I/O failure."""
+    try:
+        with open(path, "wb") as f:
+            f.write(png)
+    except OSError as exc:
+        raise RuntimeError(f"Could not write to {path}: {exc}") from exc
+
+
+def _output_png(
+    png: bytes,
+    series_names: list[str],
+    ratio: tuple[int, int],
+    period: str,
+    *,
+    copy: bool = False,
+    output: str = "auto",
+    protocol: str = "auto",
+) -> None:
+    """Handle output of rendered PNG: optional clipboard copy, inline display
+    (Kitty TGP / iTerm2 / Sixel), named file write, or raw stdout.
+
+    Parameters
+    ----------
+    output:
+        "auto"   — inline if terminal supports it, else auto-named file (default)
+        "inline" — force inline; warn and fall back to file if no protocol detected
+        "-"      — write raw PNG bytes to stdout (no terminal escapes)
+        other    — write PNG to this path
+    protocol:
+        "auto"   — detect from terminal environment (default)
+        "kitty"  — Kitty Terminal Graphics Protocol
+        "iterm2" — iTerm2 OSC 1337 Inline Images Protocol
+        "sixel"  — Sixel graphics
+    """
+    import warnings
+
+    if copy:
+        _copy_to_clipboard(png)
+        w, h = _png_dimensions(png)
+        msg = f"Plot ({w}x{h}) copied to clipboard."
+        if _is_docker():
+            msg += " (Docker container -- may not reach your local clipboard)"
+        elif _is_ssh_session():
+            msg += " (remote machine -- may not reach your local clipboard)"
+        print(msg)
+
+    # Raw stdout: binary PNG bytes, no terminal escapes
+    if output == "-":
+        sys.stdout.buffer.write(png)
+        sys.stdout.buffer.flush()
+        return
+
+    # Named file
+    if output not in ("auto", "inline"):
+        _write_png_file(output, png)
+        print(f"Wrote plot to {output}")
+        return
+
+    # --- Inline / auto logic ---
+
+    def _emit_inline() -> bool:
+        """Emit PNG inline using the resolved protocol. Returns False when protocol
+        is 'auto' and no supported terminal is detected."""
+        if not sys.stdout.isatty():
+            return False
+        if protocol == "kitty":
+            _print_kitty_png(png)
+        elif protocol == "iterm2":
+            _print_iterm2_png(png)
+        elif protocol == "sixel":
+            _print_sixel_png(png)
+        else:  # auto: run detection chain
+            if _is_kitty() or _is_ghostty():
+                _print_kitty_png(png)
+            elif _is_iterm2():
+                _print_iterm2_png(png)
+            elif _is_sixel_terminal():
+                _print_sixel_png(png)
+            else:
+                return False
+        sys.stdout.flush()
+        return True
+
+    if output == "inline":
+        if not _emit_inline():
+            warnings.warn(
+                "No inline protocol detected; falling back to file output.",
+                stacklevel=2,
+            )
+            # fall through to auto-named file below
+        else:
+            return
+    else:  # auto
+        if protocol != "auto":
+            # Explicit protocol: go inline only if auto-detection would have
+            if _is_kitty() or _is_ghostty() or _is_iterm2() or _is_sixel_terminal():
+                _emit_inline()
+                return
+            # else fall through to auto-named file
+        else:
+            if _emit_inline():
+                return
+            # else fall through to auto-named file
+        print("No inline image protocol detected; saving plot to file.")
+
+    # Auto-named file fallback
+    out = _auto_output_filename(series_names, period, ratio)
+    _write_png_file(out, png)
+    print(f"Wrote plot to {out}")
