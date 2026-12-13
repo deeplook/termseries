@@ -23,9 +23,9 @@ def test_csv_examples(
     monkeypatch.chdir(tmp_path)
     fixture = ROOT / "docs/assets/sensors.csv"
     shutil.copy(fixture, tmp_path)
-    text = (ROOT / source).read_text()
+    text = (ROOT / source).read_text(encoding="utf-8")
     if source.endswith("csv.md"):
-        assert fixture.read_text() in text
+        assert fixture.read_text(encoding="utf-8") in text
     commands = re.findall(r"^termseries .*?csv sensors\.csv.*$", text, re.MULTILINE)
     assert commands
     for i, command in enumerate(commands):
@@ -44,8 +44,14 @@ def test_quick_start_offline(
     if kind == "html":
         pytest.importorskip("plotly")
     monkeypatch.chdir(tmp_path)
-    guide = (ROOT / "docs/getting-started.md").read_text().replace("\\\n", " ")
-    Path("temperature.csv").write_text(guide.split("```csv\n", 1)[1].split("```", 1)[0])
+    guide = (
+        (ROOT / "docs/getting-started.md")
+        .read_text(encoding="utf-8")
+        .replace("\\\n", " ")
+    )
+    Path("temperature.csv").write_text(
+        guide.split("```csv\n", 1)[1].split("```", 1)[0], encoding="utf-8"
+    )
     output = Path(f"temperature.{kind}")
     command = next(
         line
@@ -59,5 +65,5 @@ def test_quick_start_offline(
         assert output.read_bytes().startswith(b"\x89PNG")
         opened.assert_not_called()
     else:
-        assert "Plotly.newPlot" in output.read_text()
+        assert "Plotly.newPlot" in output.read_text(encoding="utf-8")
         opened.assert_called_once_with(output.resolve().as_uri())
