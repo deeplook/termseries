@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import datetime, tzinfo
 from typing import Any
 
+from termseries.seasonal import SECONDS_PER_WEEK, parse_cycle
 from termseries.types import TimeSeries
 
 _Transform = Callable[[Sequence[Any], Sequence[float]], tuple[list[Any], list[float]]]
@@ -127,4 +129,84 @@ def prepare_series(
         raise ValueError(
             f"{mode.title()} requires at least two observations in a series."
         )
+    if not any(math.isfinite(v) for points in prepared.values() for _, v in points):
+        reason = {
+            "log": "Log mode requires positive values.",
+            "indexed": "Indexed mode requires a nonzero, finite baseline.",
+            "relative": "Relative mode requires a nonzero denominator.",
+        }.get(mode, "")
+        raise ValueError(f"No finite values to plot. {reason}".rstrip())
     return prepared
+
+
+def validate_data(series: dict[str, TimeSeries]) -> None:
+    if not any(series.values()):
+        raise ValueError("No data series provided.")
+
+
+@dataclass(frozen=True)
+class ChartSpec:
+    """Numerical data and axes for charts with a time axis."""
+
+    series: dict[str, TimeSeries]
+    xlabel: str
+    ylabel: str
+    scale: str
+
+
+def prepare_chart(
+    series: dict[str, TimeSeries],
+    mode: str,
+    target_tz: tzinfo | None,
+    tz: str,
+    value_unit: str,
+    interval_label: str,
+    cycle: str | None,
+    cycle_count: int | None,
+) -> ChartSpec:
+    data = prepare_series(series, mode, target_tz)
+    names = list(series)
+    is_stock = value_unit == "USD"
+    tz_label = tz
+    if mode == "seasonal":
+        xlabel_spec = parse_cycle(cycle) if cycle else None
+        # Only mention the timezone when it can actually change what's
+        # displayed: day-or-finer calendar-aligned boundaries (quarter,
+        # week) are tz-sensitive, but the year axis only shows month
+        # names (a tz shift near midnight is invisible at that
+        # resolution) and duration/chunk cycles are anchored to elapsed
+        # time from the first point, so tz has no effect on them at all.
+        show_tz = False
+        if xlabel_spec is None:
+            position, cycle_unit = "Day of cycle", "cycles"
+            show_tz = True
+        elif xlabel_spec.kind == "year":
+            position, cycle_unit = "Month of year", "years"
+        elif xlabel_spec.kind == "quarter":
+            position, cycle_unit = "Day of quarter", "quarters"
+            show_tz = True
+        elif xlabel_spec.duration_seconds == SECONDS_PER_WEEK:
+            position, cycle_unit = "Day of week", "weeks"
+            show_tz = True
+        else:
+            position, cycle_unit = "Day of chunk", "chunks"
+        count_str = f"{cycle_count} " if cycle_count is not None else ""
+        tz_part = f"{tz_label}, " if show_tz else ""
+        xlabel = f"{position} ({tz_part}{count_str}{cycle_unit} overlaid)"
+    else:
+        xlabel = f"Date ({tz_label})"
+    ylabel = {
+        "absolute": f"Close ({value_unit})" if is_stock else value_unit,
+        "indexed": "% of start",
+        "log": f"Close ({value_unit}, log)" if is_stock else f"{value_unit} (log)",
+        "drawdown": "% from peak",
+        "returns": f"{interval_label} change (%)",
+        "relative": f"{names[0]}/{names[1]} ratio" if mode == "relative" else "",
+        "cumulative": f"Cumulative ({value_unit})",
+        "delta": f"{interval_label} change ({value_unit})",
+        "seasonal": f"Close ({value_unit})" if is_stock else value_unit,
+    }
+
+    return ChartSpec(
+        data, xlabel, ylabel.get(mode, value_unit), "log" if mode == "log" else "linear"
+    )

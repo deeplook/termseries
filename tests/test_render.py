@@ -177,7 +177,7 @@ class TestRenderPng:
         png = _render_png(series, (4, 1), "7d", mode="returns")
         assert png[:8] == PNG_SIGNATURE
 
-    @pytest.mark.parametrize("mode", ["indexed", "drawdown", "returns"])
+    @pytest.mark.parametrize("mode", ["drawdown", "returns"])
     def test_zero_value_does_not_crash(self, mode: str) -> None:
         """A series that legitimately touches 0 must render, not raise."""
         from datetime import datetime, timezone

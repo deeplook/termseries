@@ -67,3 +67,73 @@ def test_relative_local_day_uses_last_value() -> None:
         {"A": [(noon, 1.0), (later, 6.0)], "B": [(noon, 2.0)]}, "relative", None
     )
     assert result == {"A/B": [(noon.replace(hour=0), 3.0)]}
+
+
+@pytest.mark.parametrize("backend", ["png", "plotly"])
+@pytest.mark.parametrize(
+    ("mode", "values", "error"),
+    [
+        ("absolute", [], "No data"),
+        ("absolute", [float("nan")], "No finite"),
+        ("indexed", [0.0, 2.0], "nonzero"),
+        ("relative", [0.0, 0.0], "denominator"),
+        ("log", [-2.0, 0.0], "positive"),
+    ],
+)
+def test_undefined_chart(
+    backend: str, mode: str, values: list[float], error: str
+) -> None:
+    if backend == "plotly":
+        pytest.importorskip("plotly")
+    render = build_figure if backend == "plotly" else _render_png
+    data = {"B": [(START + timedelta(days=i), v) for i, v in enumerate(values)]}
+    if mode == "relative":
+        data = {"A": [(START, 2.0)], **data}
+    with pytest.raises(ValueError, match=error):
+        render(data, (4, 1), "7d", mode=mode)
+
+
+@pytest.mark.parametrize(
+    ("mode", "label"),
+    [
+        ("returns", "Hourly change (%)"),
+        ("delta", "Hourly change (kW)"),
+        ("indexed", "% of start"),
+        ("log", "kW (log)"),
+        ("absolute", "kW"),
+        ("seasonal", "kW"),
+        ("drawdown", "% from peak"),
+        ("cumulative", "Cumulative (kW)"),
+    ],
+)
+def test_axes_match(mode: str, label: str) -> None:
+    pytest.importorskip("plotly")
+    data = {"A": [(START, 2.0), (START + timedelta(hours=1), 3.0)]}
+    with (
+        patch.object(
+            Axes, "set_ylabel", autospec=True, side_effect=Axes.set_ylabel
+        ) as ylabel,
+        patch.object(
+            Axes, "set_xlabel", autospec=True, side_effect=Axes.set_xlabel
+        ) as xlabel,
+    ):
+        _render_png(
+            data,
+            (4, 1),
+            "7d",
+            mode=mode,
+            value_unit="kW",
+            interval_label="Hourly",
+            cycle="year",
+        )
+    fig = build_figure(
+        data,
+        (4, 1),
+        "7d",
+        mode=mode,
+        value_unit="kW",
+        interval_label="Hourly",
+        cycle="year",
+    )
+    assert ylabel.call_args.args[1] == fig.layout.yaxis.title.text == label
+    assert xlabel.call_args.args[1] == fig.layout.xaxis.title.text

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- PNG and browser charts share time-series axis labels and units. Both report a clear error when no plottable values remain.
+
 ### Fixed
 - Relative PNG charts now leave gaps where the denominator is zero.
 - Returns and delta charts no longer display a single observation as a change.

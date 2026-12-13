@@ -10,7 +10,7 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
-from termseries.chart import prepare_series
+from termseries.chart import prepare_chart, validate_data
 from termseries.period import resolve_tz
 from termseries.seasonal import SECONDS_PER_WEEK, parse_cycle
 from termseries.types import TimeSeries
@@ -53,8 +53,7 @@ def build_figure(
 ) -> Any:
     """Build a figure without network I/O; inputs already have gap/cycle processing."""
     go = require_plotly()
-    if not series or not any(series.values()):
-        raise ValueError("No data series provided.")
+    validate_data(series)
     if tz == "local":
         from tzlocal import get_localzone_name
 
@@ -263,7 +262,9 @@ def build_figure(
             },
         )
         return fig
-    data = prepare_series(series, mode, target_tz)
+    spec = prepare_chart(
+        series, mode, target_tz, tz, value_unit, interval_label, cycle, cycle_count
+    )
     # Reuse the project's existing categorical palettes exactly.
     from matplotlib import colormaps
     from matplotlib.colors import to_hex
@@ -271,7 +272,7 @@ def build_figure(
     cmap = colormaps[color_cycle]
     colors = [to_hex(cmap(i)) for i in range(cmap.N)]
     fig = go.Figure()
-    for index, (name, points) in enumerate(data.items()):
+    for index, (name, points) in enumerate(spec.series.items()):
         xs = [dt for dt, _ in points]
         ys = [v for _, v in points]
         hover = [
@@ -305,21 +306,7 @@ def build_figure(
                 hovertemplate="%{customdata}<br>%{y}<extra>%{fullData.name}</extra>",
             )
         )
-    if not any(v is not None for trace in fig.data for v in trace.y):
-        raise ValueError(
-            "No finite values to plot (log mode requires positive values)."
-        )
-    unit = (
-        "%"
-        if mode in ("returns", "drawdown", "indexed")
-        else "Ratio"
-        if mode == "relative"
-        else value_unit
-    )
     label = f"{interval_label} {mode}" if mode in ("returns", "delta") else mode.title()
-    xlabel = f"Time ({tz})"
-    if mode == "seasonal":
-        xlabel = f"Position within {cycle} ({cycle_count or 1} cycles)"
     cycle_spec = parse_cycle(cycle) if mode == "seasonal" and cycle else None
     fig.update_layout(
         title={
@@ -329,8 +316,8 @@ def build_figure(
         showlegend=show_legend,
         autosize=True,
         margin={"l": 65, "r": 25, "t": 65, "b": 65},
-        xaxis={"type": "date", "title": xlabel},
-        yaxis={"type": "log" if mode == "log" else "linear", "title": escape(unit)},
+        xaxis={"type": "date", "title": escape(spec.xlabel)},
+        yaxis={"type": spec.scale, "title": escape(spec.ylabel)},
         meta={
             "timezone": tz,
             "seasonal": mode == "seasonal",

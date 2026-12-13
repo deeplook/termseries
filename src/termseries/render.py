@@ -38,7 +38,7 @@ from termseries.chart import (
 from termseries.chart import (
     _transform_returns as _transform_returns,
 )
-from termseries.chart import prepare_series
+from termseries.chart import prepare_chart, validate_data
 from termseries.period import resolve_tz
 from termseries.seasonal import SECONDS_PER_WEEK, WEEKDAY_NAMES, parse_cycle
 from termseries.terminal import (
@@ -214,8 +214,7 @@ def _render_png(
     target_tz = resolve_tz(tz)
 
     names = list(series.keys())
-    if not names:
-        raise ValueError("No data series provided. Pass at least one series.")
+    validate_data(series)
     display_names = {_name: _display_series_name(_name) for _name in names}
     legend_placement, legend_cols, legend_rows = _legend_layout(
         [display_names[name] for name in names]
@@ -380,8 +379,10 @@ def _render_png(
         }
         ds = _ds_map.get(line_style, "default")
 
-        prepared = prepare_series(series, mode, target_tz)
-        for name, points in prepared.items():
+        spec = prepare_chart(
+            series, mode, target_tz, tz, value_unit, interval_label, cycle, cycle_count
+        )
+        for name, points in spec.series.items():
             xs = [dt for dt, _ in points]
             ys = [v for _, v in points]
             label = (
@@ -398,8 +399,7 @@ def _render_png(
                 markersize=max(2, 8 - n // 15),
                 drawstyle=ds,
             )
-        if mode == "log":
-            ax.set_yscale("log")
+        ax.set_yscale(spec.scale)
 
         if xlim is not None:
             left, right = xlim
@@ -510,46 +510,8 @@ def _render_png(
                 ax.set_title(f"{prefix} ({period_label}): {names_str}")
             else:
                 ax.set_title(f"{names_str} ({period_label})")
-        tz_label = "UTC" if tz == "UTC" else "local" if tz == "local" else tz
-        if mode == "seasonal":
-            xlabel_spec = parse_cycle(cycle) if cycle else None
-            # Only mention the timezone when it can actually change what's
-            # displayed: day-or-finer calendar-aligned boundaries (quarter,
-            # week) are tz-sensitive, but the year axis only shows month
-            # names (a tz shift near midnight is invisible at that
-            # resolution) and duration/chunk cycles are anchored to elapsed
-            # time from the first point, so tz has no effect on them at all.
-            show_tz = False
-            if xlabel_spec is None:
-                position, cycle_unit = "Day of cycle", "cycles"
-                show_tz = True
-            elif xlabel_spec.kind == "year":
-                position, cycle_unit = "Month of year", "years"
-            elif xlabel_spec.kind == "quarter":
-                position, cycle_unit = "Day of quarter", "quarters"
-                show_tz = True
-            elif xlabel_spec.duration_seconds == SECONDS_PER_WEEK:
-                position, cycle_unit = "Day of week", "weeks"
-                show_tz = True
-            else:
-                position, cycle_unit = "Day of chunk", "chunks"
-            count_str = f"{cycle_count} " if cycle_count is not None else ""
-            tz_part = f"{tz_label}, " if show_tz else ""
-            ax.set_xlabel(f"{position} ({tz_part}{count_str}{cycle_unit} overlaid)")
-        else:
-            ax.set_xlabel(f"Date ({tz_label})")
-        ylabel = {
-            "absolute": f"Close ({value_unit})" if is_stock else value_unit,
-            "indexed": "% of start",
-            "log": f"Close ({value_unit}, log)" if is_stock else f"{value_unit} (log)",
-            "drawdown": "% from peak",
-            "returns": f"{interval_label} change (%)",
-            "relative": f"{names[0]}/{names[1]} ratio" if mode == "relative" else "",
-            "cumulative": f"Cumulative ({value_unit})",
-            "delta": f"{interval_label} change ({value_unit})",
-            "seasonal": f"Close ({value_unit})" if is_stock else value_unit,
-        }
-        ax.set_ylabel(ylabel.get(mode, value_unit))
+        ax.set_xlabel(spec.xlabel)
+        ax.set_ylabel(spec.ylabel)
         legend: Any = None
         if show_legend:
             if legend_placement == "outside":

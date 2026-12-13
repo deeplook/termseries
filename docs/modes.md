@@ -30,8 +30,11 @@ same timestamp. A zero or missing indexed baseline cannot produce meaningful
 indexed values. Returns and delta require at least two observations in a series. A zero
 previous value leaves a gap in returns. Relative mode takes the last observation
 of each shared calendar day in the display timezone, even for intraday input.
-A zero denominator leaves a gap. Log
-charts require positive values. See [Seasonal overlays](seasonal.md) for cycle
+A zero denominator leaves a gap. Log charts require positive values.
+Both renderers report an error if no finite values remain after transforming
+the entire chart. A series with no usable values can still appear alongside
+a valid series.
+ See [Seasonal overlays](seasonal.md) for cycle
 selection and [Browser charts](browser.md) for renderer details.
 
 ## Missing observations
