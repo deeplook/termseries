@@ -89,6 +89,20 @@ termseries --width 1920 --height 1080 --output chart.png yahoo TSLA AAPL MSFT
 Global options go before the source command; source-specific options go after it.
 Use `termseries --help` or `termseries SOURCE --help` for the CLI reference.
 
+### Saved preferences
+
+Run `termseries config` to see which settings come from flags, a file or
+built-in defaults. Save preferences in `.termseries.env` in your working
+directory or `~/.config/termseries/termseries.env`. The first file found wins.
+
+```sh
+termseries --no-config config
+termseries --config ./presentation.env yahoo TSLA
+```
+
+See [Configuration](docs/configuration.md) for the nine supported settings
+and a Kitty example.
+
 ## What it supports
 
 - Five sources: Yahoo Finance, Polymarket, Home Assistant, Obsidian and CSV.

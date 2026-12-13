@@ -5,6 +5,9 @@ from __future__ import annotations
 import subprocess
 import sys
 
+import typer
+
+from termseries.cli.config import get_config
 from termseries.terminal import (
     _is_docker,
     _is_iterm2,
@@ -73,7 +76,12 @@ def info() -> None:
         print("Inline rendering: no (no supported protocol detected)")
 
 
-def demo() -> None:
+def demo_command(ctx: typer.Context) -> None:
+    """Run three demo Yahoo Finance plots to showcase different modes."""
+    demo(*get_config(ctx).preferences.flags)
+
+
+def demo(*preferences: str) -> None:
     """Run three demo Yahoo Finance plots to showcase different modes."""
     import shlex
 
@@ -83,9 +91,18 @@ def demo() -> None:
         ["--mode", "drawdown", "yahoo", "--period", "1y", "TSLA", "AAPL"],
     ]
 
-    for i, args in enumerate(demos, 1):
+    for i, chart in enumerate(demos, 1):
+        args = [*preferences, *chart]
         cmd_display = f"termseries {shlex.join(args)}"
         print(f"\n{'=' * 60}")
         print(f"  Demo {i}/{len(demos)}: {cmd_display}")
         print(f"{'=' * 60}\n")
         subprocess.run([sys.executable, "-m", "termseries", *args])
+
+
+def config(ctx: typer.Context) -> None:
+    """Show chart preferences and where each value came from."""
+    report = get_config(ctx).preferences
+    typer.echo(f"Config file: {report.source}")
+    for key, value, origin in report.rows:
+        typer.echo(f"{key:<12} {value:<18} {origin}")

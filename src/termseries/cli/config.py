@@ -10,14 +10,10 @@ from types import MappingProxyType
 
 import typer
 
+from termseries.cli.preferences import PreferenceReport
 from termseries.cli.validation import _resolve_pixel_size
 from termseries.period import parse_time_bound, resolve_tz
-from termseries.terminal import (
-    _VALID_PROTOCOLS,
-    _VALID_THEMES,
-    _load_config,
-    _parse_ratio,
-)
+from termseries.terminal import _parse_ratio
 from termseries.types import Backend, ColorCycle, LineStyle, Mode
 
 
@@ -59,6 +55,7 @@ class BrowserOptions:
 class CliConfig:
     """Settings shared by a single command and its redraws."""
 
+    preferences: PreferenceReport
     backend: Backend
     size: ChartSize
     chart: ChartOptions
@@ -187,32 +184,3 @@ def _configure_mode(
         ridge_values=ridge_values or "raw",
         ridge_layout=ridge_layout or "stacked",
     )
-
-
-def _output_defaults(
-    theme: str | None, output: str | None, protocol: str | None
-) -> tuple[str, str, str]:
-    if theme is not None and output is not None and protocol is not None:
-        return theme, output, protocol
-
-    cfg = _load_config()
-    if theme is None:
-        theme = cfg.get("theme", "auto")
-        if theme not in _VALID_THEMES:
-            typer.echo(
-                f"Warning: invalid theme {theme!r} in termseries.env, using 'auto'",
-                err=True,
-            )
-            theme = "auto"
-    if output is None:
-        output = cfg.get("output", "auto")
-    if protocol is None:
-        protocol = cfg.get("protocol", "auto")
-        if protocol not in _VALID_PROTOCOLS:
-            typer.echo(
-                f"Warning: invalid protocol {protocol!r} in termseries.env,"
-                " using 'auto'",
-                err=True,
-            )
-            protocol = "auto"
-    return theme, output, protocol

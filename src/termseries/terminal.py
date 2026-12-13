@@ -201,22 +201,21 @@ _VALID_OUTPUTS = frozenset({"auto", "inline", "-"})
 _VALID_PROTOCOLS = frozenset({"auto", "kitty", "iterm2", "sixel"})
 
 
-def _load_config() -> dict[str, str]:
-    """Load settings from the first found termseries.env config file.
-
-    Searches (first found wins):
-    1. .termseries.env in the current working directory
-    2. ~/.config/termseries/termseries.env
-    """
-    candidates = [
+def _config_path() -> Path | None:
+    """Prefer the working directory over the user configuration."""
+    candidates = (
         Path.cwd() / ".termseries.env",
         Path.home() / ".config" / "termseries" / "termseries.env",
-    ]
-    for path in candidates:
-        if path.exists():
-            raw = dotenv_values(path)
-            return {k.lower(): v for k, v in raw.items() if v is not None}
-    return {}
+    )
+    return next((path for path in candidates if path.is_file()), None)
+
+
+def _load_config(path: Path | None = None) -> dict[str, str]:
+    path = path or _config_path()
+    if path is None:
+        return {}
+    raw = dotenv_values(path)
+    return {k.lower(): v for k, v in raw.items() if v is not None}
 
 
 def _detect_dark_terminal(theme: str) -> bool:

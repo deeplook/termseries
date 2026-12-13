@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Added `termseries config`, `--config PATH` and `--no-config` to inspect, select or skip saved chart preferences.
+- Added dotenv settings for backend, ratio, color cycle, line style, legend and timezone.
+
 ### Changed
+- Grouped global help by chart size, mode, appearance, output, browser and interactive options.
 - Styled the examples in every CLI help screen and moved the CSV explanation off the command line for easier copying.
 - CLI commands now share a typed, read-only configuration for each invocation. Custom callbacks can use `get_config(ctx)` from `termseries.cli.config` to access settings.
 - Split the CLI into source commands, option handling, rendering and live viewer modules while preserving command syntax and existing Python imports.

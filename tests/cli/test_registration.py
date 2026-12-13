@@ -21,13 +21,14 @@ def test_public_command_imports() -> None:
 
 
 @pytest.mark.parametrize(
-    "command", ["yahoo", "polymarket", "csv", "hass", "obsidian", "info", "demo"]
+    "command",
+    ["yahoo", "polymarket", "csv", "hass", "obsidian", "info", "demo", "config"],
 )
 def test_command_help(command: str) -> None:
     result = CliRunner().invoke(cli.app, [command, "--help"], color=False)
     assert result.exit_code == 0, result.output
     assert command in result.output
-    if command not in {"info", "demo"}:
+    if command not in {"info", "demo", "config"}:
         for option in ("--last", "--period", "--from", "--to", "--first"):
             assert option in result.output
 
@@ -43,6 +44,7 @@ def test_command_help(command: str) -> None:
         ("obsidian", 3),
         ("info", 1),
         ("demo", 1),
+        ("config", 2),
     ],
 )
 def test_copyable_examples(command: str, count: int) -> None:
@@ -62,7 +64,8 @@ def test_copyable_examples(command: str, count: int) -> None:
         assert len(commands) == count
         for line in commands:
             assert re.fullmatch(
-                r"termseries (?:--mode \w+ )?[a-z]+(?: [\w.,:/~°-]+)*", line
+                r"termseries (?:--mode \w+ |--no-config )?[a-z]+(?: [\w.,:/~°-]+)*",
+                line,
             )
             if command:
                 assert command in line.split()

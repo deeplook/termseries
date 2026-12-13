@@ -8,7 +8,7 @@ from termseries.cli.commands.csv import csv_cmd
 from termseries.cli.commands.hass import hass
 from termseries.cli.commands.obsidian import obsidian
 from termseries.cli.commands.polymarket import polymarket
-from termseries.cli.commands.utility import demo, info
+from termseries.cli.commands.utility import config, demo_command, info
 from termseries.cli.commands.yahoo import yahoo
 from termseries.cli.options import main
 
@@ -26,7 +26,8 @@ def _examples(*lines: str) -> str:
 
 app = typer.Typer(
     rich_markup_mode="rich",
-    help="Render time-series data as terminal plots.",
+    help="Render time-series data as terminal plots. Run [bold]termseries config[/] "
+    "to inspect defaults from .termseries.env or ~/.config/termseries/termseries.env.",
     invoke_without_command=True,
     context_settings={"help_option_names": ["-h", "--help"]},
     epilog=_examples(
@@ -87,4 +88,8 @@ app.command(
     ),
 )(obsidian)
 app.command(epilog=_examples(_example("info")))(info)
-app.command(epilog=_examples(_example("demo")))(demo)
+app.command(name="demo", epilog=_examples(_example("demo")))(demo_command)
+
+app.command(
+    epilog=_examples(_example("config"), _example("config", options="--no-config"))
+)(config)

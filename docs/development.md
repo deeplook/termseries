@@ -20,13 +20,14 @@ The console script and `python -m termseries` use the same Typer app. The
 | Change | File under `src/termseries/cli/` |
 | --- | --- |
 | Register a command or edit its help examples | `app.py` |
-| Declare a global flag | `options.py` |
+| Declare a global flag or help panel | `options.py` |
+| Resolve saved preferences and track their origins | `preferences.py`, `options.py` |
 | Validate a flag or resolve a time range | `validation.py` |
 | Resolve sizing, chart modes or output defaults | `config.py` |
 | Change a source command or its shared time flags | `commands/<source>.py`, `commands/ranges.py` |
 | Dispatch to the TUI or render a chart once | `pipeline.py` |
 | Connect a source to live viewer callbacks | `live.py` |
-| Change the info or demo commands | `commands/utility.py` |
+| Change the config, info or demo commands | `commands/utility.py` |
 
 The global callback in `options.py` validates flags and stores one frozen
 `CliConfig` in the Typer context. Source commands read it with

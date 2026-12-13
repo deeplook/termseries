@@ -12,9 +12,9 @@ from termseries.cli.config import (
     CliConfig,
     _configure_mode,
     _configure_size,
-    _output_defaults,
 )
 from termseries.cli.diagnostics import _debug_echo
+from termseries.cli.preferences import Preferences, parse_legend, parse_ratio
 from termseries.cli.validation import (
     _parse_reload,
     _validate_cycle,
@@ -47,45 +47,24 @@ def main(
             rich_help_panel="General",
         ),
     ] = False,
+    config: Annotated[
+        Path | None,
+        typer.Option(
+            "--config",
+            help="Read preferences from PATH only.",
+            rich_help_panel="General",
+        ),
+    ] = None,
+    no_config: Annotated[
+        bool,
+        typer.Option(
+            "--no-config", help="Ignore saved preferences.", rich_help_panel="General"
+        ),
+    ] = False,
     backend: Annotated[
         Backend,
-        typer.Option(help="Rendering backend", rich_help_panel="Backend"),
+        typer.Option(help="Rendering backend", rich_help_panel="General"),
     ] = Backend.matplotlib,
-    port: Annotated[
-        int | None,
-        typer.Option(min=0, max=65535, help="Local viewer port (default: a free port)"),
-    ] = None,
-    host: Annotated[
-        str | None,
-        typer.Option(help="Viewer bind address (default: 127.0.0.1; requires --serve)"),
-    ] = None,
-    serve: Annotated[
-        bool,
-        typer.Option(
-            help="Serve a local source viewer with editable tickers "
-            "(requires --backend plotly)"
-        ),
-    ] = False,
-    controls: Annotated[
-        bool,
-        typer.Option(help="Include offline chart controls (requires --backend plotly)"),
-    ] = False,
-    html_fragment: Annotated[
-        bool,
-        typer.Option(
-            "--html-fragment",
-            help="Export an HTML fragment (requires --backend plotly)",
-            rich_help_panel="Backend",
-        ),
-    ] = False,
-    open_browser: Annotated[
-        bool,
-        typer.Option(
-            "--open",
-            help="Open the saved Plotly chart (requires --backend plotly)",
-            rich_help_panel="Backend",
-        ),
-    ] = False,
     ratio: Annotated[
         str | None,
         typer.Option(
@@ -94,7 +73,7 @@ def main(
                 "whole browser viewport; requires --backend plotly) "
                 "(default: 4:1; TUI: fit; pixel dimensions infer it when omitted)"
             ),
-            rich_help_panel="Chart",
+            rich_help_panel="Chart size",
         ),
     ] = None,
     width: Annotated[
@@ -102,7 +81,7 @@ def main(
         typer.Option(
             min=1,
             help="Output width in pixels (not available with --interactive)",
-            rich_help_panel="Chart",
+            rich_help_panel="Chart size",
         ),
     ] = None,
     height: Annotated[
@@ -110,33 +89,53 @@ def main(
         typer.Option(
             min=1,
             help="Output height in pixels (not available with --interactive)",
-            rich_help_panel="Chart",
+            rich_help_panel="Chart size",
         ),
     ] = None,
     mode: Annotated[
-        Mode, typer.Option(help="Chart mode", rich_help_panel="Chart")
+        Mode, typer.Option(help="Chart mode", rich_help_panel="Chart mode")
     ] = Mode.absolute,
     align: Annotated[
         list[str] | None,
         typer.Option(
-            help="Event timestamp: SERIES=ISO_TIMESTAMP (repeat for every series)"
+            rich_help_panel="Mode-specific options",
+            help="Event timestamp: SERIES=ISO_TIMESTAMP (repeat for every series)",
         ),
     ] = None,
     rank_one: Annotated[
-        str | None, typer.Option(help="Rank 1 position: top or bottom")
+        str | None,
+        typer.Option(
+            rich_help_panel="Mode-specific options",
+            help="Rank 1 position: top or bottom",
+        ),
     ] = None,
     rank_ties: Annotated[
-        str | None, typer.Option(help="Rank tie connections: dashed or curved")
+        str | None,
+        typer.Option(
+            rich_help_panel="Mode-specific options",
+            help="Rank tie connections: dashed or curved",
+        ),
     ] = None,
     aligned_values: Annotated[
         str | None,
-        typer.Option(help="Aligned values: raw or indexed (default indexed)"),
+        typer.Option(
+            rich_help_panel="Mode-specific options",
+            help="Aligned values: raw or indexed (default indexed)",
+        ),
     ] = None,
     ridge_values: Annotated[
-        str | None, typer.Option(help="Ridge values: raw, returns, delta")
+        str | None,
+        typer.Option(
+            rich_help_panel="Mode-specific options",
+            help="Ridge values: raw, returns, delta",
+        ),
     ] = None,
     ridge_layout: Annotated[
-        str | None, typer.Option(help="Ridge layout: stacked, overlay")
+        str | None,
+        typer.Option(
+            rich_help_panel="Mode-specific options",
+            help="Ridge layout: stacked, overlay",
+        ),
     ] = None,
     cycle: Annotated[
         str | None,
@@ -146,14 +145,14 @@ def main(
                 "(e.g. 90d) -- valid with --mode seasonal or ridge"
             ),
             callback=_validate_cycle,
-            rich_help_panel="Chart",
+            rich_help_panel="Chart mode",
         ),
     ] = None,
     title: Annotated[
         str | None,
         typer.Option(
             help="Custom chart title (default: auto-generated)",
-            rich_help_panel="Chart",
+            rich_help_panel="Appearance",
         ),
     ] = None,
     legend: Annotated[
@@ -161,17 +160,17 @@ def main(
         typer.Option(
             "--legend/--no-legend",
             help="Show the series legend",
-            rich_help_panel="Chart",
+            rich_help_panel="Appearance",
         ),
     ] = True,
     colors: Annotated[
-        ColorCycle, typer.Option(help="Color cycle", rich_help_panel="Chart")
+        ColorCycle, typer.Option(help="Color cycle", rich_help_panel="Appearance")
     ] = ColorCycle.tab10,
     style: Annotated[
         Path | None,
         typer.Option(
             help="Extra .mplstyle file (Matplotlib backend only)",
-            rich_help_panel="Chart",
+            rich_help_panel="Appearance",
         ),
     ] = None,
     copy: Annotated[
@@ -183,6 +182,53 @@ def main(
             rich_help_panel="Output",
         ),
     ] = False,
+    serve: Annotated[
+        bool,
+        typer.Option(
+            rich_help_panel="Browser",
+            help="Serve a local source viewer with editable tickers "
+            "(requires --backend plotly)",
+        ),
+    ] = False,
+    controls: Annotated[
+        bool,
+        typer.Option(
+            rich_help_panel="Browser",
+            help="Include offline chart controls (requires --backend plotly)",
+        ),
+    ] = False,
+    html_fragment: Annotated[
+        bool,
+        typer.Option(
+            "--html-fragment",
+            help="Export an HTML fragment (requires --backend plotly)",
+            rich_help_panel="Browser",
+        ),
+    ] = False,
+    open_browser: Annotated[
+        bool,
+        typer.Option(
+            "--open",
+            help="Open the saved Plotly chart (requires --backend plotly)",
+            rich_help_panel="Browser",
+        ),
+    ] = False,
+    port: Annotated[
+        int | None,
+        typer.Option(
+            rich_help_panel="Browser",
+            min=0,
+            max=65535,
+            help="Local viewer port (default: a free port)",
+        ),
+    ] = None,
+    host: Annotated[
+        str | None,
+        typer.Option(
+            rich_help_panel="Browser",
+            help="Viewer bind address (default: 127.0.0.1; requires --serve)",
+        ),
+    ] = None,
     interactive: Annotated[
         bool,
         typer.Option(
@@ -201,18 +247,19 @@ def main(
         typer.Option(
             help='Timezone for x-axis: "UTC", "local", or IANA name',
             callback=_validate_tz,
-            rich_help_panel="Chart",
+            rich_help_panel="General",
         ),
     ] = "UTC",
     line_style: Annotated[
-        LineStyle, typer.Option(help="Line connection style", rich_help_panel="Chart")
+        LineStyle,
+        typer.Option(help="Line connection style", rich_help_panel="Appearance"),
     ] = LineStyle.linear,
     gaps: Annotated[
         str,
         typer.Option(
             help='Gap handling: "connect", "show", or duration (e.g. 1h, 30m)',
             callback=_validate_gaps,
-            rich_help_panel="Chart",
+            rich_help_panel="Chart mode",
         ),
     ] = "connect",
     theme: Annotated[
@@ -220,7 +267,7 @@ def main(
         typer.Option(
             help='Plot theme: "dark", "light", or "auto" (follow terminal, default)',
             callback=_validate_theme,
-            rich_help_panel="Chart",
+            rich_help_panel="Appearance",
         ),
     ] = None,
     output: Annotated[
@@ -243,6 +290,17 @@ def main(
         ),
     ] = None,
 ) -> None:
+    prefs = Preferences(ctx, config, no_config)
+    backend = prefs.resolve("backend", backend, Backend)
+    ratio = prefs.resolve("ratio", ratio, parse_ratio)
+    colors = prefs.resolve("colors", colors, ColorCycle)
+    line_style = prefs.resolve("line_style", line_style, LineStyle)
+    legend = prefs.resolve("legend", legend, parse_legend)
+    tz = prefs.resolve("tz", tz, _validate_tz)
+    theme = prefs.resolve("theme", theme or "auto", _validate_theme)
+    output = prefs.resolve("output", output or "auto", str)
+    protocol = prefs.resolve("protocol", protocol or "auto", _validate_protocol)
+
     if interactive and (width is not None or height is not None):
         raise typer.BadParameter("--width/--height cannot be used with --interactive.")
     if port is not None and not serve:
@@ -270,10 +328,9 @@ def main(
     if reload_seconds and not (interactive or serve):
         raise typer.BadParameter("--reload requires --interactive or --serve.")
 
-    theme, output, protocol = _output_defaults(theme, output, protocol)
     if html_fragment and backend != Backend.plotly:
         raise typer.BadParameter("--html-fragment requires --backend plotly.")
-    if backend == Backend.plotly:
+    if backend == Backend.plotly and ctx.invoked_subcommand != "config":
         if (
             interactive
             or (reload_seconds and not serve)
@@ -301,10 +358,11 @@ def main(
             require_plotly()
         except RuntimeError as exc:
             raise typer.BadParameter(str(exc)) from None
-    elif open_browser:
+    elif open_browser and backend != Backend.plotly:
         raise typer.BadParameter("--open requires --backend plotly.")
 
     ctx.obj = CliConfig(
+        preferences=prefs.report(size.ratio, size.pixel_size, size.fill),
         backend=backend,
         size=size,
         chart=chart,
