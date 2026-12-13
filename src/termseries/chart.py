@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
+from datetime import datetime, tzinfo
 from typing import Any
+
+from termseries.types import TimeSeries
 
 _Transform = Callable[[Sequence[Any], Sequence[float]], tuple[list[Any], list[float]]]
 
@@ -41,7 +44,7 @@ def _transform_returns(
     xs: Sequence[Any], ys: Sequence[float]
 ) -> tuple[list[Any], list[float]]:
     if len(ys) < 2:
-        return list(xs), list(ys)
+        return [], []
     returns: list[float] = []
     for i in range(1, len(ys)):
         prev = ys[i - 1]
@@ -72,7 +75,7 @@ def _transform_delta(
     xs: Sequence[Any], ys: Sequence[float]
 ) -> tuple[list[Any], list[float]]:
     if len(ys) < 2:
-        return list(xs), list(ys)
+        return [], []
     return list(xs[1:]), [ys[i] - ys[i - 1] for i in range(1, len(ys))]
 
 
@@ -83,3 +86,45 @@ _TRANSFORMS: dict[str, _Transform] = {
     "cumulative": _transform_cumulative,
     "delta": _transform_delta,
 }
+
+
+def prepare_series(
+    series: dict[str, TimeSeries], mode: str, target_tz: tzinfo | None
+) -> dict[str, TimeSeries]:
+    """Prepare ordinary time-axis charts, preserving undefined samples as gaps."""
+    if mode == "relative":
+        if len(series) != 2:
+            raise ValueError(
+                "Relative mode requires exactly 2 series (e.g. AAPL MSFT)."
+            )
+        a, b = series
+        left = {dt.astimezone(target_tz).date(): v for dt, v in series[a]}
+        right = {dt.astimezone(target_tz).date(): v for dt, v in series[b]}
+        common = sorted(left.keys() & right.keys())
+        if not common:
+            raise RuntimeError(f"No overlapping dates for {a} and {b}.")
+        series = {
+            f"{a}/{b}": [
+                (
+                    datetime.combine(day, datetime.min.time(), target_tz),
+                    left[day] / right[day] if right[day] else math.nan,
+                )
+                for day in common
+            ]
+        }
+    transform = _TRANSFORMS.get(mode)
+    prepared: dict[str, TimeSeries] = {}
+    for name, points in series.items():
+        xs = [dt.astimezone(target_tz) for dt, _ in points]
+        ys = [v for _, v in points]
+        if transform:
+            xs, ys = transform(xs, ys)
+        prepared[name] = [
+            (dt, v if math.isfinite(v) and (mode != "log" or v > 0) else math.nan)
+            for dt, v in zip(xs, ys, strict=True)
+        ]
+    if mode in ("returns", "delta") and not any(prepared.values()):
+        raise ValueError(
+            f"{mode.title()} requires at least two observations in a series."
+        )
+    return prepared

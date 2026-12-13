@@ -1,6 +1,6 @@
 # CSV files
 
-The `csv` subcommand expects two-column CSV files (timestamp, value). Header
+The `csv` subcommand reads a timestamp followed by one or more value columns. Header
 rows are auto-detected and skipped. Timestamps can be ISO 8601 strings or Unix
 epochs. Blank lines, blank values, and NaN/Inf values are silently skipped.
 Naive timestamps (without an explicit offset) are assumed to be UTC.
@@ -11,9 +11,12 @@ Naive timestamps (without an explicit offset) are assumed to be UTC.
 2024-01-03T00:00:00Z,22.1
 ```
 
-A plain two-column file becomes one series labelled by its filename (without
-extension). A CSV with a header row and more than one value column plots
-*every* column by default, each labelled `<stem>.<column>`:
+A two-column file produces one series labelled with the filename stem.
+For files with a header and several value columns, termseries plots every
+value column by default and labels each series `<stem>.<column>`.
+
+Download [sensors.csv](../assets/sensors.csv) or save this sample as
+`sensors.csv` to try the commands below.
 
 ```csv
 timestamp,temp,humidity
@@ -22,14 +25,14 @@ timestamp,temp,humidity
 ```
 
 ```bash
-termseries csv sensors.csv --last 7d
+termseries csv sensors.csv --last auto
 ```
 
 Append `:col1,col2` to a path to plot only specific columns instead of every
 one:
 
 ```bash
-termseries csv sensors.csv:temp,humidity --last 7d
+termseries csv sensors.csv:temp,humidity --last auto
 ```
 
 The `--last` filters to a now-anchored time window using free-form
@@ -44,7 +47,7 @@ buckets before rendering. Use `--aggregate` to select the bucket reducer
 `last`). The plotted timestamp is the start of each bucket. For example:
 
 ```bash
-termseries csv data/heart.csv --last 1mo --resample 1m --aggregate mean --unit bpm
+termseries csv sensors.csv:temp --last auto --resample 1m --aggregate mean --unit °C
 ```
 
 `--last 1m` means the last minute; use `--last 1mo` for the last month.

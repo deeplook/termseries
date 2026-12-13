@@ -10,7 +10,7 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
-from termseries.chart import _TRANSFORMS
+from termseries.chart import prepare_series
 from termseries.period import resolve_tz
 from termseries.seasonal import SECONDS_PER_WEEK, parse_cycle
 from termseries.types import TimeSeries
@@ -263,25 +263,7 @@ def build_figure(
             },
         )
         return fig
-    data = series
-    if mode == "relative":
-        if len(series) != 2:
-            raise ValueError("Relative mode requires exactly 2 series.")
-        a, b = series
-        left = {dt.astimezone(target_tz).date(): v for dt, v in series[a]}
-        right = {dt.astimezone(target_tz).date(): v for dt, v in series[b]}
-        common = sorted(left.keys() & right.keys())
-        if not common:
-            raise RuntimeError(f"No overlapping dates for {a} and {b}.")
-        data = {
-            f"{a}/{b}": [
-                (
-                    datetime.combine(day, datetime.min.time(), target_tz),
-                    left[day] / right[day] if right[day] != 0 else math.nan,
-                )
-                for day in common
-            ]
-        }
+    data = prepare_series(series, mode, target_tz)
     # Reuse the project's existing categorical palettes exactly.
     from matplotlib import colormaps
     from matplotlib.colors import to_hex
@@ -292,9 +274,6 @@ def build_figure(
     for index, (name, points) in enumerate(data.items()):
         xs = [dt for dt, _ in points]
         ys = [v for _, v in points]
-        transform = _TRANSFORMS.get(mode)
-        if transform:
-            xs, ys = transform(xs, ys)
         hover = [
             escape(dt.astimezone(target_tz).strftime("%Y-%m-%d %H:%M:%S %Z %z"))
             for dt in xs
@@ -309,10 +288,7 @@ def build_figure(
                     dt.astimezone(timezone.utc).isoformat().replace("+00:00", "")
                     for dt in xs
                 ],
-                y=[
-                    v if math.isfinite(v) and (mode != "log" or v > 0) else None
-                    for v in ys
-                ],
+                y=[v if math.isfinite(v) else None for v in ys],
                 name=escape(name),
                 mode="lines+markers" if len(xs) <= 100 else "lines",
                 connectgaps=False,

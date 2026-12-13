@@ -78,6 +78,38 @@ app = typer.Typer(
 )
 
 
+TimeRange = tuple[datetime | None, datetime | None]
+
+
+def filtered_data(
+    fetched: dict[str, TimeSeries],
+    time_range: TimeRange | None,
+    first_period: str | None,
+    gaps: str,
+) -> tuple[dict[str, TimeSeries], TimeRange | None]:
+    bounds: tuple[datetime | None, datetime | None] | None
+    if first_period is not None:
+        duration = parse_period(first_period)
+        assert duration is not None
+        start = min(dt for points in fetched.values() for dt, _ in points)
+        bounds = (start, start + duration)
+    else:
+        bounds = time_range
+    if bounds is not None:
+        start_bound, end_bound = bounds
+        fetched = {
+            name: [
+                (dt, v)
+                for dt, v in points
+                if (start_bound is None or dt >= start_bound)
+                and (end_bound is None or dt <= end_bound)
+            ]
+            for name, points in fetched.items()
+        }
+    fetched = apply_gaps(fetched, gaps)
+    return fetched, bounds
+
+
 def _run_source(
     ctx: typer.Context,
     items: list[str],
@@ -111,53 +143,14 @@ def _run_source(
     observation_cache = ObservationCache(fetch_fn, cache_resolution)
 
     if opts["serve"]:
-        from threading import Lock
-        from uuid import uuid4
-
         from termseries.browser import render_html
-        from termseries.viewer import prepare_view
+        from termseries.cache import ViewerSnapshots
+        from termseries.viewer import prepare_view, select_view
         from termseries.viewer_server import serve_viewer
 
-        snapshots: dict[
-            str, tuple[tuple[str, ...], dict[str, TimeSeries], dict[str, str]]
-        ] = {}
-        latest: dict[tuple[str, ...], str] = {}
-        fetch_lock = Lock()
-
-        def load_data(
-            symbols: list[str], snapshot: str | None = None, refresh: bool = False
-        ) -> tuple[str, dict[str, TimeSeries], dict[str, str]]:
-            with fetch_lock:
-                key = tuple(symbols)
-                if snapshot is not None:
-                    record = snapshots.get(snapshot)
-                    if record is None or record[0] != key:
-                        raise ValueError(
-                            "This data snapshot has expired. Use Refresh data."
-                        )
-                    return snapshot, record[1], record[2]
-                token = latest.get(key)
-                if not refresh and token in snapshots:
-                    record = snapshots[token]
-                    return token, record[1], record[2]
-                fetched = observation_cache.load(symbols, period, refresh=refresh)
-                units = {
-                    name: unit_resolver(name) if unit_resolver else value_unit or "USD"
-                    for name in fetched
-                }
-                if not fetched or not any(fetched.values()):
-                    raise ValueError(
-                        "No observations returned for these source inputs."
-                    )
-                if len(snapshots) >= 8:
-                    expired = next(iter(snapshots))
-                    old_key = snapshots.pop(expired)[0]
-                    if latest.get(old_key) == expired:
-                        latest.pop(old_key)
-                token = uuid4().hex
-                snapshots[token] = (key, fetched, units)
-                latest[key] = token
-                return token, fetched, units
+        snapshots = ViewerSnapshots(
+            observation_cache, period, unit_resolver, value_unit
+        )
 
         def live_unit(units: dict[str, str]) -> str:
             distinct = set(units.values())
@@ -170,34 +163,11 @@ def _run_source(
                 )
             return next(iter(distinct), value_unit or "USD")
 
-        def filtered_data(fetched: dict[str, TimeSeries]) -> dict[str, TimeSeries]:
-            bounds: tuple[datetime | None, datetime | None] | None
-            if first_period is not None:
-                duration = parse_period(first_period)
-                assert duration is not None
-                start = min(dt for points in fetched.values() for dt, _ in points)
-                bounds = (start, start + duration)
-            else:
-                bounds = time_range
-            if bounds is not None:
-                start_bound, end_bound = bounds
-                fetched = {
-                    name: [
-                        (dt, v)
-                        for dt, v in points
-                        if (start_bound is None or dt >= start_bound)
-                        and (end_bound is None or dt <= end_bound)
-                    ]
-                    for name, points in fetched.items()
-                }
-            fetched = apply_gaps(fetched, opts["gaps"])
-            return fetched
-
         def render_live(symbols: list[str], refresh: bool = False) -> str:
-            snapshot, fetched, units = load_data(symbols, refresh=refresh)
+            snapshot, fetched, units = snapshots.load(symbols, refresh=refresh)
             resolved_unit = live_unit(units)
             return render_html(
-                filtered_data(fetched),
+                filtered_data(fetched, time_range, first_period, opts["gaps"])[0],
                 opts["ratio"] or (4, 1),
                 display_period,
                 controls=True,
@@ -228,41 +198,9 @@ def _run_source(
             token = state.get("snapshot")
             if token is not None and not isinstance(token, str):
                 raise ValueError("Invalid data snapshot.")
-            _, fetched, units = load_data(symbols, snapshot=token)
-            data = filtered_data(fetched)
-            included = state.get("included", list(data))
-            if (
-                not isinstance(included, list)
-                or not included
-                or any(
-                    not isinstance(name, str) or name not in data for name in included
-                )
-            ):
-                raise ValueError("Select at least one loaded series for calculations.")
-            selected = {
-                name: points for name, points in data.items() if name in included
-            }
-            allowed = {
-                "mode",
-                "cycle",
-                "ridge_values",
-                "ridge_layout",
-                "rank_ties",
-                "line_style",
-                "aligned_values",
-            }
-            settings = {key: value for key, value in state.items() if key in allowed}
-            if any(not isinstance(value, str) for value in settings.values()):
-                raise ValueError("View settings must be strings.")
-            if settings.get("mode", "absolute") not in {mode.value for mode in Mode}:
-                raise ValueError("Unknown chart mode.")
-            if settings.get("line_style", "linear") not in (
-                "linear",
-                "step-pre",
-                "step-post",
-                "step-mid",
-            ):
-                raise ValueError("Unknown line style.")
+            _, fetched, units = snapshots.load(symbols, snapshot=token)
+            data, _ = filtered_data(fetched, time_range, first_period, opts["gaps"])
+            selected, settings = select_view(data, state)
             settings.update(
                 tz=opts["tz"],
                 color_cycle=opts["colors"],
@@ -342,30 +280,14 @@ def _run_source(
     typer.echo(fetching_message, err=True)
     try:
         data = fetch_fn(items, period)
-        if first_period is not None:
-            duration = parse_period(first_period)
-            assert duration is not None  # validated by _validate_first
-            all_ts = [dt for series in data.values() for dt, _ in series]
-            first_start = min(all_ts)
-            time_range = (first_start, first_start + duration)
+        data, time_range = filtered_data(data, time_range, first_period, opts["gaps"])
         if time_range is not None:
-            range_start, range_end = time_range
-            data = {
-                name: [
-                    (dt, value)
-                    for dt, value in series
-                    if (range_start is None or dt >= range_start)
-                    and (range_end is None or dt <= range_end)
-                ]
-                for name, series in data.items()
-            }
             empty = [name for name, series in data.items() if not series]
             if empty:
                 raise RuntimeError(
                     "No data left after applying the requested time range "
                     f"for: {', '.join(empty)}."
                 )
-        data = apply_gaps(data, opts["gaps"])
         cycle_count = None
         if opts["mode"] == "seasonal" and not opts["controls"]:
             cycle_count = count_cycles(data, opts["cycle"], tz=resolve_tz(opts["tz"]))

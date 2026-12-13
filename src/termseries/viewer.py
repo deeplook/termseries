@@ -11,7 +11,7 @@ from typing import Any
 
 from termseries.period import resolve_tz
 from termseries.seasonal import count_cycles, wrap_series
-from termseries.types import ColorCycle, Mode, TimeSeries
+from termseries.types import ColorCycle, LineStyle, Mode, TimeSeries
 
 
 def prepare_view(
@@ -234,3 +234,34 @@ def render_viewer(
             + ";",
         )
     )
+
+
+def select_view(
+    data: dict[str, TimeSeries], state: dict[str, Any]
+) -> tuple[dict[str, TimeSeries], dict[str, Any]]:
+    """Validate live controls before passing selections to the chart builder."""
+    included = state.get("included", list(data))
+    if (
+        not isinstance(included, list)
+        or not included
+        or any(not isinstance(name, str) or name not in data for name in included)
+    ):
+        raise ValueError("Select at least one loaded series for calculations.")
+    selected = {name: points for name, points in data.items() if name in included}
+    allowed = {
+        "mode",
+        "cycle",
+        "ridge_values",
+        "ridge_layout",
+        "rank_ties",
+        "line_style",
+        "aligned_values",
+    }
+    settings = {key: value for key, value in state.items() if key in allowed}
+    if any(not isinstance(value, str) for value in settings.values()):
+        raise ValueError("View settings must be strings.")
+    if settings.get("mode", "absolute") not in {mode.value for mode in Mode}:
+        raise ValueError("Unknown chart mode.")
+    if settings.get("line_style", "linear") not in {style.value for style in LineStyle}:
+        raise ValueError("Unknown line style.")
+    return selected, settings

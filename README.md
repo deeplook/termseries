@@ -7,9 +7,9 @@
 [![License](https://img.shields.io/github/license/deeplook/termseries.svg)](https://github.com/deeplook/termseries/blob/main/LICENSE)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=flat&logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/deeplook)
 
-Render time series in your terminal or as interactive browser charts. Plot Yahoo
-Finance prices, Polymarket histories, Home Assistant sensors, Obsidian daily-note
-fields, or local CSV data.
+**Explore time series from the command line.** Plot a CSV file, compare trends,
+spot seasonal patterns and export interactive charts that work offline.
+Connect directly to Yahoo Finance, Polymarket, Home Assistant or Obsidian.
 
 **[Documentation](https://deeplook.github.io/termseries/)** ·
 [Examples](https://deeplook.github.io/termseries/examples/) ·
@@ -17,6 +17,10 @@ fields, or local CSV data.
 [Changelog](CHANGELOG.md)
 
 ![termseries output in Rex](images/termseries-rex.png)
+
+| [Indexed comparison](docs/modes.md) | [Seasonal overlay](docs/seasonal.md) | [Interactive terminal](docs/tui.md) |
+| --- | --- | --- |
+| ![Series rebased to 100](images/indexed.png) | ![Cycles overlaid on a shared axis](images/seasonal.png) | ![Interactive terminal controls](docs/assets/termseries-tui.png) |
 
 ## Install
 
@@ -29,6 +33,13 @@ pip install 'termseries[browser]'
 Or use uv: `uv tool install termseries`. Python 3.10 or newer is required.
 
 ## Quick start
+
+Download [sensors.csv](docs/assets/sensors.csv) and run this from its directory
+for an offline first chart.
+
+```sh
+termseries csv sensors.csv --last auto
+```
 
 ```sh
 # Terminal plot or PNG fallback:

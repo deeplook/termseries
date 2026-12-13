@@ -23,9 +23,6 @@ import matplotlib.pyplot as plt  # noqa: E402
 from cycler import cycler  # noqa: E402
 from matplotlib.ticker import FuncFormatter  # noqa: E402
 
-from termseries.chart import (  # noqa: F401
-    _TRANSFORMS,
-)
 from termseries.chart import (
     _transform_cumulative as _transform_cumulative,
 )
@@ -41,6 +38,7 @@ from termseries.chart import (
 from termseries.chart import (
     _transform_returns as _transform_returns,
 )
+from termseries.chart import prepare_series
 from termseries.period import resolve_tz
 from termseries.seasonal import SECONDS_PER_WEEK, WEEKDAY_NAMES, parse_cycle
 from termseries.terminal import (
@@ -382,55 +380,24 @@ def _render_png(
         }
         ds = _ds_map.get(line_style, "default")
 
-        if mode == "relative":
-            if len(names) != 2:
-                raise ValueError(
-                    "Relative mode requires exactly 2 series (e.g. AAPL MSFT)."
-                )
-            pts_a = series[names[0]]
-            pts_b = series[names[1]]
-            closes_a = {dt.astimezone(target_tz).date(): c for dt, c in pts_a}
-            closes_b = {dt.astimezone(target_tz).date(): c for dt, c in pts_b}
-            common = sorted(closes_a.keys() & closes_b.keys())
-            if not common:
-                raise RuntimeError(
-                    f"No overlapping dates for {names[0]} and {names[1]}."
-                )
-            xs = common
-            ys = [closes_a[d] / closes_b[d] for d in common]
+        prepared = prepare_series(series, mode, target_tz)
+        for name, points in prepared.items():
+            xs = [dt for dt, _ in points]
+            ys = [v for _, v in points]
+            label = (
+                f"{display_names[names[0]]}/{display_names[names[1]]}"
+                if mode == "relative"
+                else display_names[name]
+            )
             n = len(xs)
-            marker = "o" if n <= 100 else None
-            ms = max(2, 8 - n // 15)
             ax.plot(
-                # matplotlib accepts date/datetime x-values at runtime, but its stubs
-                # only type the numeric/array overloads.
                 xs,  # type: ignore[arg-type]
                 ys,
-                label=f"{display_names[names[0]]}/{display_names[names[1]]}",
-                marker=marker,
-                markersize=ms,
+                label=label,
+                marker="o" if n <= 100 else None,
+                markersize=max(2, 8 - n // 15),
                 drawstyle=ds,
             )
-        else:
-            for name, points in series.items():
-                xs = [dt.astimezone(target_tz) for dt, _ in points]
-                ys = [close for _, close in points]
-                transform = _TRANSFORMS.get(mode)
-                if transform is not None:
-                    xs, ys = transform(xs, ys)
-                n = len(xs)
-                marker = "o" if n <= 100 else None
-                ms = max(2, 8 - n // 15)
-                ax.plot(
-                    # See the note above: date/datetime x-values are runtime-valid but
-                    # untyped in matplotlib's stubs.
-                    xs,  # type: ignore[arg-type]
-                    ys,
-                    label=display_names[name],
-                    marker=marker,
-                    markersize=ms,
-                    drawstyle=ds,
-                )
         if mode == "log":
             ax.set_yscale("log")
 

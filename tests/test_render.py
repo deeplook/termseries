@@ -545,7 +545,7 @@ class TestTransforms:
 
     def test_returns_single(self) -> None:
         xs, ys = _transform_returns([1], [100])
-        assert xs == [1] and ys == [100]
+        assert xs == [] and ys == []
 
     def test_cumulative(self) -> None:
         xs = [1, 2, 3]
@@ -568,7 +568,7 @@ class TestTransforms:
 
     def test_delta_single(self) -> None:
         xs, ys = _transform_delta([1], [100])
-        assert xs == [1] and ys == [100]
+        assert xs == [] and ys == []
 
     # --- NaN propagation tests ---
 
