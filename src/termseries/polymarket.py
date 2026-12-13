@@ -14,7 +14,7 @@ import requests
 from termseries.period import filter_period, polymarket_covering_range, resolve_tz
 from termseries.types import TimeSeries
 
-_CLOB_URL = "https://clob.polymarket.com"
+_HISTORY_URL = "https://data-api.polymarket.com/v2/prices-history"
 _GAMMA_URL = "https://gamma-api.polymarket.com"
 _HEADERS = {"User-Agent": "termseries/0.4.0"}
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
@@ -272,29 +272,43 @@ def _fetch_price_history(
     interval: str,
     fidelity: int,
 ) -> TimeSeries:
-    """Fetch a Polymarket token's price history from the public CLOB API."""
+    """Fetch token prices from the public Polymarket Data API."""
     params: dict[str, str | int] = {
-        "market": token_id,
+        "tokenId": token_id,
         "interval": interval,
-        "fidelity": fidelity,
+        "limit": 10000,
     }
+    # Short buckets on max/all silently restrict history to recent data.
+    # Let the API choose its full-history resolution by default.
+    if interval not in ("max", "all") or fidelity > 1:
+        minimum = {"1w": 5, "1m": 10, "max": 720, "all": 720}.get(interval, 1)
+        params["bucketSeconds"] = max(minimum, fidelity) * 60
 
-    payload = _get_json(f"{_CLOB_URL}/prices-history", params=params)
-    if not isinstance(payload, dict):
-        raise RuntimeError(
-            f"{token_id}: unexpected Polymarket history response: {payload!r}"
-        )
+    history: list[object] = []
+    seen: set[str] = set()
+    while True:
+        payload = _get_json(_HISTORY_URL, params=params)
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+            raise RuntimeError(f"{token_id}: unexpected Polymarket history response.")
+        history.extend(payload["data"])
+        page = payload.get("pagination")
+        if not isinstance(page, dict) or not page.get("has_more"):
+            break
+        cursor = page.get("next_cursor")
+        if not isinstance(cursor, str) or not cursor or cursor in seen:
+            raise RuntimeError(f"{token_id}: invalid Polymarket history cursor.")
+        seen.add(cursor)
+        params = {**params, "cursor": cursor}
 
-    history = payload.get("history")
-    if not isinstance(history, list) or not history:
+    if not history:
         raise RuntimeError(f"{token_id}: no price history returned.")
 
     points: TimeSeries = []
     for item in history:
         if not isinstance(item, dict):
             continue
-        ts = item.get("t")
-        price = item.get("p")
+        ts = item.get("timestamp")
+        price = item.get("price")
         if ts is None or price is None:
             continue
         points.append(

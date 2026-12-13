@@ -3,8 +3,8 @@
 Plot the price history for a prediction-market outcome:
 
 ```sh
-termseries polymarket will-bitcoin-hit-150k-in-2026
-termseries polymarket will-bitcoin-hit-150k-in-2026 --outcome no --last 30d
+termseries polymarket will-phoenix-suns-win-the-2027-nba-finals
+termseries polymarket will-phoenix-suns-win-the-2027-nba-finals --outcome no --last 30d
 ```
 
 Market availability and history depend on the source. Use a currently available
@@ -16,7 +16,11 @@ market identifier when reproducing these examples.
 |---|---|
 | `--outcome` | Outcome label to chart, usually `yes` or `no` for binary markets (default: `yes`) |
 | `--interval` | Aggregation interval: `auto` (default), `max`, `all`, `1m`, `1h`, `6h`, `1d`, `1w` |
-| `--fidelity` | Data fidelity in minutes for the Polymarket history API (default: `1`) |
+| `--fidelity` | Requested spacing in minutes (default: `1`). Weekly requests use at least 5 minutes and monthly requests at least 10 minutes. |
+
+For `max` and `all`, the default lets Polymarket select the resolution.
+For custom spacing, termseries uses at least 12 hours on these windows
+to avoid losing older data.
 
 When `--interval auto` (the default), termseries picks a sensible interval based
 on the period duration:

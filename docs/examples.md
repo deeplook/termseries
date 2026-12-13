@@ -81,13 +81,13 @@ termseries -i hass sensor.power_consumption
 # --- Polymarket markets ---
 
 # Plot a Polymarket market's "yes" price
-termseries polymarket will-bitcoin-hit-150k-in-2026
+termseries polymarket will-phoenix-suns-win-the-2027-nba-finals
 
 # Plot the "no" outcome instead
-termseries polymarket will-bitcoin-hit-150k-in-2026 --outcome no
+termseries polymarket will-phoenix-suns-win-the-2027-nba-finals --outcome no
 
 # Last 30 days
-termseries polymarket will-bitcoin-hit-150k-in-2026 --last 30d
+termseries polymarket will-phoenix-suns-win-the-2027-nba-finals --last 30d
 
 # --- CSV files ---
 

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Separated viewer markup, styles and scripts while keeping offline HTML exports self-contained.
 
 ### Fixed
+- Restored Polymarket charts after the retirement of the CLOB price history endpoint and refreshed the CLI examples.
 - Standalone rank, aligned and ridge charts can now apply the automatic dark theme without a missing chart reference.
 
 ## [0.6.1] - 2026-12-13

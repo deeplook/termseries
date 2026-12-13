@@ -170,8 +170,24 @@ class TestSearchMarketPayload:
 
 
 class TestFetchPriceHistory:
+    def test_weekly_history_uses_five_minute_buckets_and_follows_cursor(self) -> None:
+        first = {
+            "data": [{"timestamp": 1000, "price": 0.4}],
+            "pagination": {"has_more": True, "next_cursor": "next"},
+        }
+        last = {"data": [{"timestamp": 1300, "price": 0.5}]}
+        with patch(
+            "termseries.polymarket.requests.get",
+            side_effect=[_mock_resp(first), _mock_resp(last)],
+        ) as get:
+            points = _fetch_price_history("1001", interval="1w", fidelity=1)
+        assert [price for _, price in points] == [0.4, 0.5]
+        params = get.call_args_list[0].kwargs["params"]
+        assert params["bucketSeconds"] == 300
+        assert get.call_args.kwargs["params"] == {**params, "cursor": "next"}
+
     def test_parses_history_points_as_utc(self) -> None:
-        payload = {"history": [{"t": 1_700_000_000, "p": 0.44}]}
+        payload = {"data": [{"timestamp": 1_700_000_000, "price": 0.44}]}
         with patch(
             "termseries.polymarket.requests.get", return_value=_mock_resp(payload)
         ):
@@ -182,7 +198,7 @@ class TestFetchPriceHistory:
         with (
             patch(
                 "termseries.polymarket.requests.get",
-                return_value=_mock_resp({"history": []}),
+                return_value=_mock_resp({"data": []}),
             ),
             pytest.raises(RuntimeError, match="no price history"),
         ):
@@ -195,7 +211,7 @@ class TestFetchPolymarketSeries:
             "clobTokenIds": '["1001", "1002"]',
             "outcomes": '["Yes", "No"]',
         }
-        history_payload = {"history": [{"t": _recent_ts(1), "p": 0.61}]}
+        history_payload = {"data": [{"timestamp": _recent_ts(1), "price": 0.61}]}
 
         with patch(
             "termseries.polymarket.requests.get",
@@ -213,9 +229,12 @@ class TestFetchPolymarketSeries:
         assert data["Polymarket: Yes"][0][1] == 0.61
         assert mock_get.call_count == 2
         history_call = mock_get.call_args_list[1]
-        assert history_call.kwargs["params"]["market"] == "1001"
+        assert (
+            history_call.args[0] == "https://data-api.polymarket.com/v2/prices-history"
+        )
+        assert history_call.kwargs["params"]["tokenId"] == "1001"
         assert history_call.kwargs["params"]["interval"] == "1h"
-        assert history_call.kwargs["params"]["fidelity"] == 3
+        assert history_call.kwargs["params"]["bucketSeconds"] == 180
         assert "startTs" not in history_call.kwargs["params"]
         assert "endTs" not in history_call.kwargs["params"]
 
@@ -224,7 +243,7 @@ class TestFetchPolymarketSeries:
             "clobTokenIds": '["1001", "1002"]',
             "outcomes": '["Yes", "No"]',
         }
-        history_payload = {"history": [{"t": 1_700_000_000, "p": 0.61}]}
+        history_payload = {"data": [{"timestamp": 1_700_000_000, "price": 0.61}]}
 
         with patch(
             "termseries.polymarket.requests.get",
@@ -234,6 +253,7 @@ class TestFetchPolymarketSeries:
 
         params = mock_get.call_args_list[1].kwargs["params"]
         assert params["interval"] == "max"
+        assert "bucketSeconds" not in params
         assert "startTs" not in params
         assert "endTs" not in params
 
@@ -243,9 +263,9 @@ class TestFetchPolymarketSeries:
             "outcomes": '["Yes", "No"]',
         }
         history_payload = {
-            "history": [
-                {"t": _recent_ts(200), "p": 0.10},
-                {"t": _recent_ts(1), "p": 0.20},
+            "data": [
+                {"timestamp": _recent_ts(200), "price": 0.10},
+                {"timestamp": _recent_ts(1), "price": 0.20},
             ]
         }
 
@@ -277,8 +297,8 @@ class TestFetchPolymarketSeries:
                 },
             ]
         }
-        history_a = {"history": [{"t": _recent_ts(1), "p": 0.61}]}
-        history_b = {"history": [{"t": _recent_ts(1), "p": 0.24}]}
+        history_a = {"data": [{"timestamp": _recent_ts(1), "price": 0.61}]}
+        history_b = {"data": [{"timestamp": _recent_ts(1), "price": 0.24}]}
 
         with patch(
             "termseries.polymarket._get_json",
@@ -310,8 +330,8 @@ class TestFetchPolymarketSeries:
                 },
             ]
         }
-        history_a = {"history": [{"t": _recent_ts(1), "p": 0.61}]}
-        history_b = {"history": [{"t": _recent_ts(1), "p": 0.24}]}
+        history_a = {"data": [{"timestamp": _recent_ts(1), "price": 0.61}]}
+        history_b = {"data": [{"timestamp": _recent_ts(1), "price": 0.24}]}
 
         with (
             patch(
@@ -340,7 +360,7 @@ class TestFetchPolymarketSeries:
             "clobTokenIds": '["1001", "1002"]',
             "outcomes": '["Yes", "No"]',
         }
-        history_payload = {"history": [{"t": _recent_ts(1), "p": 0.61}]}
+        history_payload = {"data": [{"timestamp": _recent_ts(1), "price": 0.61}]}
 
         with (
             patch(
@@ -371,8 +391,8 @@ class TestFetchPolymarketSeries:
                 },
             ]
         }
-        history_a = {"history": [{"t": _recent_ts(1), "p": 0.61}]}
-        empty_history: dict[str, list[object]] = {"history": []}
+        history_a = {"data": [{"timestamp": _recent_ts(1), "price": 0.61}]}
+        empty_history: dict[str, list[object]] = {"data": []}
 
         with patch(
             "termseries.polymarket._get_json",

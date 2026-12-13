@@ -25,7 +25,7 @@ def polymarket(
     markets: Annotated[
         list[str],
         typer.Argument(
-            help="Polymarket market slugs (e.g. will-bitcoin-hit-150k-in-2026)"
+            help="Market slugs (e.g. will-phoenix-suns-win-the-2027-nba-finals)"
         ),
     ],
     last: MarketLastOption = None,
