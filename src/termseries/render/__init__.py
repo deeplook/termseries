@@ -28,6 +28,7 @@ from termseries.chart import (
 from termseries.chart import (
     _transform_returns as _transform_returns,
 )
+from termseries.detect import detect_supported_image_protocols
 from termseries.render.axes import (
     _calendar_divider_locator as _calendar_divider_locator,
 )
@@ -80,6 +81,19 @@ def _write_png_file(path: str, png: bytes) -> None:
         raise RuntimeError(f"Could not write to {path}: {exc}") from exc
 
 
+def _inline_protocol(probes: dict[str, bool] | None = None) -> str | None:
+    """Use known terminal identifiers first, then ask an unidentified TTY."""
+    if _is_kitty() or _is_ghostty():
+        return "kitty"
+    if _is_iterm2():
+        return "iterm2"
+    if _is_sixel_terminal():
+        return "sixel"
+    if probes is None:
+        probes = detect_supported_image_protocols()
+    return next((name for name in ("kitty", "iterm2", "sixel") if probes[name]), None)
+
+
 def _output_png(
     png: bytes,
     series_names: list[str],
@@ -101,7 +115,7 @@ def _output_png(
         "-"      — write raw PNG bytes to stdout (no terminal escapes)
         other    — write PNG to this path
     protocol:
-        "auto"   — detect from terminal environment (default)
+        "auto"   — detect from terminal identity or a capability query (default)
         "kitty"  — Kitty Terminal Graphics Protocol
         "iterm2" — iTerm2 OSC 1337 Inline Images Protocol
         "sixel"  — Sixel graphics
@@ -132,49 +146,28 @@ def _output_png(
 
     # --- Inline / auto logic ---
 
-    def _emit_inline() -> bool:
-        """Emit PNG inline using the resolved protocol. Returns False when protocol
-        is 'auto' and no supported terminal is detected."""
-        if not sys.stdout.isatty():
-            return False
-        if protocol == "kitty":
-            _print_kitty_png(png)
-        elif protocol == "iterm2":
-            _print_iterm2_png(png)
-        elif protocol == "sixel":
-            _print_sixel_png(png)
-        else:  # auto: run detection chain
-            if _is_kitty() or _is_ghostty():
-                _print_kitty_png(png)
-            elif _is_iterm2():
-                _print_iterm2_png(png)
-            elif _is_sixel_terminal():
-                _print_sixel_png(png)
-            else:
-                return False
-        sys.stdout.flush()
-        return True
+    if sys.stdout.isatty():
+        selected: str | None = protocol
+        if protocol == "auto":
+            selected = _inline_protocol()
+        elif output == "auto" and _inline_protocol() is None:
+            selected = None
+        if selected is not None:
+            writers = {
+                "kitty": _print_kitty_png,
+                "iterm2": _print_iterm2_png,
+                "sixel": _print_sixel_png,
+            }
+            writers[selected](png)
+            sys.stdout.flush()
+            return
 
     if output == "inline":
-        if not _emit_inline():
-            warnings.warn(
-                "No inline protocol detected; falling back to file output.",
-                stacklevel=2,
-            )
-            # fall through to auto-named file below
-        else:
-            return
-    else:  # auto
-        if protocol != "auto":
-            # Explicit protocol: go inline only if auto-detection would have
-            if _is_kitty() or _is_ghostty() or _is_iterm2() or _is_sixel_terminal():
-                _emit_inline()
-                return
-            # else fall through to auto-named file
-        else:
-            if _emit_inline():
-                return
-            # else fall through to auto-named file
+        warnings.warn(
+            "No inline protocol detected; falling back to file output.",
+            stacklevel=2,
+        )
+    else:
         print("No inline image protocol detected; saving plot to file.")
 
     # Auto-named file fallback

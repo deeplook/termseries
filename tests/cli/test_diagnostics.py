@@ -27,12 +27,7 @@ class TestInfoCommand:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """The info command exits 0 and includes key labels in output."""
-        with (
-            patch("termseries.cli.supports_kitty_graphics", return_value=False),
-            patch("termseries.cli.supports_iterm2_inline_images", return_value=False),
-            patch("termseries.cli.supports_sixel", return_value=False),
-        ):
-            result = runner.invoke(app, ["info"])
+        result = runner.invoke(app, ["info"])
         assert result.exit_code == 0
         assert "Terminal info" in result.output
         assert "Kitty protocol" in result.output
@@ -43,10 +38,5 @@ class TestInfoCommand:
     ) -> None:
         """Info command prints env vars that are set."""
         monkeypatch.setenv("TERM", "xterm-kitty")
-        with (
-            patch("termseries.cli.supports_kitty_graphics", return_value=True),
-            patch("termseries.cli.supports_iterm2_inline_images", return_value=False),
-            patch("termseries.cli.supports_sixel", return_value=False),
-        ):
-            result = runner.invoke(app, ["info"])
+        result = runner.invoke(app, ["info"])
         assert "TERM=xterm-kitty" in result.output

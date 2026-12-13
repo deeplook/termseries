@@ -36,11 +36,12 @@ def _print_kitty_png(png_bytes: bytes) -> None:
 def _print_sixel_png(png_bytes: bytes) -> None:
     """Print a PNG inline as Sixel graphics."""
     from PIL import Image as PILImage
-    from textual_image.renderable import sixel
+
+    # Import the encoder directly. The renderable package probes the TTY again.
+    from textual_image._sixel import image_to_sixels
 
     img = PILImage.open(BytesIO(png_bytes))
-    # image_to_sixels works at runtime but is not an explicitly exported attribute.
-    sys.stdout.write(sixel.image_to_sixels(img))  # type: ignore[attr-defined]
+    sys.stdout.write(image_to_sixels(img))
     sys.stdout.write("\n")
 
 
@@ -59,13 +60,17 @@ def _is_kitty() -> bool:
     """Return True if running inside the Kitty terminal."""
     return (
         os.environ.get("TERM", "").startswith("xterm-kitty")
-        or os.environ.get("TERM_PROGRAM") == "kitty"
+        or os.environ.get("TERM_PROGRAM", "").lower() == "kitty"
+        or bool(os.environ.get("KITTY_WINDOW_ID"))
     )
 
 
 def _is_ghostty() -> bool:
     """Return True if running inside the Ghostty terminal."""
-    return os.environ.get("TERM", "").startswith("xterm-ghostty")
+    return (
+        os.environ.get("TERM", "").startswith("xterm-ghostty")
+        or os.environ.get("TERM_PROGRAM", "").lower() == "ghostty"
+    )
 
 
 def _is_iterm2() -> bool:

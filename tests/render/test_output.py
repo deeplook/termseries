@@ -151,3 +151,38 @@ class TestAutoOutputFilename:
         """Characters invalid in Windows filenames (e.g. ':') are replaced."""
         name = _auto_output_filename(["MARKET-LABEL:YES"], "30d", (4, 1))
         assert not set('<>:"/\\|?*').intersection(name)
+
+
+@pytest.mark.usefixtures("_clean_env")
+@pytest.mark.parametrize("protocol", ["kitty", "iterm2", "sixel"])
+def test_unknown_terminal_uses_probe(small_png: bytes, protocol: str) -> None:
+    replies = {name: name == protocol for name in ("kitty", "iterm2", "sixel")}
+    with (
+        patch("sys.stdout.isatty", return_value=True),
+        patch(
+            "termseries.render.detect_supported_image_protocols", return_value=replies
+        ),
+        patch(f"termseries.render._print_{protocol}_png") as emit,
+    ):
+        _output_png(small_png, ["A"], (4, 1), "7d")
+    emit.assert_called_once_with(small_png)
+
+
+@pytest.mark.usefixtures("_clean_env")
+@pytest.mark.parametrize(
+    ("key", "value"), [("TERM_PROGRAM", "ghostty"), ("KITTY_WINDOW_ID", "7")]
+)
+def test_known_terminal_skips_probe(
+    small_png: bytes, monkeypatch: pytest.MonkeyPatch, key: str, value: str
+) -> None:
+    monkeypatch.setenv(key, value)
+    with (
+        patch("sys.stdout.isatty", return_value=True),
+        patch(
+            "termseries.render.detect_supported_image_protocols",
+            side_effect=AssertionError,
+        ),
+        patch("termseries.render._print_kitty_png") as emit,
+    ):
+        _output_png(small_png, ["A"], (4, 1), "7d")
+    emit.assert_called_once_with(small_png)

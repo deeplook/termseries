@@ -41,6 +41,7 @@ def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
     for var in (
         "TERM",
         "TERM_PROGRAM",
+        "KITTY_WINDOW_ID",
         "LC_TERMINAL",
         "ITERM_SESSION_ID",
         "SSH_CONNECTION",

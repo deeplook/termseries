@@ -1,59 +1,11 @@
-"""
-Terminal image protocol detection.
+"""Probe terminal graphics protocols on a foreground Unix terminal.
 
-This module provides runtime detection for three widely used terminal graphics
-protocols:
-
-- iTerm2 Inline Images Protocol (OSC 1337)
-- Kitty Terminal Graphics Protocol (APC)
-- Sixel Graphics Protocol (DEC DCS)
-
-Three dedicated functions implement the detection for each protocol, each
-emitting a non-destructive query sequence and parsing the terminal's response
-according to the official specifications. A fourth convenience function invokes
-all three detectors sequentially and returns a dictionary of results.
-
-Detection is performed by temporarily switching the terminal to raw mode,
-writing the query, and reading the response within a short timeout. The private
-helper ``_read_response()`` ensures reliable capture of control sequences while
-restoring the original terminal settings in all cases.
-
-The implementation follows the exact query formats and response semantics
-documented by:
-
-- iTerm2 (Terminal Feature Reporting)
-- Kitty (graphics-protocol query action)
-- Sixel (Primary Device Attributes query, as used by standard tools such as lsix)
-
-Platform compatibility
-----------------------
-Detection relies on ``termios``/``tty``, which only exist on Unix-like
-systems. On platforms without them (Windows), every public function returns
-a negative result (``False`` or ``b""``) without touching stdin/stdout,
-instead of raising.
-
-Usage
------
-.. code-block:: python
-
-    from terminal_image_detection import detect_supported_image_protocols
-
-    supported = detect_supported_image_protocols()
-    if supported["kitty"]:
-        # Use Kitty graphics protocol
-        ...
-
-Notes
------
-- All queries are safe and non-destructive.
-- The functions are thread-safe with respect to terminal state.
-- Detection works inside multiplexers (tmux, screen, etc.) provided the outer
-  terminal forwards control sequences and replies.
-- Response parsing relies on the distinct introducers of each protocol,
-  eliminating false positives.
+The terminal must be ready to read replies before the query is written.
+Skip probes on redirected streams and platforms without termios.
 """
 
 import os
+import re
 import select
 import sys
 import time
@@ -66,8 +18,8 @@ except ImportError:  # Windows has neither module
     tty = None  # type: ignore[assignment]
 
 
-def _read_response(timeout: float = 0.5) -> bytes:
-    """Read terminal response in raw mode until data stops arriving or timeout."""
+def _read_response(timeout: float = 0.5, *, query: bytes = b"") -> bytes:
+    """Read terminal response in cbreak mode until data stops arriving or timeout."""
     if termios is None or tty is None:
         return b""
     try:
@@ -76,13 +28,28 @@ def _read_response(timeout: float = 0.5) -> bytes:
         return b""
     if not os.isatty(fd):
         return b""
-    old_settings = termios.tcgetattr(fd)
+    try:
+        if query and (
+            not sys.stdout.isatty()
+            or os.ttyname(fd) != os.ttyname(sys.stdout.fileno())
+            or os.tcgetpgrp(fd) != os.getpgrp()
+        ):
+            return b""
+        old_settings = termios.tcgetattr(fd)
+    except (OSError, ValueError, termios.error):
+        return b""
     response = b""
     try:
-        tty.setraw(fd)
-        end_time = time.time() + timeout
-        while time.time() < end_time:
-            remaining = min(0.05, end_time - time.time())
+        tty.setcbreak(fd, termios.TCSANOW)
+        # Do not flush queued keystrokes or compete with pending input.
+        if query and select.select([fd], [], [], 0)[0]:
+            return b""
+        if query:
+            sys.stdout.buffer.write(query)
+            sys.stdout.flush()
+        end_time = time.monotonic() + timeout
+        while time.monotonic() < end_time:
+            remaining = max(0.0, min(0.05, end_time - time.monotonic()))
             ready, _, _ = select.select([fd], [], [], remaining)
             if ready:
                 chunk = os.read(fd, 1024)
@@ -91,55 +58,50 @@ def _read_response(timeout: float = 0.5) -> bytes:
                 response += chunk
             elif response:  # Data received and stream has quieted
                 break
+    except (OSError, ValueError, termios.error):
+        return b""
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
     return response
 
 
+_ITERM = b"\x1b]1337;Capabilities\x1b\\"
+_KITTY = b"\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\"
+_ATTRIBUTES = b"\x1b[c"
+
+
+def _protocols(response: bytes) -> dict[str, bool]:
+    """Match complete replies, including the ID of our Kitty query."""
+    return {
+        "kitty": b"\x1b_Gi=31;OK\x1b\\" in response,
+        "iterm2": bool(
+            re.search(
+                rb"\x1b\]1337;Capabilities=[^\x1b\x07]*F[^\x1b\x07]*(?:\x07|\x1b\\)",
+                response,
+            )
+        ),
+        "sixel": any(
+            b"4" in params.split(b";")
+            for params in re.findall(rb"\x1b\[\?([0-9;]+)c", response)
+        ),
+    }
+
+
 def supports_iterm2_inline_images() -> bool:
-    """Detect support for the iTerm2 inline images (OSC 1337 File) protocol."""
-    query = "\x1b]1337;Capabilities\x1b\\"
-    sys.stdout.buffer.write(query.encode("ascii"))
-    sys.stdout.flush()
-    response = _read_response(0.3)
-    # Response format: OSC 1337;Capabilities=...ST
-    # Feature "F" indicates FILE / inline-image support
-    return b"Capabilities=" in response and b"F" in response
+    """Check for iTerm2 file support."""
+    return _protocols(_read_response(0.3, query=_ITERM))["iterm2"]
 
 
 def supports_kitty_graphics() -> bool:
-    """Detect support for the Kitty graphics protocol."""
-    # Query action (a=q) + Primary Device Attributes; non-destructive
-    query = "\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\\x1b[c"
-    sys.stdout.buffer.write(query.encode("ascii"))
-    sys.stdout.flush()
-    response = _read_response(0.5)
-    # Supported terminals reply with APC (ESC _G...) before or with the DA response
-    return b"\x1b_G" in response
+    """Check for a positive Kitty graphics acknowledgement."""
+    return _protocols(_read_response(query=_KITTY + _ATTRIBUTES))["kitty"]
 
 
 def supports_sixel() -> bool:
-    """Detect support for the Sixel graphics protocol via Device Attributes (DA)."""
-    query = "\x1b[c"
-    sys.stdout.buffer.write(query.encode("ascii"))
-    sys.stdout.flush()
-    response = _read_response(0.3)
-    if b"[" not in response or b"c" not in response:
-        return False
-    start = response.find(b"[")
-    end = response.find(b"c", start)
-    if start == -1 or end == -1:
-        return False
-    param_str = response[start + 1 : end].decode("ascii", errors="ignore")
-    param_str = param_str.replace("?", ";")
-    params = [p.strip() for p in param_str.split(";") if p.strip()]
-    return "4" in params
+    """Check for Sixel in the primary device attributes."""
+    return _protocols(_read_response(0.3, query=_ATTRIBUTES))["sixel"]
 
 
 def detect_supported_image_protocols() -> dict[str, bool]:
-    """Return a dictionary indicating which of the three protocols are supported."""
-    return {
-        "iterm2": supports_iterm2_inline_images(),
-        "kitty": supports_kitty_graphics(),
-        "sixel": supports_sixel(),
-    }
+    """Query all three protocols in one bounded round trip."""
+    return _protocols(_read_response(0.3, query=_ITERM + _KITTY + _ATTRIBUTES))

@@ -10,6 +10,7 @@ import typer
 from termseries.cli.config import get_config
 from termseries.terminal import (
     _is_docker,
+    _is_ghostty,
     _is_iterm2,
     _is_kitty,
     _is_sixel_terminal,
@@ -22,20 +23,19 @@ def info() -> None:
     """Show terminal environment and inline image protocol support."""
     import os
 
-    from termseries.cli import (
-        supports_iterm2_inline_images,
-        supports_kitty_graphics,
-        supports_sixel,
-    )
+    from termseries.detect import detect_supported_image_protocols
+    from termseries.render import _inline_protocol
 
+    probes = detect_supported_image_protocols()
+    selected = _inline_protocol(probes)
     rows: list[tuple[str, bool | str]] = [
         ("stdout is a TTY", sys.stdout.isatty()),
-        ("Kitty protocol", _is_kitty()),
-        ("Kitty protocol detect", supports_kitty_graphics()),
+        ("Kitty protocol", _is_kitty() or _is_ghostty()),
+        ("Kitty protocol detect", probes["kitty"]),
         ("iTerm2 protocol", _is_iterm2()),
-        ("iTerm2 protocol detect", supports_iterm2_inline_images()),
+        ("iTerm2 protocol detect", probes["iterm2"]),
         ("Sixel protocol", _is_sixel_terminal()),
-        ("Sixel protocol detect", supports_sixel()),
+        ("Sixel protocol detect", probes["sixel"]),
         ("SSH session", _is_ssh_session()),
         ("Docker container", _is_docker()),
         ("Terminal pixel width", str(_terminal_pixel_width() or "unknown")),
@@ -66,12 +66,8 @@ def info() -> None:
     print()
     if not sys.stdout.isatty():
         print("Inline rendering: no (stdout is not a TTY)")
-    elif _is_kitty():
-        print("Inline rendering: yes (kitty)")
-    elif _is_iterm2():
-        print("Inline rendering: yes (iterm2)")
-    elif _is_sixel_terminal():
-        print("Inline rendering: yes (sixel)")
+    elif selected:
+        print(f"Inline rendering: yes ({selected})")
     else:
         print("Inline rendering: no (no supported protocol detected)")
 

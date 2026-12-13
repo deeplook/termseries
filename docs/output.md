@@ -21,7 +21,7 @@ Use `--protocol` to override which inline graphics protocol is used (default: `a
 
 | Value | Protocol |
 |---|---|
-| `auto` | Auto-detect from terminal environment (default) |
+| `auto` | Use terminal identifiers, then query for graphics support (default) |
 | `kitty` | Kitty Terminal Graphics Protocol |
 | `iterm2` | iTerm2 OSC 1337 Inline Images Protocol |
 | `sixel` | Sixel graphics |
@@ -45,35 +45,42 @@ takes precedence over terminal fitting. The interactive TUI (`-i`) defaults to
 `fit` and resizes its chart when the window changes; a one-shot plot uses the
 window dimensions at rendering time.
 
-### Embedded terminals: Herdr and Rex
+### Automatic detection and embedded terminals
 
-Normal inline output recognizes terminals through environment variables such as
-`TERM`, `TERM_PROGRAM`, and iTerm2 markers. It does not actively query image
-protocol support; the `termseries info` command runs those additional probes.
-An embedded terminal can render images while exposing only a generic environment
-(for example, `TERM=xterm-256color`), so automatic detection can fall back to a
-PNG file. Running inside iTerm2 does not necessarily mean an embedded terminal
-exposes iTerm2's identity or graphics protocol.
-
-If Kitty graphics work in your Herdr or Rex terminal, select both inline output
-and the protocol explicitly:
+The demo and individual PNG charts use the same detection rules. Try these
+commands in each terminal, including embedded terminals such as Herdr or Rex.
 
 ```sh
-uv run termseries --output inline --protocol kitty yahoo TSLA
+termseries info
+termseries demo
 ```
 
-Both flags matter: `--output inline` requests inline display even in an
-unrecognized terminal; `--protocol kitty` selects the image encoding. With the
-default `--output auto`, an explicit protocol alone still requires a recognized
-terminal. Inline output also requires stdout to be a TTY, including when a
-protocol is forced.
+With automatic output, termseries first checks terminal identifiers. It uses
+Kitty graphics for Kitty and Ghostty, iTerm2 images for iTerm2, and Sixel
+for WezTerm, VS Code, foot and mlterm.
 
-Use `uv run termseries info` in each terminal to compare its environment and
-protocol probe results. Missing probe replies can also reflect an intermediary
-that does not forward terminal queries, rather than an inability to show images.
-You can persist `OUTPUT=inline` and `PROTOCOL=kitty` using the config files
-listed in [Configuration](configuration.md); use these overrides only in
-terminals known to support the selected protocol.
+If the terminal is unidentified, termseries asks it about graphics support
+and waits up to 300 ms per chart. It prefers a positive Kitty reply, then
+iTerm2 file support, then Sixel. The query requires a foreground Unix
+terminal with stdin and stdout connected to the same TTY and no pending
+input. Redirecting output skips inline rendering. With no detected protocol,
+automatic output saves a PNG.
+
+`termseries info` shows both environment hints and query results. A terminal
+multiplexer may suppress replies even when it can display images. If you have
+verified that Kitty graphics work in that terminal, you can bypass detection
+for all three demo charts.
+
+```sh
+termseries --output inline --protocol kitty demo
+```
+
+Use `iterm2` or `sixel` instead for those protocols. With `--output auto`,
+a protocol override still requires a recognized terminal or a positive
+probe. Even forced inline output requires stdout to be a TTY. To save these
+overrides for a particular terminal, see [Configuration](configuration.md).
+
+### Pixel dimensions
 
 Set output dimensions in pixels with `--width` and `--height`. If you provide
 only one dimension, the CLI infers the other using `--ratio` (4:1 by default).
