@@ -63,14 +63,11 @@ def build_figure(
         from matplotlib import colormaps
         from matplotlib.colors import to_hex
 
-        from termseries.rank import rank_segments, rank_series
+        from termseries.rank import prepare_rank
 
-        if rank_one not in ("top", "bottom"):
-            raise ValueError("Rank one must be top or bottom.")
-        ranked = rank_series(series)
+        ranked, segments, limits = prepare_rank(series, line_style, rank_ties, rank_one)
         fig = go.Figure()
         palette = colormaps[color_cycle]
-        segments = rank_segments(ranked, line_style, rank_ties)
         for index, (name, (rank_times, lanes, ranks)) in enumerate(ranked.items()):
             fig.add_trace(
                 go.Scatter(
@@ -135,9 +132,7 @@ def build_figure(
                 "ticks": "",
             },
             yaxis={
-                "range": [len(series) + 0.4, 0.6]
-                if rank_one == "top"
-                else [0.6, len(series) + 0.4],
+                "range": limits,
                 "tickmode": "linear",
                 "tick0": 1,
                 "dtick": 1,
@@ -155,11 +150,12 @@ def build_figure(
             fig.update_xaxes(range=[dt.isoformat() for dt in xlim])
         return fig
     if mode == "aligned":
-        from termseries.aligned import align_series, alignment_labels, elapsed_unit
+        from termseries.aligned import alignment_labels, prepare_aligned
 
-        aligned = align_series(series, align, aligned_values)
+        aligned, unit_label, aligned_unit = prepare_aligned(
+            series, align, aligned_values, value_unit
+        )
         alignment_info = alignment_labels(series, align, aligned_values)
-        unit_label, days_per_unit = elapsed_unit(aligned)
         fig = go.Figure()
         from matplotlib import colormaps
         from matplotlib.colors import to_hex
@@ -168,7 +164,7 @@ def build_figure(
         for index, (name, (elapsed, observations)) in enumerate(aligned.items()):
             fig.add_trace(
                 go.Scatter(
-                    x=[day / days_per_unit for day in elapsed],
+                    x=elapsed,
                     y=[v if math.isfinite(v) else None for v in observations],
                     name=escape(name),
                     mode="lines",
@@ -195,18 +191,14 @@ def build_figure(
             template="plotly_dark" if theme == "dark" else "plotly_white",
             showlegend=show_legend,
             xaxis={"title": f"{unit_label} since event", "type": "linear"},
-            yaxis={
-                "title": "Index (baseline = 100)"
-                if aligned_values == "indexed"
-                else escape(value_unit)
-            },
+            yaxis={"title": escape(aligned_unit)},
         )
         return fig
     if mode == "ridge":
-        from termseries.ridge import densities
+        from termseries.ridge import prepare_ridge
 
-        curves, rows = densities(
-            series, cycle or "year", ridge_values, ridge_layout, target_tz
+        curves, rows, ridge_unit = prepare_ridge(
+            series, cycle, ridge_values, ridge_layout, target_tz, value_unit
         )
         from matplotlib import colormaps
         from matplotlib.colors import to_hex
@@ -216,7 +208,7 @@ def build_figure(
             name: to_hex(palette(i % palette.N)) for i, name in enumerate(series)
         }
         fig = go.Figure()
-        for label, row, ridge_x, density in curves:
+        for label, row, ridge_x, ridge_y, density in curves:
             fig.add_trace(
                 go.Scatter(
                     x=ridge_x,
@@ -230,7 +222,7 @@ def build_figure(
             fig.add_trace(
                 go.Scatter(
                     x=ridge_x,
-                    y=[row + 1.2 * d for d in density],
+                    y=ridge_y,
                     name=escape(label),
                     line={"color": ridge_colors[label.rsplit(" (", 1)[0]]},
                     mode="lines",
@@ -243,18 +235,11 @@ def build_figure(
                     ),
                 )
             )
-        unit = (
-            "Return (%)"
-            if ridge_values == "returns"
-            else f"Change ({value_unit})"
-            if ridge_values == "delta"
-            else value_unit
-        )
         fig.update_layout(
             title=escape(title if title is not None else f"Ridge ({period_label})"),
             template="plotly_dark" if theme == "dark" else "plotly_white",
             showlegend=show_legend,
-            xaxis={"title": escape(unit)},
+            xaxis={"title": escape(ridge_unit)},
             yaxis={
                 "tickvals": list(range(len(rows))),
                 "ticktext": [escape(row) for row in rows],

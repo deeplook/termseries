@@ -151,3 +151,22 @@ def rank_segments(
                 )
             )
     return result
+
+
+def prepare_rank(
+    data: dict[str, TimeSeries], line_style: str, ties: str, one: str
+) -> tuple[
+    dict[str, tuple[list[datetime], list[float], list[float]]],
+    dict[str, list[tuple[datetime, float, datetime, float]]],
+    tuple[float, float],
+]:
+    """Build rank coordinates, tie segments and limits in display order."""
+    if one not in ("top", "bottom"):
+        raise ValueError("Rank one must be top or bottom.")
+    ranked = rank_series(data)
+    limits = (0.6, len(data) + 0.4)
+    return (
+        ranked,
+        rank_segments(ranked, line_style, ties),
+        limits[::-1] if one == "top" else limits,
+    )

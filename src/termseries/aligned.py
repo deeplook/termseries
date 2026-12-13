@@ -93,3 +93,19 @@ def alignment_labels(
             description += f"; baseline {baseline.astimezone(timezone.utc).isoformat()}"
         labels[name] = description
     return labels
+
+
+def prepare_aligned(
+    data: dict[str, TimeSeries],
+    events: dict[str, datetime] | None,
+    values: str,
+    unit: str,
+) -> tuple[dict[str, tuple[list[float], list[float]]], str, str]:
+    """Convert elapsed days to a common display unit for all series."""
+    aligned = align_series(data, events, values)
+    label, days_per_unit = elapsed_unit(aligned)
+    scaled = {
+        name: ([day / days_per_unit for day in elapsed], observations)
+        for name, (elapsed, observations) in aligned.items()
+    }
+    return scaled, label, "Index (baseline = 100)" if values == "indexed" else unit

@@ -12,10 +12,9 @@ from pathlib import Path
 from typing import Any
 
 from termseries.cache import ObservationCache
-from termseries.gaps import apply_gaps
 from termseries.period import parse_period, parse_time_bound, resolve_tz, xlim_now
 from termseries.render import _render_png
-from termseries.seasonal import count_cycles, wrap_series
+from termseries.seasonal import prepare_seasonal
 from termseries.terminal import (
     _copy_to_clipboard,
     _is_docker,
@@ -25,6 +24,7 @@ from termseries.terminal import (
     _png_dimensions,
 )
 from termseries.types import TimeSeries
+from termseries.window import fetch_window, filtered_data
 
 
 def _build_app(
@@ -453,48 +453,12 @@ def _build_app(
             if explicit_range is None:
                 fetch_period = period
             else:
-                range_start, range_end = explicit_range
-                now = datetime.now(timezone.utc)
-                # range_end is None for a blank "To" field, meaning the
-                # window reaches up to "now" -- recomputed fresh on every
-                # call (including auto-reload ticks) rather than frozen at
-                # whenever the modal was accepted.
-                effective_end = range_end if range_end is not None else now
-                # See the matching comment in cli.py's _resolve_time_range:
-                # a window reaching up to "now" can use a sized duration so
-                # Yahoo doesn't silently coarsen interval=1d to monthly bars
-                # the way it does for range=max on long-lived tickers; a
-                # window anchored to a past end needs the full history.
-                if range_start is not None and effective_end >= now:
-                    span_days = max((min(effective_end, now) - range_start).days + 2, 1)
-                    fetch_period = f"{span_days}d"
-                else:
-                    fetch_period = "max"
+                fetch_period = fetch_window(explicit_range, datetime.now(timezone.utc))
             try:
                 data = observation_cache.load(columns, fetch_period, refresh=refresh)
-                xlim = None
-                if explicit_range is not None:
-                    start, end = explicit_range
-                    data = {
-                        name: [
-                            (dt, v)
-                            for dt, v in series
-                            if (start is None or dt >= start)
-                            and (end is None or dt <= end)
-                        ]
-                        for name, series in data.items()
-                    }
-                    empty = [name for name, series in data.items() if not series]
-                    if empty:
-                        raise RuntimeError(
-                            "No data left after applying the requested time "
-                            f"range for: {', '.join(empty)}."
-                        )
-                    all_ts = [dt for series in data.values() for dt, _ in series]
-                    xlim = (start or min(all_ts), end or max(all_ts))
-                elif anchor_now:
+                data, xlim = filtered_data(data, explicit_range, None, gaps)
+                if xlim is None and anchor_now:
                     xlim = xlim_now(period, data, tz=resolve_tz(tz))
-                data = apply_gaps(data, gaps)
                 render_data = data
                 render_cycle_count: int | None = None
                 if mode == "seasonal":
@@ -502,10 +466,9 @@ def _build_app(
                     # doesn't apply to the synthetic reference-cycle axis;
                     # replace it with tight bounds from the wrapped data.
                     effective_cycle = cycle or "year"
-                    render_cycle_count = count_cycles(
+                    render_data, render_cycle_count = prepare_seasonal(
                         data, effective_cycle, tz=resolve_tz(tz)
                     )
-                    render_data = wrap_series(data, effective_cycle, tz=resolve_tz(tz))
                     if len(render_data) == len(data):
                         self.notify(
                             "--cycle is as long as or longer than the data "

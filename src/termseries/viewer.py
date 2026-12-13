@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from termseries.period import resolve_tz
-from termseries.seasonal import count_cycles, wrap_series
+from termseries.seasonal import prepare_seasonal
 from termseries.types import ColorCycle, LineStyle, Mode, TimeSeries
 
 
@@ -29,10 +29,10 @@ def prepare_view(
     if mode == "seasonal":
         cycle = settings.get("cycle") or "year"
         settings["cycle"] = cycle
-        data = wrap_series(series, cycle, tz=resolve_tz(settings.get("tz", "UTC")))
-        settings["cycle_count"] = count_cycles(
+        data, settings["cycle_count"] = prepare_seasonal(
             series, cycle, tz=resolve_tz(settings.get("tz", "UTC"))
         )
+        settings.pop("xlim", None)
     figure = build_figure(data, ratio, period, **settings)
     figure.layout.template = None
     prepared: dict[str, Any] = json.loads(figure.to_json())

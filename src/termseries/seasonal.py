@@ -129,6 +129,14 @@ def wrap_series(
     and last chunks are kept, not dropped. Output keys are ordered so a
     given input series' chunks stay adjacent, in chronological order.
     """
+    return prepare_seasonal(data, cycle, tz=tz)[0]
+
+
+def prepare_seasonal(
+    data: dict[str, TimeSeries], cycle: str, *, tz: tzinfo | None = None
+) -> tuple[dict[str, TimeSeries], int]:
+    """Wrap samples and count distinct cycles in one pass."""
+    labels: set[str] = set()
     spec = parse_cycle(cycle)
     result: dict[str, TimeSeries] = {}
     for name, series in data.items():
@@ -140,13 +148,14 @@ def wrap_series(
         for dt, value in series:
             local = dt.astimezone(tz)
             label, ref_dt = _label_and_ref(local, first_local, spec)
+            labels.add(label)
             chunks.setdefault(label, []).append((ref_dt, value))
         # Input series are assumed chronologically sorted, so dict insertion
         # order already yields chunks in chronological order (a plain
         # alphabetic sort would misorder e.g. "chunk 10" before "chunk 2").
         for label, points in chunks.items():
             result[f"{name} ({label})"] = points
-    return result
+    return result, len(labels)
 
 
 def count_cycles(

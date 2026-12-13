@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, tzinfo
+from typing import NamedTuple
 
 import numpy as np
 
@@ -79,3 +80,29 @@ def densities(
         density /= density.max()
         curves.append((label, rows.index(row_label), grid.tolist(), density.tolist()))
     return curves, rows
+
+
+class RidgeCurve(NamedTuple):
+    label: str
+    row: int
+    x: list[float]
+    y: list[float]
+    density: list[float]
+
+
+def prepare_ridge(
+    data: dict[str, TimeSeries],
+    cycle: str | None,
+    values: str,
+    layout: str,
+    tz: tzinfo | None,
+    unit: str,
+) -> tuple[list[RidgeCurve], list[str], str]:
+    """Position peak-normalized densities above their row baselines."""
+    curves, rows = densities(data, cycle or "year", values, layout, tz)
+    xlabel = {"returns": "Return (%)", "delta": f"Change ({unit})"}.get(values, unit)
+    positioned = [
+        RidgeCurve(label, row, x, [row + 1.2 * d for d in density], density)
+        for label, row, x, density in curves
+    ]
+    return positioned, rows, xlabel

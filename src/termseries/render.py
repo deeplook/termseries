@@ -250,12 +250,11 @@ def _render_png(
     )
     try:
         if mode == "rank":
-            from termseries.rank import rank_segments, rank_series
+            from termseries.rank import prepare_rank
 
-            if rank_one not in ("top", "bottom"):
-                raise ValueError("Rank one must be top or bottom.")
-            ranked = rank_series(series)
-            segments = rank_segments(ranked, line_style, rank_ties)
+            ranked, segments, limits = prepare_rank(
+                series, line_style, rank_ties, rank_one
+            )
             for index, (name, (rank_times, ranks, _)) in enumerate(ranked.items()):
                 rank_marker = ("o", "s", "^", "D", "v", "P", "X")[index % 7]
                 (line,) = ax.plot(
@@ -276,13 +275,7 @@ def _render_png(
                         linewidth=2,
                     )
             ax.set_yticks(range(1, len(series) + 1))
-            ax.set_ylim(
-                *(
-                    (len(series) + 0.4, 0.6)
-                    if rank_one == "top"
-                    else (0.6, len(series) + 0.4)
-                )
-            )
+            ax.set_ylim(*limits)
             ax.set_axisbelow(True)
             ax.grid(False, axis="both", which="both")
             ax.grid(
@@ -309,13 +302,14 @@ def _render_png(
             fig.savefig(buf, format="png", dpi=save_dpi or "figure")
             return buf.getvalue()
         if mode == "aligned":
-            from termseries.aligned import align_series, elapsed_unit
+            from termseries.aligned import prepare_aligned
 
-            aligned = align_series(series, align, aligned_values)
-            unit_label, days_per_unit = elapsed_unit(aligned)
+            aligned, unit_label, aligned_unit = prepare_aligned(
+                series, align, aligned_values, value_unit
+            )
             for name, (elapsed, observations) in aligned.items():
                 ax.plot(
-                    [day / days_per_unit for day in elapsed],
+                    elapsed,
                     observations,
                     label=display_names[name],
                     drawstyle={
@@ -326,9 +320,7 @@ def _render_png(
                 )
             ax.axvline(0, color="gray", linestyle=":", linewidth=1)
             ax.set_xlabel(f"{unit_label} since event")
-            ax.set_ylabel(
-                "Index (baseline = 100)" if aligned_values == "indexed" else value_unit
-            )
+            ax.set_ylabel(aligned_unit)
             ax.set_title(title if title is not None else f"Aligned ({period_label})")
             if show_legend:
                 ax.legend()
@@ -336,18 +328,17 @@ def _render_png(
             fig.savefig(buf, format="png", dpi=save_dpi or "figure")
             return buf.getvalue()
         if mode == "ridge":
-            from termseries.ridge import densities
+            from termseries.ridge import prepare_ridge
 
-            curves, rows = densities(
-                series, cycle or "year", ridge_values, ridge_layout, target_tz
+            curves, rows, ridge_unit = prepare_ridge(
+                series, cycle, ridge_values, ridge_layout, target_tz, value_unit
             )
             palette_colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
             ridge_colors = {
                 name: palette_colors[i % len(palette_colors)]
                 for i, name in enumerate(series)
             }
-            for label, row, ridge_x, density in curves:
-                ridge_y = [row + 1.2 * d for d in density]
+            for label, row, ridge_x, ridge_y, _ in curves:
                 (line,) = ax.plot(
                     ridge_x,
                     ridge_y,
@@ -358,14 +349,8 @@ def _render_png(
                     ridge_x, row, ridge_y, color=line.get_color(), alpha=0.4
                 )
             ax.set_yticks(range(len(rows)), rows)
-            ax.set_xlabel(
-                "Return (%)"
-                if ridge_values == "returns"
-                else f"Change ({value_unit})"
-                if ridge_values == "delta"
-                else value_unit
-            )
-            ax.set_ylabel("Period (each density normalized to its peak)")
+            ax.set_xlabel(ridge_unit)
+            ax.set_ylabel("Period (peak-normalized density)")
             ax.set_title(title if title is not None else f"Ridge ({period_label})")
             if show_legend and ridge_layout == "overlay":
                 ax.legend()

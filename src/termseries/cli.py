@@ -21,7 +21,6 @@ from termseries.detect import (
     supports_kitty_graphics,
     supports_sixel,
 )
-from termseries.gaps import apply_gaps
 from termseries.hass_source import _detect_unit, expand_entities, fetch_hass_series
 from termseries.obsidian_source import fetch_obsidian_series
 from termseries.period import (
@@ -36,7 +35,7 @@ from termseries.period import (
 )
 from termseries.polymarket import fetch_polymarket_series
 from termseries.render import _output_png, _render_png
-from termseries.seasonal import count_cycles, parse_cycle, wrap_series
+from termseries.seasonal import parse_cycle, prepare_seasonal
 from termseries.terminal import (
     _VALID_PROTOCOLS,
     _VALID_THEMES,
@@ -59,6 +58,7 @@ from termseries.types import (
     TimeSeries,
     YahooInterval,
 )
+from termseries.window import fetch_window, filtered_data
 from termseries.yahoo import fetch_yahoo_series
 
 app = typer.Typer(
@@ -76,38 +76,6 @@ app = typer.Typer(
         "  termseries obsidian ~/vault/Daily:mood,weight --last 90d\n"
     ),
 )
-
-
-TimeRange = tuple[datetime | None, datetime | None]
-
-
-def filtered_data(
-    fetched: dict[str, TimeSeries],
-    time_range: TimeRange | None,
-    first_period: str | None,
-    gaps: str,
-) -> tuple[dict[str, TimeSeries], TimeRange | None]:
-    bounds: tuple[datetime | None, datetime | None] | None
-    if first_period is not None:
-        duration = parse_period(first_period)
-        assert duration is not None
-        start = min(dt for points in fetched.values() for dt, _ in points)
-        bounds = (start, start + duration)
-    else:
-        bounds = time_range
-    if bounds is not None:
-        start_bound, end_bound = bounds
-        fetched = {
-            name: [
-                (dt, v)
-                for dt, v in points
-                if (start_bound is None or dt >= start_bound)
-                and (end_bound is None or dt <= end_bound)
-            ]
-            for name, points in fetched.items()
-        }
-    fetched = apply_gaps(fetched, gaps)
-    return fetched, bounds
 
 
 def _run_source(
@@ -166,12 +134,16 @@ def _run_source(
         def render_live(symbols: list[str], refresh: bool = False) -> str:
             snapshot, fetched, units = snapshots.load(symbols, refresh=refresh)
             resolved_unit = live_unit(units)
+            data, limits = filtered_data(
+                fetched, time_range, first_period, opts["gaps"]
+            )
             return render_html(
-                filtered_data(fetched, time_range, first_period, opts["gaps"])[0],
+                data,
                 opts["ratio"] or (4, 1),
                 display_period,
                 controls=True,
                 live=True,
+                xlim=limits,
                 reload_interval=opts["reload"],
                 source=ctx.info_name or "source",
                 source_inputs=symbols,
@@ -199,9 +171,12 @@ def _run_source(
             if token is not None and not isinstance(token, str):
                 raise ValueError("Invalid data snapshot.")
             _, fetched, units = snapshots.load(symbols, snapshot=token)
-            data, _ = filtered_data(fetched, time_range, first_period, opts["gaps"])
+            data, limits = filtered_data(
+                fetched, time_range, first_period, opts["gaps"]
+            )
             selected, settings = select_view(data, state)
             settings.update(
+                xlim=limits,
                 tz=opts["tz"],
                 color_cycle=opts["colors"],
                 title=opts["title"],
@@ -280,18 +255,12 @@ def _run_source(
     typer.echo(fetching_message, err=True)
     try:
         data = fetch_fn(items, period)
-        data, time_range = filtered_data(data, time_range, first_period, opts["gaps"])
-        if time_range is not None:
-            empty = [name for name, series in data.items() if not series]
-            if empty:
-                raise RuntimeError(
-                    "No data left after applying the requested time range "
-                    f"for: {', '.join(empty)}."
-                )
+        data, limits = filtered_data(data, time_range, first_period, opts["gaps"])
         cycle_count = None
         if opts["mode"] == "seasonal" and not opts["controls"]:
-            cycle_count = count_cycles(data, opts["cycle"], tz=resolve_tz(opts["tz"]))
-            wrapped = wrap_series(data, opts["cycle"], tz=resolve_tz(opts["tz"]))
+            wrapped, cycle_count = prepare_seasonal(
+                data, opts["cycle"], tz=resolve_tz(opts["tz"])
+            )
             if len(wrapped) == len(data):
                 typer.echo(
                     "Warning: --cycle is as long as or longer than the data "
@@ -338,13 +307,8 @@ def _run_source(
             if len(all_ts) >= 2:
                 render_kwargs["xlim"] = (min(all_ts), max(all_ts))
         else:
-            if time_range is not None:
-                range_start, range_end = time_range
-                all_ts = [dt for series in data.values() for dt, _ in series]
-                render_kwargs["xlim"] = (
-                    range_start or min(all_ts),
-                    range_end or max(all_ts),
-                )
+            if limits is not None:
+                render_kwargs["xlim"] = limits
             elif xlim_fn is not None:
                 render_kwargs["xlim"] = xlim_fn(data)
         if opts["backend"] == "plotly":
@@ -524,21 +488,7 @@ def _resolve_time_range(
     if start is not None and start > effective_end:
         raise typer.BadParameter("--from must not be later than --to.")
     label = f"{from_ or 'start'}..{to or 'now'}"
-    # Source APIs accept rolling-period tokens; fetch a range that covers
-    # [start, end] and apply the exact bound once, consistently, in
-    # _run_source. When the window reaches up to (or past) "now" we know
-    # its span, so a day-count duration lets each source pick a properly
-    # sized native range -- e.g. Yahoo silently coarsens interval=1d data
-    # to monthly/quarterly bars when asked for range=max on a long-lived
-    # ticker, even though the actual requested window is narrow. A window
-    # anchored to an explicit past --to can't reuse this trick (Yahoo's
-    # range parameter always means "ending today"), so it still needs the
-    # full "max" history to locate an arbitrary historical window.
-    if start is not None and effective_end >= now:
-        span_days = max((min(effective_end, now) - start).days + 2, 1)
-        fetch_period = f"{span_days}d"
-    else:
-        fetch_period = "max"
+    fetch_period = fetch_window((start, end), now)
     return fetch_period, label, (start, end), None
 
 
