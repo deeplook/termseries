@@ -35,6 +35,10 @@ The global callback in `options.py` validates flags and stores one frozen
 `CliConfig` or its sizing, chart or browser options. Keep live viewer
 request data separate so a redraw cannot change the invocation defaults.
 
+Use `_example` in `app.py` for each help example. Put global flags in
+`options` and source arguments after the command. Keep prompts and
+explanatory text off the command line so users can paste it directly.
+
 For a new source, define its callback under `commands/`, register it in
 `app.py`, and pass its fetch function to `_run_source` in `pipeline.py`.
 Run `pytest tests/cli` to check option handling, imports and help output.

@@ -1,10 +1,13 @@
 """Public imports and command discovery after splitting the CLI package."""
 
+import re
+
 import pytest
 from typer.testing import CliRunner
 
 import termseries
 from termseries import cli
+from tests.cli.support import _plain
 
 
 def test_public_command_imports() -> None:
@@ -27,3 +30,41 @@ def test_command_help(command: str) -> None:
     if command not in {"info", "demo"}:
         for option in ("--last", "--period", "--from", "--to", "--first"):
             assert option in result.output
+
+
+@pytest.mark.parametrize(
+    ("command", "count"),
+    [
+        ("", 7),
+        ("yahoo", 4),
+        ("polymarket", 3),
+        ("csv", 6),
+        ("hass", 3),
+        ("obsidian", 3),
+        ("info", 1),
+        ("demo", 1),
+    ],
+)
+def test_copyable_examples(command: str, count: int) -> None:
+    args = [*command.split(), "-h"]
+    outputs = []
+    for color in (False, True):
+        result = CliRunner().invoke(cli.app, args, color=color, env={"COLUMNS": "80"})
+        assert result.exit_code == 0, result.output
+        lines = [line.strip() for line in _plain(result.output).splitlines()]
+        examples = lines[lines.index("Examples") + 1 :]
+        headings = {
+            "Yahoo Finance",
+            "Other data sources",
+            "All columns or selected columns",
+        }
+        commands = [line for line in examples if line and line not in headings]
+        assert len(commands) == count
+        for line in commands:
+            assert re.fullmatch(
+                r"termseries (?:--mode \w+ )?[a-z]+(?: [\w.,:/~°-]+)*", line
+            )
+            if command:
+                assert command in line.split()
+        outputs.append(commands)
+    assert outputs[0] == outputs[1]
