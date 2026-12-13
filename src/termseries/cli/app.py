@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import typer
 
+from termseries.cli.automation import AutomationGroup
 from termseries.cli.commands.csv import csv_cmd
 from termseries.cli.commands.hass import hass
 from termseries.cli.commands.obsidian import obsidian
 from termseries.cli.commands.polymarket import polymarket
-from termseries.cli.commands.utility import config, demo_command, info
+from termseries.cli.commands.skills import app as skills_app
+from termseries.cli.commands.utility import capabilities, config, demo_command, info
 from termseries.cli.commands.yahoo import yahoo
 from termseries.cli.options import main
 
@@ -25,6 +27,7 @@ def _examples(*lines: str) -> str:
 
 
 app = typer.Typer(
+    cls=AutomationGroup,
     rich_markup_mode="rich",
     help="Render time-series data as terminal plots. Run [bold]termseries config[/] "
     "to inspect defaults from .termseries.env or ~/.config/termseries/termseries.env.",
@@ -93,3 +96,12 @@ app.command(name="demo", epilog=_examples(_example("demo")))(demo_command)
 app.command(
     epilog=_examples(_example("config"), _example("config", options="--no-config"))
 )(config)
+app.command(epilog=_examples(_example("capabilities", "--json")))(capabilities)
+
+app.add_typer(
+    skills_app,
+    name="skills",
+    epilog=_examples(
+        _example("skills", "list"), _example("skills", "install --dry-run")
+    ),
+)

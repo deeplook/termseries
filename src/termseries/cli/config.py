@@ -52,9 +52,18 @@ class BrowserOptions:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class AutomationOptions:
+    dry_run: bool
+    quiet: bool
+    metadata: Path | None
+    json_errors: bool
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class CliConfig:
     """Settings shared by a single command and its redraws."""
 
+    automation: AutomationOptions
     preferences: PreferenceReport
     backend: Backend
     size: ChartSize

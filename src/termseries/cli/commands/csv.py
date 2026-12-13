@@ -48,7 +48,10 @@ def csv_cmd(
 ) -> None:
     """Plot time-series data from local CSV files."""
     from termseries.cli import fetch_csv_series
+    from termseries.csv_source import _AGGREGATES
 
+    if aggregate not in _AGGREGATES:
+        raise typer.BadParameter(f"Unknown aggregate {aggregate!r}.")
     tz = get_config(ctx).tz
     period, period_label, time_range, first_period = _resolve_time_range(
         last, first, from_, to, default_last="max", tz=tz

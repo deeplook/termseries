@@ -103,7 +103,8 @@ def _output_png(
     copy: bool = False,
     output: str = "auto",
     protocol: str = "auto",
-) -> None:
+    quiet: bool = False,
+) -> str:
     """Handle output of rendered PNG: optional clipboard copy, inline display
     (Kitty TGP / iTerm2 / Sixel), named file write, or raw stdout.
 
@@ -130,19 +131,21 @@ def _output_png(
             msg += " (Docker container -- may not reach your local clipboard)"
         elif _is_ssh_session():
             msg += " (remote machine -- may not reach your local clipboard)"
-        print(msg)
+        if not quiet and output != "-":
+            print(msg)
 
     # Raw stdout: binary PNG bytes, no terminal escapes
     if output == "-":
         sys.stdout.buffer.write(png)
         sys.stdout.buffer.flush()
-        return
+        return "-"
 
     # Named file
     if output not in ("auto", "inline"):
         _write_png_file(output, png)
-        print(f"Wrote plot to {output}")
-        return
+        if not quiet:
+            print(f"Wrote plot to {output}")
+        return output
 
     # --- Inline / auto logic ---
 
@@ -160,17 +163,19 @@ def _output_png(
             }
             writers[selected](png)
             sys.stdout.flush()
-            return
+            return "inline"
 
     if output == "inline":
         warnings.warn(
             "No inline protocol detected; falling back to file output.",
             stacklevel=2,
         )
-    else:
+    elif not quiet:
         print("No inline image protocol detected; saving plot to file.")
 
     # Auto-named file fallback
     out = _auto_output_filename(series_names, period, ratio)
     _write_png_file(out, png)
-    print(f"Wrote plot to {out}")
+    if not quiet:
+        print(f"Wrote plot to {out}")
+    return out

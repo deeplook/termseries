@@ -1,0 +1,65 @@
+---
+name: termseries
+description: Use the termseries CLI to plot timestamped CSV data, Yahoo Finance or Polymarket history, Home Assistant sensors, or Obsidian daily notes. Show a chart in chat or export a verified PNG or standalone HTML report.
+---
+
+# Termseries
+
+Start from the requested data, dates and destination. Use the user's installed
+`termseries` or run from a source checkout with `uv run termseries`. In a
+checkout, check the project path if help differs from these examples.
+Check the installed command before assuming that optional HTML support
+or automation flags are available.
+
+```sh
+termseries --no-config capabilities --json
+```
+
+Read `backends.plotly.available` before promising an HTML chart. If the
+command is missing, inspect `termseries -h` and use the supported flags.
+Preserve the user's selected backend, time zone and settings. For repeatable
+exports independent of saved preferences, use `--no-config`.
+
+- Pick the source syntax and period in [Sources](references/sources.md).
+- Choose a transformation and dimensions in [Chart modes](references/chart-modes.md).
+- Adapt [offline export examples](references/examples.md) for PNG or HTML.
+
+Put global options before the source and source options after it. Use
+`--dry-run` to validate arguments and local paths without contacting a provider.
+A preview does not establish that observations are available.
+
+For an artifact, use an explicit output file in the workspace and a separate
+metadata file. Choose unused paths unless replacing an existing artifact was
+requested. Use `--quiet --error-format json` for batch runs. Keep stderr
+separate from stdout, especially for binary PNG output.
+
+On failure, read `error.kind` and `error.message` from stderr. Correct usage
+errors before retrying. If a provider has no data, report the failed source
+and period. Preserve the requested market, outcome and dates unless the user
+authorizes a change.
+
+After exit code 0, compare metadata `status`, `output`, `mode`, `period` and
+`series` with the request. Decode the PNG and check its dimensions or open
+the HTML locally and check its traces. Inspect readability when preparing
+a presentation. Deliver the requested files and note missing observations
+or other limitations. Avoid sharing credentials or private source paths.
+
+## Show the chart
+
+When asked to show a chart, default to a verified PNG. Respect requests for
+a file only or a specific format. Use the first available user-visible option.
+
+1. Embed the PNG in the reply using the client's supported image syntax.
+   Use the actual artifact URI or workspace path the client can resolve.
+2. Open the saved file in a native preview visible to the user. An image
+   inspection tool may show the chart only to you.
+3. For interactive charts, preview the standalone HTML in an embedded
+   browser when available. Keep the HTML available for download.
+4. Use terminal graphics only when the command writes directly to a visible
+   terminal with a supported protocol. Never send escape sequences or raw
+   image bytes into captured command output or chat.
+
+Always link the saved file or give its workspace path. If no preview is
+available, say so and summarize one verified takeaway. Never claim the
+chart appeared based on a successful export alone. Do not upload a chart
+to a hosting service just to display it.

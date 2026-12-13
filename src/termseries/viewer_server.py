@@ -154,6 +154,7 @@ def serve_viewer(
     symbols: list[str],
     open_browser: bool,
     *,
+    quiet: bool = False,
     port: int = 0,
     host: str = "127.0.0.1",
     source: str = "yahoo",
@@ -166,8 +167,9 @@ def serve_viewer(
     ) as server:
         browser_host = "127.0.0.1" if host == "0.0.0.0" else host
         url = f"http://{browser_host}:{server.server_port}/"
-        print(f"Listening on {host}:{server.server_port}", flush=True)
-        print(f"Termseries viewer: {url} (Ctrl-C to stop)", flush=True)
+        if not quiet:
+            print(f"Listening on {host}:{server.server_port}", flush=True)
+            print(f"Termseries viewer: {url} (Ctrl-C to stop)", flush=True)
         if open_browser:
             webbrowser.open(url)
         with suppress(KeyboardInterrupt):

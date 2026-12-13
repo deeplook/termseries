@@ -1,5 +1,7 @@
 # Contributing
 
+See the [architecture walkthrough](docs/architecture.md) and [repository guide for coding agents](AGENTS.md) for entry points and focused tests.
+
 ## Development Setup
 
 1. Clone the repository
@@ -16,14 +18,17 @@ Run `make lint` to check, `make format` to auto-fix.
 
 ## Testing
 
-Run `make test` or `make coverage` for coverage report.
+Start with `make check`, `make test-fast` and `make smoke`. Run `make verify`
+for the full regular suite with coverage and a strict documentation build.
+See [verification targets](docs/development.md#verification-targets) for
+Chromium, Docker and offline setup.
 
 ## Pull Requests
 
 1. Fork the repository
 2. Create a feature branch
 3. Make your changes
-4. Run `make lint` and `make test`
+4. Run `make verify`
 5. Submit a pull request
 
 ## Documentation

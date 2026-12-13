@@ -156,11 +156,12 @@ def output_html(
     *,
     output: str = "auto",
     open_browser: bool = False,
-) -> None:
+    quiet: bool = False,
+) -> str:
     """Write HTML to a file or stdout and optionally open the saved file."""
     if output == "-":
         sys.stdout.write(html)
-        return
+        return "-"
     from termseries.render import _auto_output_filename
 
     path = (
@@ -172,7 +173,8 @@ def output_html(
         path.write_text(html, encoding="utf-8")
     except OSError as exc:
         raise RuntimeError(f"Could not write to {path}: {exc}") from exc
-    print(f"Wrote plot to {path}", file=sys.stderr)
+    if not quiet:
+        print(f"Wrote plot to {path}", file=sys.stderr)
     if open_browser:
         try:
             opened = webbrowser.open(path.resolve().as_uri())
@@ -183,3 +185,4 @@ def output_html(
                 f"Could not open browser; open {path.resolve()} manually.",
                 file=sys.stderr,
             )
+    return str(path)

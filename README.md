@@ -103,6 +103,24 @@ termseries --config ./presentation.env yahoo TSLA
 See [Configuration](docs/configuration.md) for the nine supported settings
 and a Kitty example.
 
+### Use with coding agents
+
+The [termseries skill](skills/termseries/SKILL.md) helps an agent choose a
+source and mode, export a chart and check the result. Preview and install the
+bundled skill offline using an existing termseries installation.
+
+```sh
+termseries skills install --dry-run
+termseries skills install
+termseries skills status
+```
+
+See [Install the termseries skill](docs/skills.md) for agent selection,
+project installations, updates and removal.
+
+For scripting, see [Automation](docs/automation.md). For changes to the
+repository itself, start with [AGENTS.md](AGENTS.md).
+
 ## What it supports
 
 - Five sources: Yahoo Finance, Polymarket, Home Assistant, Obsidian and CSV.

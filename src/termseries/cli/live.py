@@ -104,6 +104,7 @@ def serve_source(
             render_live,
             items,
             opts.browser.open_browser,
+            quiet=opts.automation.quiet,
             port=opts.browser.port,
             host=opts.browser.host,
             view=render_view,

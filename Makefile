@@ -1,5 +1,11 @@
 .PHONY: install lint format test coverage docs docs-build clean install-tool uninstall-tool docker-build docker-run docker-tui docker-test check-all
 
+.PHONY: check test-fast test-full test-browser test-docker test-agents smoke verify
+
+# Install once with make install. Checks use the locked environment offline.
+RUN = uv run --locked --offline --all-extras
+PYTEST = $(RUN) python -m pytest -q
+
 # Allow: make docker-run yahoo TSLA AAPL
 # Allow: make docker-tui yahoo TSLA AAPL
 ifeq (docker-run,$(firstword $(MAKECMDGOALS)))
@@ -12,7 +18,7 @@ endif
 
 # Install all dependencies including dev extras
 install:
-	uv sync --all-extras
+	uv sync --locked --all-extras
 
 lint:
 	uv run --extra dev ruff check src tests
@@ -59,6 +65,36 @@ docker-tui:
 docker-test:
 	docker compose run --rm app --help
 
-# Run all verification targets in order (excludes docs, install-tool, uninstall-tool)
-check-all: install format lint test docker-build docker-test clean
-	@echo "All checks passed!"
+# These targets never format sources, install a global tool or run clean.
+check:
+	$(RUN) ruff check src tests
+	$(RUN) ruff format --check src tests
+	$(RUN) mypy src
+
+test-fast:
+	$(PYTEST) tests/cli tests/render/test_transforms.py tests/test_period.py \
+		tests/test_window.py tests/test_gaps.py tests/test_csv_source.py
+
+# Keep the coverage threshold without replacing a developer's .coverage file.
+test-full:
+	@tmp=$$(mktemp -d) || exit 1; trap 'rm -rf "$$tmp"' EXIT; \
+		COVERAGE_FILE="$$tmp/.coverage" $(PYTEST) --cov=src --cov-report=term tests
+
+test-browser:
+	$(PYTEST) -rs -m browser tests/test_viewer_browser.py tests/test_agent_examples.py
+
+test-agents:
+	$(PYTEST) -rs tests/test_agent_examples.py tests/cli/test_reports.py tests/cli/test_automation.py tests/cli/test_skills.py tests/test_skill_package.py
+
+test-docker:
+	$(PYTEST) -m docker tests/test_docker.py
+
+smoke:
+	$(PYTEST) tests/test_smoke.py
+
+# test-full includes smoke and available browser tests. Docker needs live Yahoo.
+verify: check test-full
+	@tmp=$$(mktemp -d) || exit 1; trap 'rm -rf "$$tmp"' EXIT; \
+		$(RUN) mkdocs build --strict --site-dir "$$tmp/site"
+
+check-all: verify

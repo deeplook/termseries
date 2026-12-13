@@ -1,0 +1,72 @@
+"""Build both distributions, then install the skill from the wheel alone."""
+
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import zipfile
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_bundled_skill(tmp_path: Path) -> None:
+    uv = shutil.which("uv")
+    if uv is None:
+        pytest.skip("Packaging test requires uv")
+    source = tmp_path / "source"
+    source.mkdir()
+    for name in ("pyproject.toml", "README.md", "LICENSE"):
+        shutil.copyfile(ROOT / name, source / name)
+    for name in ("src", "skills"):
+        shutil.copytree(
+            ROOT / name, source / name, ignore=shutil.ignore_patterns("__pycache__")
+        )
+    subprocess.run(
+        [uv, "build", "--offline", "--python", sys.executable],
+        check=True,
+        cwd=source,
+        timeout=90,
+    )
+    dist = source / "dist"
+    (wheel,) = dist.glob("*.whl")
+    (archive,) = dist.glob("*.tar.gz")
+    # Keep the application away from the editable checkout and the build tree.
+    installed = tmp_path / "installed"
+    with zipfile.ZipFile(wheel) as package, tarfile.open(archive) as sdist:
+        package.extractall(installed)
+        names = {path.split("/", 1)[1] for path in sdist.getnames() if "/" in path}
+        for path in (ROOT / "skills/termseries").rglob("*"):
+            if path.is_file():
+                assert path.relative_to(ROOT).as_posix() in names
+                rel = path.relative_to(ROOT / "skills/termseries")
+                assert (
+                    installed / "termseries/_skill" / rel
+                ).read_bytes() == path.read_bytes()
+    project = tmp_path / "project"
+    project.mkdir()
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "termseries",
+            "skills",
+            "install",
+            "--project",
+            "--agent",
+            "codex",
+        ],
+        env={**os.environ, "PYTHONPATH": str(installed)},
+        cwd=project,
+        check=True,
+        timeout=60,
+    )
+    target = project / ".agents/skills/termseries"
+    for path in (installed / "termseries/_skill").rglob("*"):
+        if path.is_file():
+            assert (
+                target / path.relative_to(installed / "termseries/_skill")
+            ).read_bytes() == path.read_bytes()

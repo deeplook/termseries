@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from typing import Annotated
 
 import typer
 
 from termseries.cli.config import get_config
+from termseries.cli.reports import capabilities_report, emit_json
 from termseries.terminal import (
     _is_docker,
     _is_ghostty,
@@ -18,14 +20,50 @@ from termseries.terminal import (
     _terminal_pixel_width,
 )
 
+JsonOption = Annotated[bool, typer.Option("--json", help="Write a JSON report.")]
 
-def info() -> None:
+
+def capabilities(as_json: JsonOption = False) -> None:
+    """List sources, modes, output formats and installed backends."""
+    report = capabilities_report()
+    if as_json:
+        emit_json(**report)
+        return
+    typer.echo(f"termseries {report['version']}")
+    for key in ("sources", "modes", "protocols"):
+        values = report[key]
+        if isinstance(values, (tuple, list)):
+            typer.echo(f"{key.title()}: {', '.join(values)}")
+    backends = report["backends"]
+    if isinstance(backends, dict):
+        for name, details in backends.items():
+            state = "available" if details["available"] else "not installed"
+            typer.echo(f"{name} ({details['format']}): {state}")
+
+
+def info(as_json: JsonOption = False) -> None:
     """Show terminal environment and inline image protocol support."""
     import os
 
     from termseries.detect import detect_supported_image_protocols
     from termseries.render import _inline_protocol
 
+    if as_json:
+        # Even on a TTY, stdout must contain only JSON, never query bytes.
+        hints = {
+            "kitty": _is_kitty() or _is_ghostty(),
+            "iterm2": _is_iterm2(),
+            "sixel": _is_sixel_terminal(),
+        }
+        emit_json(
+            stdout_is_tty=sys.stdout.isatty(),
+            protocol_hints=hints,
+            inline_protocol=_inline_protocol(hints) if sys.stdout.isatty() else None,
+            ssh=_is_ssh_session(),
+            docker=_is_docker(),
+            terminal_pixel_width=_terminal_pixel_width(),
+        )
+        return
     probes = detect_supported_image_protocols()
     selected = _inline_protocol(probes)
     rows: list[tuple[str, bool | str]] = [
@@ -74,10 +112,11 @@ def info() -> None:
 
 def demo_command(ctx: typer.Context) -> None:
     """Run three demo Yahoo Finance plots to showcase different modes."""
-    demo(*get_config(ctx).preferences.flags)
+    opts = get_config(ctx)
+    demo(*opts.preferences.flags, quiet=opts.automation.quiet)
 
 
-def demo(*preferences: str) -> None:
+def demo(*preferences: str, quiet: bool = False) -> None:
     """Run three demo Yahoo Finance plots to showcase different modes."""
     import shlex
 
@@ -89,16 +128,31 @@ def demo(*preferences: str) -> None:
 
     for i, chart in enumerate(demos, 1):
         args = [*preferences, *chart]
-        cmd_display = f"termseries {shlex.join(args)}"
-        print(f"\n{'=' * 60}")
-        print(f"  Demo {i}/{len(demos)}: {cmd_display}")
-        print(f"{'=' * 60}\n")
+        if quiet:
+            args.insert(0, "--quiet")
+        else:
+            cmd_display = f"termseries {shlex.join(args)}"
+            print(f"\n{'=' * 60}")
+            print(f"  Demo {i}/{len(demos)}: {cmd_display}")
+            print(f"{'=' * 60}\n")
         subprocess.run([sys.executable, "-m", "termseries", *args])
 
 
-def config(ctx: typer.Context) -> None:
+def config(ctx: typer.Context, as_json: JsonOption = False) -> None:
     """Show chart preferences and where each value came from."""
     report = get_config(ctx).preferences
+    if as_json:
+        emit_json(
+            source=report.source,
+            settings={
+                key: {
+                    "value": value == "true" if key == "LEGEND" else value,
+                    "origin": origin,
+                }
+                for key, value, origin in report.rows
+            },
+        )
+        return
     typer.echo(f"Config file: {report.source}")
     for key, value, origin in report.rows:
         typer.echo(f"{key:<12} {value:<18} {origin}")

@@ -33,14 +33,22 @@ def hass(
     """
     from termseries.cli import _detect_unit, expand_entities, fetch_hass_series
 
+    opts = get_config(ctx)
     try:
-        resolved_entities = expand_entities(entities)
-        resolved_unit = unit if unit is not None else _detect_unit(resolved_entities[0])
+        if opts.automation.dry_run:
+            resolved_entities, resolved_unit = entities, unit
+        else:
+            resolved_entities = expand_entities(entities)
+            resolved_unit = (
+                unit if unit is not None else _detect_unit(resolved_entities[0])
+            )
     except (RuntimeError, ValueError) as exc:
+        if opts.automation.json_errors:
+            raise
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(1) from None
 
-    tz = get_config(ctx).tz
+    tz = opts.tz
     period, period_label, time_range, first_period = _resolve_time_range(
         last, first, from_, to, default_last="7d", tz=tz
     )

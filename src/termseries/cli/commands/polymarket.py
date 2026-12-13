@@ -44,7 +44,9 @@ def polymarket(
     ] = PolymarketInterval.auto,
     fidelity: Annotated[
         int,
-        typer.Option(help="Data fidelity in minutes for the Polymarket history API"),
+        typer.Option(
+            min=1, help="Data fidelity in minutes for the Polymarket history API"
+        ),
     ] = 1,
 ) -> None:
     """Fetch and plot market price data from Polymarket."""

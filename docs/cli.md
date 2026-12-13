@@ -8,10 +8,16 @@ termseries yahoo --help
 termseries csv --help
 ```
 
+For machine-readable reports, see [Automation](automation.md).
+
 ## Shared options
 
 | Option | Description |
 |---|---|
+| `--dry-run` | Validate a source request and print a JSON preview without fetching data |
+| `--quiet`, `-q` | Suppress progress and success messages |
+| `--metadata PATH` | Write one-shot chart metadata to a separate JSON file |
+| `--error-format` | Report errors as `text` (default) or `json` on stderr |
 | `--backend` | `matplotlib` (default) for terminal/PNG, or optional `plotly` for browser HTML |
 | `--html-fragment` | Export embeddable markup and scripts; requires `--backend plotly` |
 | `--open` | Open the saved browser chart; requires file output and `--backend plotly` |

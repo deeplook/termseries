@@ -3,14 +3,98 @@
 ```sh
 git clone https://github.com/deeplook/termseries.git
 cd termseries
-uv sync --all-extras
-uv run pre-commit install
-make test
+make install
+uv run --no-sync pre-commit install
+make check test-fast smoke
 ```
 
 Ruff checks formatting and lint, mypy checks types, and pytest checks behavior.
 See [Contributing](https://github.com/deeplook/termseries/blob/main/CONTRIBUTING.md)
 for the pull-request workflow.
+
+## Verification targets
+
+Run `make install` once with network access and repeat after dependency changes.
+It installs all extras from the lockfile. The targets below run uv offline.
+Use GNU Make and a POSIX shell, or inspect the underlying commands with
+`make -n TARGET` and run the Python tools directly.
+
+| Target | What it checks |
+| --- | --- |
+| `make check` | Ruff lint, formatting in check mode and mypy. No source edits. |
+| `make test-fast` | Offline CLI, CSV, period, window, gap and transformation tests. |
+| `make smoke` | Launches the module in temporary directories, checks a nonblank 800 × 400 PNG and a standalone HTML chart with both sensor series. |
+| `make test-full` | Regular pytest suite with the coverage threshold, including smoke and available browser tests. Docker is excluded. |
+| `make test-agents` | Checks JSON reports, automation flags, skill resources and executable examples. |
+| `make test-browser` | Chromium viewer interactions with local data. Check the skip summary if Chromium is unavailable. |
+| `make test-docker` | Docker Compose build, help and a live Yahoo chart. Requires Docker and network access. |
+| `make verify` | Runs `check`, `test-full` and the strict docs build. |
+
+`make check-all` is an alias for `make verify`. Both keep existing coverage
+reports and the local docs preview intact by using temporary directories.
+Request `make format`, `make clean` and `make test-docker` separately when
+needed. For persistent reports use `make coverage` or `make docs-build`.
+
+To enable the Chromium checks after `make install`, run
+`uv run --no-sync playwright install chromium --only-shell` with network access.
+The smoke checks work without Chromium.
+
+### Maintain the agent examples
+
+The portable skill lives in `skills/termseries/`. Hatch copies it to
+`termseries/_skill` in the wheel. Edit only the source directory.
+Run `make install` before `make test-agents` to cache the build dependencies
+for the offline packaging test. See [Skill installation](skills.md).
+Keep its links relative
+to that directory so the entire folder can be copied to another machine.
+Run `make test-agents` after changing the skill, [Automation](automation.md)
+or the [architecture walkthrough](architecture.md).
+
+The tests run the `sh` examples in those documents through Typer in temporary
+directories. Each command must occupy one line or use explicit shell line
+continuations. Use the embedded CSV sample or the repository sensor fixture.
+Use `--dry-run` for provider examples. The suite blocks provider requests and
+external browser launches. When Chromium is installed it opens the exported
+skill example offline, changes modes and checks the resulting values.
+These tests also run under `make verify` and regular CI.
+
+## Development recipes
+
+Follow the [CSV walkthrough](architecture.md) to trace an entire request.
+Run the examples below from the checkout root after `uv sync --locked --all-extras`.
+
+### Change a flag or add a chart mode
+
+1. Check both `uv run --no-sync termseries -h` and the relevant source help.
+2. Add a regression test for the intended behavior. For flags, exercise
+   invalid combinations as well as a successful invocation. For a numerical
+   change, use a small fixture with known values and check both renderers.
+3. Run the relevant tests and check copyable examples.
+
+```sh
+uv run --no-sync pytest tests/cli tests/test_csv_examples.py
+uv run --no-sync pytest tests/test_chart_contract.py tests/render tests/browser
+```
+
+### Check that the browser backend is optional
+
+Use a separate environment so your main checkout retains all extras.
+These commands use a POSIX shell. On Windows, set
+`UV_PROJECT_ENVIRONMENT` to an unused temporary directory for the session.
+
+```sh
+(
+  export UV_PROJECT_ENVIRONMENT="$(mktemp -d)/venv"
+  uv sync --locked --extra dev &&
+  uv run --no-sync pytest tests/cli tests/browser
+)
+```
+
+Expect browser-only tests to skip. The core CLI must still start without Plotly.
+For Windows portability, pass `encoding="utf-8"` when opening project text.
+On Python 3.11 or newer you can check the example tests with
+`uv run --no-sync python -X warn_default_encoding -m pytest tests/test_csv_examples.py`.
+Inspect the paths in warnings to distinguish project code from dependencies.
 
 ## Where to change the CLI
 

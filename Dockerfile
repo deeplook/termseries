@@ -6,6 +6,7 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 # Copy README.md with pyproject.toml because hatchling validates readme exists
 COPY pyproject.toml README.md ./
 COPY src/ ./src/
+COPY skills/termseries/ ./skills/termseries/
 
 RUN uv build
 

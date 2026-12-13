@@ -10,10 +10,12 @@ from typing import Any
 
 import typer
 
+from termseries.cli.automation import check_paths, preview, write_metadata
 from termseries.cli.config import CliConfig, get_config
 from termseries.cli.diagnostics import _debug_echo
 from termseries.period import TUI_PERIOD_CHOICES, resolve_tz
 from termseries.seasonal import prepare_seasonal
+from termseries.terminal import _png_dimensions
 from termseries.types import Backend, Mode, TimeSeries
 from termseries.window import filtered_data
 
@@ -46,6 +48,22 @@ def _run_source(
     opts = get_config(ctx)
     display_period = period_label or period
 
+    automation = opts.automation
+    if opts.interactive and first_period is not None:
+        raise typer.BadParameter(
+            "--first cannot be used with --interactive; use --last or "
+            "--from/--to instead."
+        )
+    if automation.dry_run or automation.metadata is not None:
+        source = ctx.info_name or "source"
+        try:
+            check_paths(opts, source, items)
+        except (RuntimeError, OSError, ValueError) as exc:
+            raise typer.BadParameter(str(exc)) from exc
+        if automation.dry_run:
+            preview(opts, source, items, display_period)
+            return
+
     if opts.browser.serve:
         from termseries.cache import ObservationCache
         from termseries.cli.live import serve_source
@@ -68,11 +86,6 @@ def _run_source(
     if opts.interactive:
         from termseries.cli import _run_interactive
 
-        if first_period is not None:
-            raise typer.BadParameter(
-                "--first cannot be used with --interactive; use --last or "
-                "--from/--to instead."
-            )
         interactive_kwargs: dict[str, Any] = {}
         if value_unit is not None:
             interactive_kwargs["value_unit"] = value_unit
@@ -110,9 +123,10 @@ def _run_source(
         )
         raise typer.Exit()
 
-    if debug_msg is not None:
+    if debug_msg is not None and not automation.quiet and not automation.json_errors:
         _debug_echo(debug_msg)
-    typer.echo(fetching_message, err=True)
+    if not automation.quiet and not automation.json_errors:
+        typer.echo(fetching_message, err=True)
     try:
         data = fetch_fn(items, period)
         data, limits = filtered_data(data, time_range, first_period, opts.gaps)
@@ -126,7 +140,9 @@ def _run_source(
             xlim_fn,
             labels_fn,
         )
-    except (RuntimeError, ValueError) as exc:
+    except (RuntimeError, ValueError, OSError) as exc:
+        if automation.json_errors:
+            raise
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(1) from None
 
@@ -141,17 +157,18 @@ def _render_once(
     xlim_fn: Callable[[dict[str, TimeSeries]], Any] | None,
     labels_fn: Callable[[dict[str, TimeSeries]], list[str]] | None,
 ) -> None:
+    notices: list[str] = []
     cycle_count = None
     if opts.chart.mode == Mode.seasonal and not opts.browser.controls:
         wrapped, cycle_count = prepare_seasonal(
             data, opts.chart.cycle or "year", tz=resolve_tz(opts.tz)
         )
         if len(wrapped) == len(data):
-            typer.echo(
+            notices.append(
                 "Warning: --cycle is as long as or longer than the data "
                 "span; only one chunk was produced per series.",
-                err=True,
             )
+            typer.echo(notices[-1], err=True)
         data = wrapped
     ratio, pixels = _render_size(opts)
     render_kwargs: dict[str, Any] = {
@@ -210,14 +227,16 @@ def _render_once(
             controls=opts.browser.controls,
             **render_kwargs,
         )
-        output_html(
+        destination = output_html(
             html,
             labels,
             ratio,
             display_period,
             output=opts.output,
             open_browser=opts.browser.open_browser,
+            quiet=opts.automation.quiet,
         )
+        write_metadata(opts, destination, list(data), display_period, pixels, notices)
         return
     from termseries.cli import _output_png, _render_png
 
@@ -231,7 +250,7 @@ def _render_once(
         style_override=opts.style,
         **render_kwargs,
     )
-    _output_png(
+    destination = _output_png(
         png,
         labels,
         ratio,
@@ -239,7 +258,12 @@ def _render_once(
         copy=opts.copy,
         output=opts.output,
         protocol=opts.protocol,
+        quiet=opts.automation.quiet,
     )
+    if opts.automation.metadata is not None:
+        write_metadata(
+            opts, destination, list(data), display_period, _png_dimensions(png), notices
+        )
 
 
 def _render_size(

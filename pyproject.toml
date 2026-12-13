@@ -32,6 +32,9 @@ exclude = [
 [tool.hatch.build.targets.wheel]
 packages = ["src/termseries"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"skills/termseries" = "termseries/_skill"
+
 [project]
 name = "termseries"
 version = "0.6.1"

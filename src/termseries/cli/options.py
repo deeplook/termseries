@@ -7,7 +7,9 @@ from typing import Annotated
 
 import typer
 
+from termseries.cli.automation import ErrorFormat
 from termseries.cli.config import (
+    AutomationOptions,
     BrowserOptions,
     CliConfig,
     _configure_mode,
@@ -15,6 +17,7 @@ from termseries.cli.config import (
 )
 from termseries.cli.diagnostics import _debug_echo
 from termseries.cli.preferences import Preferences, parse_legend, parse_ratio
+from termseries.cli.reports import SOURCES
 from termseries.cli.validation import (
     _parse_reload,
     _validate_cycle,
@@ -289,7 +292,46 @@ def main(
             rich_help_panel="Output",
         ),
     ] = None,
+    dry_run: Annotated[
+        bool,
+        typer.Option(
+            "--dry-run",
+            help="Validate a chart request without fetching or rendering.",
+            rich_help_panel="Automation",
+        ),
+    ] = False,
+    quiet: Annotated[
+        bool,
+        typer.Option(
+            "--quiet",
+            "-q",
+            help="Suppress progress and success messages.",
+            rich_help_panel="Automation",
+        ),
+    ] = False,
+    metadata: Annotated[
+        Path | None,
+        typer.Option(
+            "--metadata",
+            help="Write a JSON report after rendering a chart.",
+            rich_help_panel="Automation",
+        ),
+    ] = None,
+    error_format: Annotated[
+        ErrorFormat,
+        typer.Option(help="Format errors on stderr.", rich_help_panel="Automation"),
+    ] = ErrorFormat.text,
 ) -> None:
+    if ctx.invoked_subcommand == "skills":
+        if metadata is not None:
+            raise typer.BadParameter("--metadata requires a data source.")
+        return
+    if (dry_run or metadata is not None) and ctx.invoked_subcommand not in SOURCES:
+        raise typer.BadParameter("--dry-run and --metadata require a data source.")
+    if metadata is not None and (interactive or serve or str(metadata) == "-"):
+        raise typer.BadParameter(
+            "--metadata requires a file path and a one-shot chart."
+        )
     prefs = Preferences(ctx, config, no_config)
     backend = prefs.resolve("backend", backend, Backend)
     ratio = prefs.resolve("ratio", ratio, parse_ratio)
@@ -330,7 +372,11 @@ def main(
 
     if html_fragment and backend != Backend.plotly:
         raise typer.BadParameter("--html-fragment requires --backend plotly.")
-    if backend == Backend.plotly and ctx.invoked_subcommand != "config":
+    if backend == Backend.plotly and ctx.invoked_subcommand not in {
+        "config",
+        "info",
+        "capabilities",
+    }:
         if (
             interactive
             or (reload_seconds and not serve)
@@ -362,6 +408,12 @@ def main(
         raise typer.BadParameter("--open requires --backend plotly.")
 
     ctx.obj = CliConfig(
+        automation=AutomationOptions(
+            dry_run=dry_run,
+            quiet=quiet,
+            metadata=metadata,
+            json_errors=error_format == ErrorFormat.json,
+        ),
         preferences=prefs.report(size.ratio, size.pixel_size, size.fill),
         backend=backend,
         size=size,
@@ -388,8 +440,9 @@ def main(
         output=output,
         protocol=protocol,
     )
-    _debug_echo(f"theme={theme} output={output} protocol={protocol}")
-    _debug_echo(f"mode={mode.value} ratio={size.ratio} tz={tz}")
+    if not quiet:
+        _debug_echo(f"theme={theme} output={output} protocol={protocol}")
+        _debug_echo(f"mode={mode.value} ratio={size.ratio} tz={tz}")
 
     if ctx.invoked_subcommand is None:
         typer.echo(ctx.get_help())

@@ -58,10 +58,13 @@ nav:
   - Reference:
       - CLI options: cli.md
       - Time ranges: time-ranges.md
+      - Automation: automation.md
+      - Coding agent skills: skills.md
       - Configuration: configuration.md
       - Output: output.md
       - Validation and performance: validation.md
   - Project:
+      - Architecture: architecture.md
       - Development: development.md
       - Changelog: changelog.md
       - License: license.md

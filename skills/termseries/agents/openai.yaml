@@ -1,0 +1,4 @@
+interface:
+  display_name: "Termseries"
+  short_description: "Show and export time-series charts from CSV or live sources"
+  default_prompt: "Use $termseries to show me a chart of my time series and link the verified file."

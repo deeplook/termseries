@@ -8,10 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Updated the coding agent skill to show charts in supported clients and provide a file link or path when previews are unavailable.
+- Added `termseries skills` to preview, install, check, update and remove the bundled skill offline.
+- Added a portable termseries skill with offline examples for PNG and HTML exports.
+- Added `--dry-run`, `--quiet`, `--metadata` and `--error-format json` for scripted exports.
+- Added JSON reports for `config`, `info` and the new `capabilities` command.
+- Added development checks, including offline PNG and HTML smoke tests with `make smoke`.
 - Added `termseries config`, `--config PATH` and `--no-config` to inspect, select or skip saved chart preferences.
 - Added dotenv settings for backend, ratio, color cycle, line style, legend and timezone.
 
 ### Changed
+- `make check-all` now runs `make verify`. Formatting, cleanup and Docker integration are separate targets.
 - Grouped global help by chart size, mode, appearance, output, browser and interactive options.
 - Styled the examples in every CLI help screen and moved the CSV explanation off the command line for easier copying.
 - CLI commands now share a typed, read-only configuration for each invocation. Custom callbacks can use `get_config(ctx)` from `termseries.cli.config` to access settings.
