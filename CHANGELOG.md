@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Split the CLI into source commands, option handling, rendering and live viewer modules while preserving command syntax and existing Python imports.
+
 ## [0.6.1] - 2026-12-13
 
 ### Added

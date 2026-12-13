@@ -147,5 +147,5 @@ The script cannot automate the visual correctness check — that remains a human
 
 - `gen_asciicast.py` — cast generator (PTY-based, sets `TERM=xterm-256color`)
 - `src/termseries/terminal.py` — `_print_kitty_png`, `_print_iterm2_png`, `_print_sixel_png`
-- `src/termseries/cli.py` — `--protocol` flag
+- `src/termseries/cli/options.py` — `--protocol` flag
 - `src/termseries/render.py` — protocol dispatch chain

@@ -12,6 +12,27 @@ Ruff checks formatting and lint, mypy checks types, and pytest checks behavior.
 See [Contributing](https://github.com/deeplook/termseries/blob/main/CONTRIBUTING.md)
 for the pull-request workflow.
 
+## Where to change the CLI
+
+The console script and `python -m termseries` use the same Typer app. The
+`termseries.cli` package keeps the original import paths available.
+
+| Change | File under `src/termseries/cli/` |
+| --- | --- |
+| Register a command or edit its help examples | `app.py` |
+| Declare a global flag | `options.py` |
+| Validate a flag or resolve a time range | `validation.py` |
+| Resolve sizing, chart modes or output defaults | `config.py` |
+| Change a source command or its shared time flags | `commands/<source>.py`, `commands/ranges.py` |
+| Dispatch to the TUI or render a chart once | `pipeline.py` |
+| Connect a source to live viewer callbacks | `live.py` |
+| Change the info or demo commands | `commands/utility.py` |
+
+For a new source, define its callback under `commands/`, register it in
+`app.py`, and pass its fetch function to `_run_source` in `pipeline.py`.
+Run `pytest tests/test_cli.py tests/test_cli_package.py` to check option
+handling, imports and help output.
+
 ## Preview the documentation
 
 ```sh

@@ -1,0 +1,206 @@
+"""CLI value parsing and time-range validation."""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime, timezone
+
+import typer
+
+from termseries.csv_source import resample_series
+from termseries.period import parse_period, parse_time_bound, resolve_tz
+from termseries.seasonal import parse_cycle
+from termseries.terminal import _VALID_PROTOCOLS, _VALID_THEMES
+from termseries.window import fetch_window
+
+
+def _parse_reload(value: str) -> int:
+    """Accept integer seconds or a positive integer with s/m/h/d suffix."""
+    if value == "0":
+        return 0
+    match = re.fullmatch(r"([0-9]+)([smhd]?)", value)
+    if match and int(match[1]) > 0:
+        return int(match[1]) * {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}[match[2]]
+    raise typer.BadParameter(
+        "Use 0 (off), positive integer seconds, or a duration such as 30s, 5m, 1h, 1d."
+    )
+
+
+def _validate_period(value: str | None) -> str | None:
+    """Typer callback that validates a free-form period string."""
+    if value is None:
+        return None
+    try:
+        parse_period(value)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    return value
+
+
+def _resolve_pixel_size(
+    ratio: tuple[int, int] | None,
+    width: int | None,
+    height: int | None,
+) -> tuple[int, int] | None:
+    """Resolve requested pixel dimensions, using the selected chart ratio."""
+    if width is None and height is None:
+        return None
+    ratio_w, ratio_h = ratio or (4, 1)
+    if width is None:
+        assert height is not None
+        width = max(1, round(height * ratio_w / ratio_h))
+    elif height is None:
+        height = max(1, round(width * ratio_h / ratio_w))
+    elif ratio is not None and abs(width / height - ratio_w / ratio_h) > 0.01:
+        raise typer.BadParameter(
+            "--width and --height do not match --ratio; omit --ratio to set both "
+            "dimensions."
+        )
+    return width, height
+
+
+def _validate_first(value: str | None) -> str | None:
+    """Validate a fixed duration for a data-anchored ``--first`` window."""
+    if value is None:
+        return None
+    try:
+        duration = parse_period(value)
+    except ValueError as exc:
+        raise typer.BadParameter("Use a duration such as 7d, 2w, or 3mo.") from exc
+    if value in {"max", "auto", "ytd", "mtd", "wtd", "dtd", "htd"} or duration is None:
+        raise typer.BadParameter("Use a duration such as 7d, 2w, or 3mo.")
+    return value
+
+
+def _parse_time_bound(
+    value: str, *, now: datetime, tz: str, round_up: bool = False
+) -> datetime:
+    """Typer wrapper around :func:`termseries.period.parse_time_bound`."""
+    try:
+        return parse_time_bound(value, now=now, tz=resolve_tz(tz), round_up=round_up)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+
+
+def _resolve_time_range(
+    last: str | None,
+    first: str | None,
+    from_: str | None,
+    to: str | None,
+    *,
+    default_last: str,
+    tz: str,
+) -> tuple[str, str, tuple[datetime | None, datetime | None] | None, str | None]:
+    """Return fetch period, display label, and optional explicit bounds."""
+    selected = sum(value is not None for value in (last, first, from_, to))
+    if first is not None and selected > 1:
+        raise typer.BadParameter(
+            "Use --first by itself, not with --last or --from/--to."
+        )
+    if last is not None and (from_ is not None or to is not None):
+        raise typer.BadParameter("Use either --last or --from/--to, not both.")
+    if first is not None:
+        return "max", f"first {first}", None, first
+    if from_ is None and to is None:
+        resolved_last = last or default_last
+        return resolved_last, resolved_last, None, None
+    now = datetime.now(timezone.utc)
+    start = _parse_time_bound(from_, now=now, tz=tz) if from_ else None
+    # An omitted --to stays None (open-ended, "up to now") rather than being
+    # frozen to *now* here -- _run_source's own filtering already treats a
+    # None upper bound as "no cap", and the interactive TUI's --from/--to
+    # mechanism relies on None meaning "recompute up to now on every fetch"
+    # rather than a stale timestamp from whenever the CLI was invoked.
+    end = _parse_time_bound(to, now=now, tz=tz, round_up=True) if to else None
+    effective_end = end if end is not None else now
+    if start is not None and start > effective_end:
+        raise typer.BadParameter("--from must not be later than --to.")
+    label = f"{from_ or 'start'}..{to or 'now'}"
+    fetch_period = fetch_window((start, end), now)
+    return fetch_period, label, (start, end), None
+
+
+def _validate_resample(value: str | None) -> str | None:
+    """Validate a positive fixed-width interval for CSV resampling."""
+    if value is None:
+        return None
+    try:
+        resample_series([], value)
+    except ValueError as exc:
+        raise typer.BadParameter(
+            f"Use a positive duration such as 1m, 5m, or 1h. {exc}"
+        ) from exc
+    return value
+
+
+def _validate_tz(value: str) -> str:
+    """Typer callback that validates the --tz option.
+
+    Catches ``ValueError`` (malformed key) and ``LookupError`` (unknown IANA
+    zone, e.g. ``ZoneInfoNotFoundError``) so a bad --tz value fails cleanly
+    at option-parsing time instead of crashing deep inside rendering.
+    """
+    try:
+        resolve_tz(value)
+    except (ValueError, LookupError) as exc:
+        raise typer.BadParameter(
+            f'{value!r} is not "UTC", "local", or a valid IANA zone name '
+            "(e.g. Europe/Berlin)."
+        ) from exc
+    return value
+
+
+def _validate_theme(value: str | None) -> str | None:
+    """Typer callback that validates the --theme option."""
+    if value is not None and value not in _VALID_THEMES:
+        raise typer.BadParameter('theme must be "dark", "light", or "auto"')
+    return value
+
+
+def _validate_protocol(value: str | None) -> str | None:
+    """Typer callback that validates the --protocol option."""
+    if value is not None and value not in _VALID_PROTOCOLS:
+        raise typer.BadParameter(
+            'protocol must be "auto", "kitty", "iterm2", or "sixel"'
+        )
+    return value
+
+
+def _validate_output(value: str | None) -> str | None:
+    """Typer callback that validates the --output option.
+
+    Keywords "auto", "inline", and "-" are reserved; any other value is treated
+    as a file path and accepted as-is.
+    """
+    return value
+
+
+def _validate_gaps(value: str) -> str:
+    """Typer callback that validates the --gaps option."""
+    if value in ("connect", "show"):
+        return value
+    try:
+        td = parse_period(value)
+        if td is None:
+            msg = "Invalid gaps value. Use 'connect', 'show', or a duration."
+            raise typer.BadParameter(msg)
+    except ValueError as exc:
+        msg = f"Invalid gaps value {value!r}. Use 'connect', 'show', or a duration."
+        raise typer.BadParameter(msg) from exc
+    return value
+
+
+def _validate_cycle(value: str | None) -> str | None:
+    """Typer callback that validates the --cycle option in isolation.
+
+    Cross-validation against --mode (--cycle requires --mode seasonal, and
+    defaults to "year" when omitted under --mode seasonal) happens in
+    ``main()`` once both option values are available.
+    """
+    if value is None:
+        return None
+    try:
+        parse_cycle(value)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    return value
