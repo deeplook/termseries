@@ -8,6 +8,7 @@ from typing import Annotated
 import typer
 
 from termseries.cli.commands.ranges import FirstOption, FromOption, LastOption, ToOption
+from termseries.cli.config import get_config
 from termseries.cli.pipeline import _run_source
 from termseries.cli.validation import _resolve_time_range
 from termseries.period import resolve_tz, xlim_now
@@ -39,7 +40,7 @@ def hass(
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(1) from None
 
-    tz = ctx.obj["tz"]
+    tz = get_config(ctx).tz
     period, period_label, time_range, first_period = _resolve_time_range(
         last, first, from_, to, default_last="7d", tz=tz
     )

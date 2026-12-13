@@ -13,6 +13,7 @@ from termseries.cli.commands.ranges import (
     MarketLastOption,
     ToOption,
 )
+from termseries.cli.config import get_config
 from termseries.cli.pipeline import _run_source
 from termseries.cli.validation import _resolve_time_range
 from termseries.period import yahoo_auto_interval
@@ -35,8 +36,9 @@ def yahoo(
     """Fetch and plot stock data from Yahoo Finance."""
     from termseries.cli import fetch_yahoo_series
 
+    tz = get_config(ctx).tz
     period, period_label, time_range, first_period = _resolve_time_range(
-        last, first, from_, to, default_last="7d", tz=ctx.obj["tz"]
+        last, first, from_, to, default_last="7d", tz=tz
     )
     if interval.value == "auto":
         resolved = yahoo_auto_interval(period)
@@ -48,7 +50,7 @@ def yahoo(
         ctx,
         tickers,
         period,
-        partial(fetch_yahoo_series, interval=interval.value, tz=ctx.obj["tz"]),
+        partial(fetch_yahoo_series, interval=interval.value, tz=tz),
         cache_resolution=(
             yahoo_auto_interval
             if interval.value == "auto"

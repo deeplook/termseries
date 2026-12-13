@@ -10,10 +10,11 @@ from typing import Any
 
 import typer
 
+from termseries.cli.config import CliConfig, get_config
 from termseries.cli.diagnostics import _debug_echo
 from termseries.period import TUI_PERIOD_CHOICES, resolve_tz
 from termseries.seasonal import prepare_seasonal
-from termseries.types import TimeSeries
+from termseries.types import Backend, Mode, TimeSeries
 from termseries.window import filtered_data
 
 
@@ -42,18 +43,19 @@ def _run_source(
     pipeline; only the fetch function and a handful of render/TUI options
     differ between them.
     """
-    opts = ctx.obj
+    opts = get_config(ctx)
     display_period = period_label or period
 
-    if opts["serve"]:
+    if opts.browser.serve:
         from termseries.cache import ObservationCache
         from termseries.cli.live import serve_source
 
         serve_source(
-            ctx,
+            opts,
             items,
             period,
             ObservationCache(fetch_fn, cache_resolution),
+            source=ctx.info_name or "source",
             display_period=display_period,
             unit_resolver=unit_resolver,
             value_unit=value_unit,
@@ -63,7 +65,7 @@ def _run_source(
         )
         return
 
-    if opts["interactive"]:
+    if opts.interactive:
         from termseries.cli import _run_interactive
 
         if first_period is not None:
@@ -79,31 +81,31 @@ def _run_source(
         if time_range is not None:
             interactive_kwargs["initial_range"] = time_range
             interactive_kwargs["initial_range_label"] = display_period
-        if opts["title"] is not None:
-            interactive_kwargs["title"] = opts["title"]
+        if opts.title is not None:
+            interactive_kwargs["title"] = opts.title
         _run_interactive(
             items,
             period_choices=TUI_PERIOD_CHOICES,
             period=period,
-            ratio=opts["ratio"],
-            mode=opts["mode"],
-            cycle=opts["cycle"],
-            align=opts["align"],
-            aligned_values=opts["aligned_values"],
-            rank_ties=opts["rank_ties"],
-            rank_one=opts["rank_one"],
-            ridge_values=opts["ridge_values"],
-            ridge_layout=opts["ridge_layout"],
-            legend=opts["legend"],
-            colors=opts["colors"],
+            ratio=opts.size.ratio,
+            mode=opts.chart.mode.value,
+            cycle=opts.chart.cycle,
+            align=dict(opts.chart.align),
+            aligned_values=opts.chart.aligned_values,
+            rank_ties=opts.chart.rank_ties,
+            rank_one=opts.chart.rank_one,
+            ridge_values=opts.chart.ridge_values,
+            ridge_layout=opts.chart.ridge_layout,
+            legend=opts.legend,
+            colors=opts.colors.value,
             fetch_fn=fetch_fn,
             cache_resolution=cache_resolution,
-            style_override=opts["style"],
-            reload_interval=opts["reload"],
-            tz=opts["tz"],
-            line_style=opts["line_style"],
-            theme=opts["theme"],
-            gaps=opts["gaps"],
+            style_override=opts.style,
+            reload_interval=opts.reload_seconds,
+            tz=opts.tz,
+            line_style=opts.line_style.value,
+            theme=opts.theme,
+            gaps=opts.gaps,
             **interactive_kwargs,
         )
         raise typer.Exit()
@@ -113,7 +115,7 @@ def _run_source(
     typer.echo(fetching_message, err=True)
     try:
         data = fetch_fn(items, period)
-        data, limits = filtered_data(data, time_range, first_period, opts["gaps"])
+        data, limits = filtered_data(data, time_range, first_period, opts.gaps)
         _render_once(
             data,
             opts,
@@ -131,7 +133,7 @@ def _run_source(
 
 def _render_once(
     data: dict[str, TimeSeries],
-    opts: dict[str, Any],
+    opts: CliConfig,
     display_period: str,
     limits: tuple[datetime, datetime] | None,
     value_unit: str | None,
@@ -140,9 +142,9 @@ def _render_once(
     labels_fn: Callable[[dict[str, TimeSeries]], list[str]] | None,
 ) -> None:
     cycle_count = None
-    if opts["mode"] == "seasonal" and not opts["controls"]:
+    if opts.chart.mode == Mode.seasonal and not opts.browser.controls:
         wrapped, cycle_count = prepare_seasonal(
-            data, opts["cycle"], tz=resolve_tz(opts["tz"])
+            data, opts.chart.cycle or "year", tz=resolve_tz(opts.tz)
         )
         if len(wrapped) == len(data):
             typer.echo(
@@ -153,35 +155,37 @@ def _render_once(
         data = wrapped
     ratio, pixels = _render_size(opts)
     render_kwargs: dict[str, Any] = {
-        "mode": opts["mode"],
-        "color_cycle": opts["colors"],
-        "tz": opts["tz"],
-        "line_style": opts["line_style"],
-        "theme": opts["theme"],
-        "show_legend": opts["legend"],
+        "mode": opts.chart.mode.value,
+        "color_cycle": opts.colors.value,
+        "tz": opts.tz,
+        "line_style": opts.line_style.value,
+        "theme": opts.theme,
+        "show_legend": opts.legend,
     }
-    if opts["controls"]:
-        render_kwargs["cycle"] = opts["cycle"]
-    if opts["mode"] == "rank":
-        render_kwargs["rank_ties"] = opts["rank_ties"]
-        render_kwargs["rank_one"] = opts["rank_one"]
-    if opts["mode"] == "aligned":
-        render_kwargs.update(align=opts["align"], aligned_values=opts["aligned_values"])
-    if opts["mode"] == "ridge":
+    if opts.browser.controls:
+        render_kwargs["cycle"] = opts.chart.cycle
+    if opts.chart.mode == Mode.rank:
+        render_kwargs["rank_ties"] = opts.chart.rank_ties
+        render_kwargs["rank_one"] = opts.chart.rank_one
+    if opts.chart.mode == Mode.aligned:
         render_kwargs.update(
-            cycle=opts["cycle"],
-            ridge_values=opts["ridge_values"],
-            ridge_layout=opts["ridge_layout"],
+            align=dict(opts.chart.align), aligned_values=opts.chart.aligned_values
+        )
+    if opts.chart.mode == Mode.ridge:
+        render_kwargs.update(
+            cycle=opts.chart.cycle,
+            ridge_values=opts.chart.ridge_values,
+            ridge_layout=opts.chart.ridge_layout,
         )
     if value_unit is not None:
         render_kwargs["value_unit"] = value_unit
     if interval_label is not None:
         render_kwargs["interval_label"] = interval_label
-    if opts["title"] is not None:
-        render_kwargs["title"] = opts["title"]
+    if opts.title is not None:
+        render_kwargs["title"] = opts.title
     # Wrapped cycles use a synthetic axis, independent of the fetch bounds.
-    if opts["mode"] == "seasonal" and not opts["controls"]:
-        render_kwargs["cycle"] = opts["cycle"]
+    if opts.chart.mode == Mode.seasonal and not opts.browser.controls:
+        render_kwargs["cycle"] = opts.chart.cycle
         render_kwargs["cycle_count"] = cycle_count
         all_ts = [dt for series in data.values() for dt, _ in series]
         if len(all_ts) >= 2:
@@ -191,7 +195,7 @@ def _render_once(
     elif xlim_fn is not None:
         render_kwargs["xlim"] = xlim_fn(data)
     labels = labels_fn(data) if labels_fn is not None else list(data)
-    if opts["backend"] == "plotly":
+    if opts.backend == Backend.plotly:
         from termseries.browser import output_html, render_html
 
         if pixels is not None:
@@ -200,10 +204,10 @@ def _render_once(
             data,
             ratio,
             display_period,
-            fit=opts["ratio"] is None and pixels is None and not opts["fill"],
-            fill=opts["fill"],
-            html_fragment=opts["html_fragment"],
-            controls=opts["controls"],
+            fit=opts.size.ratio is None and pixels is None and not opts.size.fill,
+            fill=opts.size.fill,
+            html_fragment=opts.browser.html_fragment,
+            controls=opts.browser.controls,
             **render_kwargs,
         )
         output_html(
@@ -211,8 +215,8 @@ def _render_once(
             labels,
             ratio,
             display_period,
-            output=opts["output"],
-            open_browser=opts["open_browser"],
+            output=opts.output,
+            open_browser=opts.browser.open_browser,
         )
         return
     from termseries.cli import _output_png, _render_png
@@ -224,7 +228,7 @@ def _render_once(
         data,
         ratio,
         display_period,
-        style_override=opts["style"],
+        style_override=opts.style,
         **render_kwargs,
     )
     _output_png(
@@ -232,19 +236,19 @@ def _render_once(
         labels,
         ratio,
         display_period,
-        copy=opts["copy"],
-        output=opts["output"],
-        protocol=opts["protocol"],
+        copy=opts.copy,
+        output=opts.output,
+        protocol=opts.protocol,
     )
 
 
 def _render_size(
-    opts: dict[str, Any],
+    opts: CliConfig,
 ) -> tuple[tuple[int, int], tuple[int, int] | None]:
     """Resolve pixel dimensions once, leaving responsive HTML sizing to the browser."""
-    ratio: tuple[int, int] = opts["ratio"] or (4, 1)
-    pixels: tuple[int, int] | None = opts["pixel_size"]
-    if pixels is None and opts["ratio"] is None and opts["backend"] != "plotly":
+    ratio: tuple[int, int] = opts.size.ratio or (4, 1)
+    pixels: tuple[int, int] | None = opts.size.pixel_size
+    if pixels is None and opts.size.ratio is None and opts.backend != Backend.plotly:
         from textual_image._terminal import get_cell_size
 
         size = shutil.get_terminal_size()
@@ -254,7 +258,7 @@ def _render_size(
             max(1, size.columns * cell.width),
             max(1, (size.lines - 1) * cell.height),
         )
-    if pixels is not None and opts["ratio_option"] in (None, "fit"):
+    if pixels is not None and opts.size.derive_ratio:
         width, height = pixels
         divisor = gcd(width, height)
         ratio = (width // divisor, height // divisor)

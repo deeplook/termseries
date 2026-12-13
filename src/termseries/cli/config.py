@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import datetime, timezone
+from pathlib import Path
+from types import MappingProxyType
 
 import typer
 
@@ -14,18 +18,81 @@ from termseries.terminal import (
     _load_config,
     _parse_ratio,
 )
-from termseries.types import Backend, Mode
+from termseries.types import Backend, ColorCycle, LineStyle, Mode
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ChartSize:
+    """Resolved dimensions. A missing ratio means fit or fill."""
+
+    ratio: tuple[int, int] | None
+    pixel_size: tuple[int, int] | None
+    fill: bool
+    derive_ratio: bool
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ChartOptions:
+    """Validated options for the initial chart mode."""
+
+    mode: Mode
+    cycle: str | None
+    rank_ties: str
+    rank_one: str
+    align: Mapping[str, datetime]
+    aligned_values: str
+    ridge_values: str
+    ridge_layout: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class BrowserOptions:
+    serve: bool
+    host: str
+    port: int
+    controls: bool
+    html_fragment: bool
+    open_browser: bool
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CliConfig:
+    """Settings shared by a single command and its redraws."""
+
+    backend: Backend
+    size: ChartSize
+    chart: ChartOptions
+    browser: BrowserOptions
+    title: str | None
+    legend: bool
+    colors: ColorCycle
+    style: Path | None
+    copy: bool
+    interactive: bool
+    reload_seconds: int
+    tz: str
+    line_style: LineStyle
+    gaps: str
+    theme: str
+    output: str
+    protocol: str
+
+
+def get_config(ctx: typer.Context) -> CliConfig:
+    """Check the untyped Typer boundary before accessing command settings."""
+    if not isinstance(ctx.obj, CliConfig):
+        raise RuntimeError("The CLI callback has not initialized the configuration.")
+    return ctx.obj
 
 
 def _configure_size(
-    ctx: typer.Context,
     ratio: str | None,
     width: int | None,
     height: int | None,
     backend: Backend,
     controls: bool,
     interactive: bool,
-) -> None:
+) -> ChartSize:
     fill = ratio is not None and ratio.strip().lower() == "fill"
     if fill:
         if backend != Backend.plotly:
@@ -41,20 +108,21 @@ def _configure_size(
             raise typer.BadParameter(
                 "--ratio fill cannot be used with --width/--height."
             )
-    ctx.obj["fill"] = fill
     ratio_option = ratio.strip().lower() if ratio is not None else None
     explicit = (
         _parse_ratio(ratio)
         if ratio is not None and ratio_option not in ("fit", "fill")
         else None
     )
-    ctx.obj["ratio_option"] = ratio_option
-    ctx.obj["ratio"] = (4, 1) if ratio is None and not interactive else explicit
-    ctx.obj["pixel_size"] = _resolve_pixel_size(explicit, width, height)
+    return ChartSize(
+        ratio=(4, 1) if ratio is None and not interactive else explicit,
+        pixel_size=_resolve_pixel_size(explicit, width, height),
+        fill=fill,
+        derive_ratio=ratio_option in (None, "fit"),
+    )
 
 
 def _configure_mode(
-    ctx: typer.Context,
     mode: Mode,
     *,
     rank_ties: str | None,
@@ -65,20 +133,19 @@ def _configure_mode(
     ridge_values: str | None,
     ridge_layout: str | None,
     tz: str,
-) -> None:
-    ctx.obj["mode"] = mode.value
+) -> ChartOptions:
     if rank_ties is not None and (
         mode != Mode.rank or rank_ties not in ("dashed", "curved")
     ):
         raise typer.BadParameter(
             "--rank-ties requires --mode rank and dashed or curved."
         )
-    ctx.obj["rank_ties"] = rank_ties or "dashed"
+
     if rank_one is not None and (
         mode != Mode.rank or rank_one not in ("top", "bottom")
     ):
         raise typer.BadParameter("--rank-one requires --mode rank and top or bottom.")
-    ctx.obj["rank_one"] = rank_one or "top"
+
     if (align or aligned_values is not None) and mode != Mode.aligned:
         raise typer.BadParameter("--align and --aligned-values require --mode aligned.")
     if aligned_values not in (None, "raw", "indexed"):
@@ -96,8 +163,7 @@ def _configure_mode(
             )
         except ValueError as exc:
             raise typer.BadParameter(str(exc)) from exc
-    ctx.obj["align"] = events
-    ctx.obj["aligned_values"] = aligned_values or "indexed"
+
     if mode in (Mode.seasonal, Mode.ridge) and cycle is None:
         cycle = "year"
     if cycle is not None and mode not in (Mode.seasonal, Mode.ridge):
@@ -110,9 +176,17 @@ def _configure_mode(
             raise typer.BadParameter(
                 f"--{option} requires --mode ridge and one of {choices}."
             )
-    ctx.obj["ridge_values"] = ridge_values or "raw"
-    ctx.obj["ridge_layout"] = ridge_layout or "stacked"
-    ctx.obj["cycle"] = cycle
+
+    return ChartOptions(
+        mode=mode,
+        cycle=cycle,
+        rank_ties=rank_ties or "dashed",
+        rank_one=rank_one or "top",
+        align=MappingProxyType(events),
+        aligned_values=aligned_values or "indexed",
+        ridge_values=ridge_values or "raw",
+        ridge_layout=ridge_layout or "stacked",
+    )
 
 
 def _output_defaults(

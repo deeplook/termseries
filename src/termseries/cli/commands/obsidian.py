@@ -8,6 +8,7 @@ from typing import Annotated
 import typer
 
 from termseries.cli.commands.ranges import FirstOption, FromOption, LastOption, ToOption
+from termseries.cli.config import get_config
 from termseries.cli.pipeline import _run_source
 from termseries.cli.validation import _resolve_time_range
 from termseries.period import resolve_tz, xlim_now
@@ -34,7 +35,7 @@ def obsidian(
     """Plot numeric YAML-frontmatter fields from Obsidian daily notes."""
     from termseries.cli import fetch_obsidian_series
 
-    tz = ctx.obj["tz"]
+    tz = get_config(ctx).tz
     period, period_label, time_range, first_period = _resolve_time_range(
         last, first, from_, to, default_last="max", tz=tz
     )

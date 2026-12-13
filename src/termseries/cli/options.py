@@ -7,7 +7,13 @@ from typing import Annotated
 
 import typer
 
-from termseries.cli.config import _configure_mode, _configure_size, _output_defaults
+from termseries.cli.config import (
+    BrowserOptions,
+    CliConfig,
+    _configure_mode,
+    _configure_size,
+    _output_defaults,
+)
 from termseries.cli.diagnostics import _debug_echo
 from termseries.cli.validation import (
     _parse_reload,
@@ -237,28 +243,19 @@ def main(
         ),
     ] = None,
 ) -> None:
-    ctx.ensure_object(dict)
     if interactive and (width is not None or height is not None):
         raise typer.BadParameter("--width/--height cannot be used with --interactive.")
-    ctx.obj["backend"] = backend.value
     if port is not None and not serve:
         raise typer.BadParameter("--port requires --serve.")
     if host is not None and not serve:
         raise typer.BadParameter("--host requires --serve.")
-    ctx.obj["host"] = host if host is not None else "127.0.0.1"
-    ctx.obj["port"] = port or 0
-    ctx.obj["serve"] = serve
     controls = controls or serve
-    ctx.obj["controls"] = controls
     if controls and (backend != Backend.plotly or html_fragment):
         raise typer.BadParameter(
             "--controls requires --backend plotly and a full HTML document."
         )
-    ctx.obj["html_fragment"] = html_fragment
-    ctx.obj["open_browser"] = open_browser
-    _configure_size(ctx, ratio, width, height, backend, controls, interactive)
-    _configure_mode(
-        ctx,
+    size = _configure_size(ratio, width, height, backend, controls, interactive)
+    chart = _configure_mode(
         mode,
         rank_ties=rank_ties,
         rank_one=rank_one,
@@ -269,22 +266,11 @@ def main(
         ridge_layout=ridge_layout,
         tz=tz,
     )
-    ctx.obj["title"] = title
-    ctx.obj["legend"] = legend
-    ctx.obj["colors"] = colors.value
-    ctx.obj["style"] = style
-    ctx.obj["copy"] = copy
-    ctx.obj["interactive"] = interactive
     reload_seconds = _parse_reload(reload)
     if reload_seconds and not (interactive or serve):
         raise typer.BadParameter("--reload requires --interactive or --serve.")
-    ctx.obj["reload"] = reload_seconds
-    ctx.obj["tz"] = tz
-    ctx.obj["line_style"] = line_style.value
-    ctx.obj["gaps"] = gaps
 
     theme, output, protocol = _output_defaults(theme, output, protocol)
-    ctx.obj.update(theme=theme, output=output, protocol=protocol)
     if html_fragment and backend != Backend.plotly:
         raise typer.BadParameter("--html-fragment requires --backend plotly.")
     if backend == Backend.plotly:
@@ -318,8 +304,34 @@ def main(
     elif open_browser:
         raise typer.BadParameter("--open requires --backend plotly.")
 
+    ctx.obj = CliConfig(
+        backend=backend,
+        size=size,
+        chart=chart,
+        browser=BrowserOptions(
+            serve=serve,
+            host=host if host is not None else "127.0.0.1",
+            port=port or 0,
+            controls=controls,
+            html_fragment=html_fragment,
+            open_browser=open_browser,
+        ),
+        title=title,
+        legend=legend,
+        colors=colors,
+        style=style,
+        copy=copy,
+        interactive=interactive,
+        reload_seconds=reload_seconds,
+        tz=tz,
+        line_style=line_style,
+        gaps=gaps,
+        theme=theme,
+        output=output,
+        protocol=protocol,
+    )
     _debug_echo(f"theme={theme} output={output} protocol={protocol}")
-    _debug_echo(f"mode={ctx.obj['mode']} ratio={ctx.obj['ratio']} tz={ctx.obj['tz']}")
+    _debug_echo(f"mode={mode.value} ratio={size.ratio} tz={tz}")
 
     if ctx.invoked_subcommand is None:
         typer.echo(ctx.get_help())

@@ -8,15 +8,17 @@ from typing import Any
 import typer
 
 from termseries.cache import ObservationCache
+from termseries.cli.config import CliConfig
 from termseries.window import TimeRange, filtered_data
 
 
 def serve_source(
-    ctx: typer.Context,
+    opts: CliConfig,
     items: list[str],
     period: str,
     observation_cache: ObservationCache,
     *,
+    source: str,
     display_period: str,
     unit_resolver: Callable[[str], str] | None,
     value_unit: str | None,
@@ -24,7 +26,6 @@ def serve_source(
     time_range: TimeRange | None,
     first_period: str | None,
 ) -> None:
-    opts = ctx.obj
     from termseries.browser import render_html
     from termseries.cache import ViewerSnapshots
     from termseries.viewer import prepare_view, select_view
@@ -46,32 +47,32 @@ def serve_source(
     def render_live(symbols: list[str], refresh: bool = False) -> str:
         snapshot, fetched, units = snapshots.load(symbols, refresh=refresh)
         resolved_unit = live_unit(units)
-        data, limits = filtered_data(fetched, time_range, first_period, opts["gaps"])
+        data, limits = filtered_data(fetched, time_range, first_period, opts.gaps)
         return render_html(
             data,
-            opts["ratio"] or (4, 1),
+            opts.size.ratio or (4, 1),
             display_period,
             controls=True,
             live=True,
             xlim=limits,
-            reload_interval=opts["reload"],
-            source=ctx.info_name or "source",
+            reload_interval=opts.reload_seconds,
+            source=source,
             source_inputs=symbols,
             snapshot=snapshot,
-            mode=opts["mode"],
-            cycle=opts["cycle"],
-            color_cycle=opts["colors"],
-            tz=opts["tz"],
-            theme=opts["theme"],
-            line_style=opts["line_style"],
-            show_legend=opts["legend"],
-            title=opts["title"],
-            rank_ties=opts["rank_ties"],
-            rank_one=opts["rank_one"],
-            ridge_values=opts["ridge_values"],
-            ridge_layout=opts["ridge_layout"],
-            aligned_values=opts["aligned_values"],
-            align=opts["align"] if symbols == items else None,
+            mode=opts.chart.mode.value,
+            cycle=opts.chart.cycle,
+            color_cycle=opts.colors.value,
+            tz=opts.tz,
+            theme=opts.theme,
+            line_style=opts.line_style.value,
+            show_legend=opts.legend,
+            title=opts.title,
+            rank_ties=opts.chart.rank_ties,
+            rank_one=opts.chart.rank_one,
+            ridge_values=opts.chart.ridge_values,
+            ridge_layout=opts.chart.ridge_layout,
+            aligned_values=opts.chart.aligned_values,
+            align=dict(opts.chart.align) if symbols == items else None,
             value_unit=resolved_unit,
             interval_label=interval_label or "Daily",
         )
@@ -81,33 +82,35 @@ def serve_source(
         if token is not None and not isinstance(token, str):
             raise ValueError("Invalid data snapshot.")
         _, fetched, units = snapshots.load(symbols, snapshot=token)
-        data, limits = filtered_data(fetched, time_range, first_period, opts["gaps"])
+        data, limits = filtered_data(fetched, time_range, first_period, opts.gaps)
         selected, settings = select_view(data, state)
         settings.update(
             xlim=limits,
-            tz=opts["tz"],
-            color_cycle=opts["colors"],
-            title=opts["title"],
+            tz=opts.tz,
+            color_cycle=opts.colors.value,
+            title=opts.title,
             value_unit=live_unit({name: units[name] for name in selected}),
             interval_label=interval_label or "Daily",
-            align={name: opts["align"][name] for name in selected}
-            if symbols == items and opts["align"]
+            align={name: opts.chart.align[name] for name in selected}
+            if symbols == items and opts.chart.align
             else None,
         )
-        return prepare_view(selected, opts["ratio"] or (4, 1), display_period, settings)
+        return prepare_view(
+            selected, opts.size.ratio or (4, 1), display_period, settings
+        )
 
     try:
         serve_viewer(
             render_live,
             items,
-            opts["open_browser"],
-            port=opts["port"],
-            host=opts["host"],
+            opts.browser.open_browser,
+            port=opts.browser.port,
+            host=opts.browser.host,
             view=render_view,
-            source=ctx.info_name or "source",
+            source=source,
             refresh=lambda inputs: render_live(inputs, refresh=True),
         )
     except OSError as exc:
         raise typer.BadParameter(
-            f"Cannot start viewer on port {opts['port']}: {exc}"
+            f"Cannot start viewer on port {opts.browser.port}: {exc}"
         ) from exc

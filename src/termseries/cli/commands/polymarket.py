@@ -13,6 +13,7 @@ from termseries.cli.commands.ranges import (
     MarketLastOption,
     ToOption,
 )
+from termseries.cli.config import get_config
 from termseries.cli.pipeline import _run_source
 from termseries.cli.validation import _resolve_time_range
 from termseries.period import polymarket_auto_interval, polymarket_covering_range
@@ -49,8 +50,9 @@ def polymarket(
     """Fetch and plot market price data from Polymarket."""
     from termseries.cli import fetch_polymarket_series
 
+    tz = get_config(ctx).tz
     period, period_label, time_range, first_period = _resolve_time_range(
-        last, first, from_, to, default_last="7d", tz=ctx.obj["tz"]
+        last, first, from_, to, default_last="7d", tz=tz
     )
     resolved = (
         polymarket_auto_interval(period) if interval.value == "auto" else interval.value
@@ -65,7 +67,7 @@ def polymarket(
             outcome=outcome,
             interval=interval.value,
             fidelity=fidelity,
-            tz=ctx.obj["tz"],
+            tz=tz,
         ),
         cache_resolution=(
             polymarket_covering_range

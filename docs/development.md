@@ -28,6 +28,13 @@ The console script and `python -m termseries` use the same Typer app. The
 | Connect a source to live viewer callbacks | `live.py` |
 | Change the info or demo commands | `commands/utility.py` |
 
+The global callback in `options.py` validates flags and stores one frozen
+`CliConfig` in the Typer context. Source commands read it with
+`get_config(ctx)` from `termseries.cli.config`. For example, use
+`get_config(ctx).tz` when resolving a time range. Add shared settings to
+`CliConfig` or its sizing, chart or browser options. Keep live viewer
+request data separate so a redraw cannot change the invocation defaults.
+
 For a new source, define its callback under `commands/`, register it in
 `app.py`, and pass its fetch function to `_run_source` in `pipeline.py`.
 Run `pytest tests/cli` to check option handling, imports and help output.
