@@ -7,7 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-13
+
+### Added
+- Offline CSV examples and a README gallery showing indexed, seasonal and interactive charts.
+
 ### Changed
+- The CLI, TUI and live viewer share inclusive time filtering and gap handling. Seasonal charts wrap data and count cycles in one pass.
 - PNG and browser charts share time-series axis labels and units. Both report a clear error when no plottable values remain.
 
 ### Fixed

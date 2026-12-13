@@ -34,7 +34,7 @@ packages = ["src/termseries"]
 
 [project]
 name = "termseries"
-version = "0.6.0"
+version = "0.6.1"
 description = "Render time series in terminals or as interactive browser charts."
 readme = "README.md"
 authors = [{ name = "Dinu Gherman", email = "gherman@darwin.in-berlin.de" }]
