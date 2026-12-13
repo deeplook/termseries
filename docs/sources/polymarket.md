@@ -3,8 +3,8 @@
 Plot the price history for a prediction-market outcome:
 
 ```sh
-termseries polymarket will-phoenix-suns-win-the-2027-nba-finals
-termseries polymarket will-phoenix-suns-win-the-2027-nba-finals --outcome no --last 30d
+termseries polymarket will-bitcoin-reach-55k-in-december-2026
+termseries polymarket will-bitcoin-reach-55k-in-december-2026 --outcome no --last 30d
 ```
 
 Market availability and history depend on the source. Use a currently available

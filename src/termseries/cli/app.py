@@ -35,7 +35,7 @@ app = typer.Typer(
         _example("yahoo", "--last 1mo TSLA AAPL", options="--mode indexed"),
         _example("yahoo", "--last 1y TSLA AAPL", options="--mode drawdown"),
         "\n\n[bold]Other data sources[/]",
-        _example("polymarket", "will-phoenix-suns-win-the-2027-nba-finals"),
+        _example("polymarket", "will-bitcoin-reach-55k-in-december-2026"),
         _example("csv", "data.csv --last 30d"),
         _example("hass", "sensor.temperature --last 7d"),
         _example("obsidian", "~/vault/Daily:mood,weight --last 90d"),
@@ -54,11 +54,9 @@ app.command(
 )(yahoo)
 app.command(
     epilog=_examples(
-        _example("polymarket", "will-phoenix-suns-win-the-2027-nba-finals"),
-        _example(
-            "polymarket", "will-phoenix-suns-win-the-2027-nba-finals --outcome no"
-        ),
-        _example("polymarket", "will-phoenix-suns-win-the-2027-nba-finals --last 30d"),
+        _example("polymarket", "will-bitcoin-reach-55k-in-december-2026"),
+        _example("polymarket", "will-bitcoin-reach-55k-in-december-2026 --outcome no"),
+        _example("polymarket", "will-bitcoin-reach-55k-in-december-2026 --last 30d"),
     )
 )(polymarket)
 app.command(
