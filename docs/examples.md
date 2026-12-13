@@ -98,10 +98,10 @@ termseries csv /path/to/sensor.csv
 termseries csv temp.csv humidity.csv --last 7d --unit '°C'
 
 # Headered CSV with multiple value columns: plots every column
-termseries csv sensors.csv --last 7d
+termseries csv sensors.csv --last auto
 
 # Only plot specific columns from a headered CSV
-termseries csv sensors.csv:temp,humidity --last 7d
+termseries csv sensors.csv:temp,humidity --last auto
 
 # Non-standard periods work everywhere
 termseries yahoo TSLA --last 14d

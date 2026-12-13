@@ -4,6 +4,7 @@ import re
 import shlex
 import shutil
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from typer.testing import CliRunner
@@ -13,7 +14,9 @@ from termseries.cli import app
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.parametrize("source", ["README.md", "docs/sources/csv.md"])
+@pytest.mark.parametrize(
+    "source", ["README.md", "docs/sources/csv.md", "docs/modes.md", "docs/examples.md"]
+)
 def test_csv_examples(
     source: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -23,7 +26,7 @@ def test_csv_examples(
     text = (ROOT / source).read_text()
     if source.endswith("csv.md"):
         assert fixture.read_text() in text
-    commands = re.findall(r"^termseries csv sensors\.csv.*$", text, re.MULTILINE)
+    commands = re.findall(r"^termseries .*?csv sensors\.csv.*$", text, re.MULTILINE)
     assert commands
     for i, command in enumerate(commands):
         output = Path(f"example-{i}.png")
@@ -32,3 +35,29 @@ def test_csv_examples(
         )
         assert result.exit_code == 0, result.output
         assert output.read_bytes().startswith(b"\x89PNG")
+
+
+@pytest.mark.parametrize("kind", ["png", "html"])
+def test_quick_start_offline(
+    kind: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if kind == "html":
+        pytest.importorskip("plotly")
+    monkeypatch.chdir(tmp_path)
+    guide = (ROOT / "docs/getting-started.md").read_text().replace("\\\n", " ")
+    Path("temperature.csv").write_text(guide.split("```csv\n", 1)[1].split("```", 1)[0])
+    output = Path(f"temperature.{kind}")
+    command = next(
+        line
+        for line in guide.splitlines()
+        if line.startswith("termseries ") and output.name in line
+    )
+    with patch("termseries.browser.webbrowser.open", return_value=True) as opened:
+        result = CliRunner().invoke(app, shlex.split(command)[1:])
+    assert result.exit_code == 0, result.output
+    if kind == "png":
+        assert output.read_bytes().startswith(b"\x89PNG")
+        opened.assert_not_called()
+    else:
+        assert "Plotly.newPlot" in output.read_text()
+        opened.assert_called_once_with(output.resolve().as_uri())

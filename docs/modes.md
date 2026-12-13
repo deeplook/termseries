@@ -18,10 +18,12 @@ source command. Data must have a meaningful baseline and unit for the chosen mod
 | `aligned` | Series re-anchored to individual event timestamps |
 | `ridge` | Peak-normalized value distributions stacked by period |
 
+The CSV examples use the temperature column in [sensors.csv](assets/sensors.csv).
+
 ```sh
 termseries --mode indexed yahoo --last 1y TSLA NVDA
 termseries --mode drawdown yahoo --last 1y TSLA
-termseries --mode cumulative csv readings.csv --last auto
+termseries --mode cumulative csv sensors.csv:temp --last auto
 termseries --mode relative yahoo --last 1y AAPL MSFT
 ```
 
@@ -44,7 +46,7 @@ detects missing intervals and breaks the line while preserving elapsed time:
 
 ```sh
 termseries --gaps show hass sensor.temperature --last 7d
-termseries --gaps 1h csv readings.csv --last auto
+termseries --gaps 1h csv sensors.csv:temp --last auto
 ```
 
 Detection requires at least three points. Intervals must exceed 1.5 times the
@@ -97,7 +99,7 @@ to an index of 100 at that observation:
 ```sh
 termseries --mode aligned yahoo TSLA NVDA --last 5y
 termseries --mode aligned --align TSLA=2010-06-29 --align NVDA=1999-01-22 yahoo TSLA NVDA --last max
-termseries --mode aligned --aligned-values raw csv readings.csv --last auto
+termseries --mode aligned --aligned-values raw csv sensors.csv:temp --last auto
 ```
 
 `--aligned-values raw|indexed` selects original units or event-indexed values

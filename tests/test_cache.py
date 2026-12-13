@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from termseries.cache import ObservationCache
+from termseries.cache import ObservationCache, ViewerSnapshots
 from termseries.period import yahoo_auto_interval
 
 
@@ -70,4 +70,30 @@ def test_generic_raw_policy_reuses_expanded_source_window():
     assert cache.load(["notes/"], "3mo")["notes.weight"] == points[1:]
     assert fetch.call_count == 1
     cache.load(["notes/"], "2y")
+    assert fetch.call_count == 2
+
+
+def test_snapshot_eviction_preserves_latest_refresh():
+    now = datetime.now(timezone.utc)
+    fetch = Mock(side_effect=[{"A": [(now, float(i))]} for i in range(9)])
+    snapshots = ViewerSnapshots(ObservationCache(fetch), "auto", None, "kW")
+    tokens = [snapshots.load(["A"], refresh=True)[0] for _ in range(9)]
+    with pytest.raises(ValueError, match="expired"):
+        snapshots.load(["A"], snapshot=tokens[0])
+    assert snapshots.load(["A"], snapshot=tokens[1])[1]["A"] == [(now, 1.0)]
+    assert snapshots.load(["A"]) == (tokens[-1], {"A": [(now, 8.0)]}, {"A": "kW"})
+    assert fetch.call_count == 9
+
+
+def test_snapshot_rejects_mismatched_inputs_and_retains_last_good_refresh():
+    now = datetime.now(timezone.utc)
+    fetch = Mock(side_effect=[{"A": [(now, 1.0)]}, RuntimeError("offline")])
+    snapshots = ViewerSnapshots(ObservationCache(fetch), "auto", None, None)
+    original = snapshots.load(["A"])
+    with pytest.raises(ValueError, match="expired"):
+        snapshots.load(["B"], snapshot=original[0])
+    with pytest.raises(RuntimeError, match="offline"):
+        snapshots.load(["A"], refresh=True)
+    assert snapshots.load(["A"]) == original
+    assert snapshots.load(["A"], snapshot=original[0]) == original
     assert fetch.call_count == 2
