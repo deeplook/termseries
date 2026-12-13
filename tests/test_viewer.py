@@ -1,6 +1,7 @@
 """Offline viewer configuration and source-data retention."""
 
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from unittest.mock import Mock
 
@@ -131,7 +132,7 @@ def test_seasonal_palette_uses_distinct_curve_colors(viewer):
     ):
         by_source.setdefault(owners[0], set()).add(index)
     assert all(len(indices) == 1 for indices in by_source.values())
-    assert "palette[colorIndex%palette.length]" in viewer
+    assert "palette[colorIndex%palette.length]" in re.sub(r"\s+", "", viewer)
 
 
 def test_live_export_prepares_no_views(series, monkeypatch):
@@ -142,7 +143,7 @@ def test_live_export_prepares_no_views(series, monkeypatch):
     html = render_html(series, (4, 2), "2y", controls=True, live=True)
     assert views(html) == {}
     prepare.assert_not_called()
-    assert "fetch('/view?'" in html
+    assert re.search(r"fetch\(\s*'/view\?'", html)
 
 
 def test_live_source_inputs_differ_from_output_series(series):
@@ -158,7 +159,7 @@ def test_live_source_inputs_differ_from_output_series(series):
     )
     assert 'const source="csv"' in html
     assert 'const sourceInputs=["/tmp/My Readings.csv:temp,humidity"]' in html
-    assert "items:JSON.stringify(sourceInputs)" in html
+    assert re.search(r"items:\s*JSON\.stringify\(sourceInputs\)", html)
     assert "source_inputs" not in views(html)
 
 

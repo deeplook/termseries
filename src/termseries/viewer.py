@@ -6,7 +6,6 @@ import json
 import shlex
 from html import escape
 from itertools import product
-from pathlib import Path
 from typing import Any
 
 from termseries.period import resolve_tz
@@ -63,23 +62,25 @@ def prepare_view(
     return prepared
 
 
-def render_viewer(
+# Keep the offline configuration key in sync with viewer.js.
+_VIEW_FIELDS = (
+    "cycle",
+    "ridge_values",
+    "ridge_layout",
+    "rank_ties",
+    "line_style",
+    "aligned_values",
+)
+
+
+def _offline_views(
     series: dict[str, TimeSeries],
     ratio: tuple[int, int],
     period: str,
     options: dict[str, Any],
-) -> str:
-    """Embed prepared views once per supported numerical configuration.
-
-    No server, CDN, or JavaScript reimplementation of numerical methods is used.
-    The range control zooms loaded observations rather than refetching/rebasing.
-    """
-    from termseries.browser import _TICKS, require_plotly
-
-    require_plotly()
-    cycles = list(
-        dict.fromkeys([options.get("cycle") or "year", "year", "quarter", "1w", "90d"])
-    )
+    cycles: list[str],
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """Precompute each distinct numerical view, recording unsupported combinations."""
     views = {}
     errors = {}
     base = {
@@ -97,7 +98,7 @@ def render_viewer(
             "reload_interval",
         )
     }
-    for mode in [] if options.get("live") else list(Mode):
+    for mode in Mode:
         configurations: list[dict[str, Any]] = [{}]
         if mode.value == "ridge":
             configurations = [
@@ -120,20 +121,7 @@ def render_viewer(
             configurations = [{"aligned_values": v} for v in ("raw", "indexed")]
         for config in configurations:
             key = json.dumps(
-                [
-                    mode.value,
-                    *[
-                        config.get(k, "")
-                        for k in (
-                            "cycle",
-                            "ridge_values",
-                            "ridge_layout",
-                            "rank_ties",
-                            "line_style",
-                            "aligned_values",
-                        )
-                    ],
-                ],
+                [mode.value, *(config.get(k, "") for k in _VIEW_FIELDS)],
                 separators=(",", ":"),
             )
             settings = {**base, **config, "mode": mode.value}
@@ -141,7 +129,31 @@ def render_viewer(
                 views[key] = prepare_view(series, ratio, period, settings)
             except (ValueError, RuntimeError) as exc:
                 errors[key] = str(exc)
+    return views, errors
+
+
+def render_viewer(
+    series: dict[str, TimeSeries],
+    ratio: tuple[int, int],
+    period: str,
+    options: dict[str, Any],
+) -> str:
+    """Embed prepared views once per supported numerical configuration.
+
+    No server, CDN, or JavaScript reimplementation of numerical methods is used.
+    The range control zooms loaded observations rather than refetching/rebasing.
+    """
+    from termseries.browser import require_plotly
+    from termseries.browser.html import assemble_viewer
+
+    require_plotly()
+    cycles = list(
+        dict.fromkeys([options.get("cycle") or "year", "year", "quarter", "1w", "90d"])
+    )
     live = bool(options.get("live"))
+    views, errors = (
+        ({}, {}) if live else _offline_views(series, ratio, period, options, cycles)
+    )
     source = options.get("source", "yahoo")
     source_inputs = options.get("source_inputs", list(series))
     initial = {
@@ -174,8 +186,6 @@ def render_viewer(
             .replace("&", "\\u0026")
         )
 
-    from plotly.offline import get_plotlyjs  # type: ignore[import-untyped]
-
     controls = "".join(
         f'<option value="{m.value}">{m.value.title()}</option>' for m in Mode
     )
@@ -190,50 +200,20 @@ def render_viewer(
     }
     color_options = "".join(f"<option>{choice.value}</option>" for choice in ColorCycle)
     cycle_options = "".join(f"<option>{escape(c)}</option>" for c in cycles)
-    template = (
-        Path(__file__)
-        .with_name("viewer.html")
-        .read_text(encoding="utf-8")
-        .replace("<!--COLORS-->", color_options)
+    payload = {
+        "views": views,
+        "errors": errors,
+        "initial": initial,
+        "palettes": palettes,
+        "live": live,
+        "source": source,
+        "sourceInputs": source_inputs,
+        "seriesNames": list(series),
+    }
+    declarations = "".join(
+        f"const {name}={safe(value)};" for name, value in payload.items()
     )
-    ticks = _TICKS.replace("const chart = document.getElementById('{plot_id}');", "")
-    ticks = ticks.replace(
-        "new ResizeObserver(() => ticks()).observe(chart);",
-        "const observer = new ResizeObserver(() => ticks()); observer.observe(chart);",
-    )
-    template = template.replace(
-        "/*TICKS*/",
-        "function installTicks(chart) {"
-        + ticks
-        + "\nreturn () => observer.disconnect();}",
-    )
-    return (
-        template.replace(
-            "<!--PLOTLY-->", "<script>" + str(get_plotlyjs()) + "</script>"
-        )
-        .replace("<!--MODES-->", controls)
-        .replace("<!--CYCLES-->", cycle_options)
-        .replace(
-            "/*PAYLOAD*/",
-            "const views="
-            + safe(views)
-            + ";const errors="
-            + safe(errors)
-            + ";const initial="
-            + safe(initial)
-            + ";const palettes="
-            + safe(palettes)
-            + ";const live="
-            + safe(live)
-            + ";const source="
-            + safe(source)
-            + ";const sourceInputs="
-            + safe(source_inputs)
-            + ";const seriesNames="
-            + safe(list(series))
-            + ";",
-        )
-    )
+    return assemble_viewer(controls, color_options, cycle_options, declarations)
 
 
 def select_view(
@@ -248,15 +228,7 @@ def select_view(
     ):
         raise ValueError("Select at least one loaded series for calculations.")
     selected = {name: points for name, points in data.items() if name in included}
-    allowed = {
-        "mode",
-        "cycle",
-        "ridge_values",
-        "ridge_layout",
-        "rank_ties",
-        "line_style",
-        "aligned_values",
-    }
+    allowed = {"mode", *_VIEW_FIELDS}
     settings = {key: value for key, value in state.items() if key in allowed}
     if any(not isinstance(value, str) for value in settings.values()):
         raise ValueError("View settings must be strings.")

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Termseries viewer</title>
+    <!--PLOTLY-->
+    <style>
+      /*STYLES*/
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav aria-label="Viewer navigation">
+        <div class="viewer-brand">
+          <h1>termseries / viewer</h1>
+          <span
+            class="beta-badge"
+            title="Browser UI is in beta; controls and layout may change"
+          >
+            Beta
+          </span>
+        </div>
+        <button type="button" id="theme-toggle">
+          <span id="theme-icon" aria-hidden="true">◐</span>
+          <span id="theme-label">Auto</span>
+        </button>
+      </nav>
+      <form id="controls">
+        <label id="source-label" hidden>
+          Source inputs
+          <input id="series" type="text" autocomplete="off" spellcheck="false" />
+        </label>
+        <button
+          type="button"
+          id="refresh"
+          class="icon-button"
+          aria-label="Refresh data now"
+          hidden
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="19"
+            height="19"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20 7v5h-5" />
+            <path d="M19.2 12a7.5 7.5 0 1 0-1.6 5" />
+          </svg>
+        </button>
+        <span id="reload-status" role="status" hidden></span>
+        <button type="button" id="revert" hidden>Keep current inputs</button>
+        <label>
+          Mode
+          <select id="mode">
+            <!--MODES-->
+          </select>
+        </label>
+        <details id="mode-settings" class="settings-menu">
+          <summary id="mode-settings-toggle">Mode options</summary>
+          <div id="mode-settings-panel" class="settings-panel">
+            <p id="mode-note" class="legend-hint"></p>
+            <label id="calculation-label" hidden>
+              Include in calculations
+              <select id="calculation" multiple size="2"></select>
+            </label>
+
+            <div class="options" id="cycles">
+              <label>
+                Cycle
+                <select id="cycle">
+                  <!--CYCLES-->
+                </select>
+              </label>
+            </div>
+            <div class="options" id="ridge">
+              <label>
+                Values
+                <select id="ridge_values">
+                  <option>raw</option>
+                  <option>returns</option>
+                  <option>delta</option>
+                </select>
+              </label>
+              <label>
+                Layout
+                <select id="ridge_layout">
+                  <option>stacked</option>
+                  <option>overlay</option>
+                </select>
+              </label>
+            </div>
+            <div class="options" id="rank">
+              <label>
+                Ties
+                <select id="rank_ties">
+                  <option>dashed</option>
+                  <option>curved</option>
+                </select>
+              </label>
+              <label>
+                Rank 1
+                <select id="rank_one">
+                  <option>top</option>
+                  <option>bottom</option>
+                </select>
+              </label>
+            </div>
+            <div class="options" id="aligned">
+              <label>
+                Values
+                <select id="aligned_values">
+                  <option>indexed</option>
+                  <option>raw</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </details>
+        <details id="settings" class="settings-menu">
+          <summary id="settings-toggle">Chart settings</summary>
+          <div id="settings-panel" class="settings-panel">
+            <div id="reload-controls" hidden>
+              <label>
+                Auto-reload interval
+                <input
+                  id="reload-interval"
+                  type="text"
+                  placeholder="30s, 5m, 1h"
+                  autocomplete="off"
+                  aria-describedby="reload-error"
+                />
+              </label>
+              <button
+                type="button"
+                id="auto-reload"
+                class="icon-button"
+                aria-label="Resume auto-reload"
+                aria-pressed="false"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="19"
+                  height="19"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 5v5h-5" />
+                  <path d="M20.2 10a8.5 8.5 0 1 0-1.7 8" />
+                  <path d="M12 7v5l3 2" />
+                </svg>
+              </button>
+              <span id="reload-error" role="alert"></span>
+            </div>
+            <label>
+              Colors
+              <select id="colors">
+                <!--COLORS-->
+              </select>
+            </label>
+            <label>
+              Line style
+              <select id="line_style">
+                <option value="linear">Sloped / linear</option>
+                <option value="step-post">Stepped / post</option>
+                <option value="step-pre">Stepped / pre</option>
+                <option value="step-mid">Stepped / midpoint</option>
+              </select>
+            </label>
+            <input type="hidden" id="theme" value="auto" />
+            <label>
+              Legend clicks
+              <select id="legend_clicks">
+                <option value="curve">Individual curve</option>
+                <option value="series">Whole series</option>
+              </select>
+            </label>
+            <label>
+              Legend
+              <select id="legend">
+                <option value="true">Shown</option>
+                <option value="false">Hidden</option>
+              </select>
+            </label>
+            <label>
+              Visible range
+              <select id="range">
+                <option value="1">All loaded</option>
+                <option value="0.5">Last half</option>
+                <option value="0.25">Last quarter</option>
+              </select>
+            </label>
+            <button type="button" id="reset">Reset controls</button>
+            <p class="legend-hint">
+              Click to use the selected behavior; Shift-click always toggles the whole source
+              series. Calculations remain unchanged.
+            </p>
+          </div>
+        </details>
+      </form>
+    </header>
+    <div id="status" role="status"></div>
+    <div id="error" role="alert"></div>
+    <div id="chart"></div>
+    <footer>
+      Offline · Legend clicks hide lines without changing calculations. Chart settings controls
+      appearance; Mode options controls calculations.
+    </footer>
+    <div id="control-tip" role="tooltip" hidden></div>
+    <script>
+      /*CONTROLS*/
+    </script>
+  </body>
+</html>

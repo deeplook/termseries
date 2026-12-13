@@ -12,128 +12,10 @@ from termseries.types import TimeSeries
 
 # Date-axis tick strings are formatted explicitly: Plotly's native ticks do not
 # provide an IANA timezone setting. Update after zoom/reset as well as initial load.
-_TICKS = r"""
-const chart = document.getElementById('{plot_id}');
-const meta = chart.layout.meta;
-const zone = meta.timezone;
-const dateFormat = options => new Intl.DateTimeFormat('en-GB',
-  {timeZone: zone, ...options});
-const partsFormat = dateFormat({year:'numeric', month:'2-digit',
-  day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit',
-  hourCycle:'h23'});
-const parts = value => Object.fromEntries(partsFormat.formatToParts(value)
-  .filter(p => p.type !== 'literal').map(p => [p.type, Number(p.value)]));
-const wallTime = value => {
-  const p = parts(value);
-  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
-};
-const instant = wall => {
-  let value = wall;
-  for (let i = 0; i < 4; i++) value += wall - wallTime(value);
-  return value;
-};
-const millis = value => typeof value === 'number' ? value
-  : Date.parse(value.replace(' ', 'T') + 'Z');
-let busy = false;
-let pending = false;
-function ticks() {
-  if (busy) { pending = true; return; }
-  const axis = chart._fullLayout.xaxis;
-  const [lo, hi] = axis.range.map(millis);
-  const span = hi - lo;
-  if (!Number.isFinite(span) || span <= 0) return;
-  const count = Math.max(3, Math.min(14, Math.floor(axis._length / 78)));
-  const day = 86400000;
-  const target = span / count;
-  const values = [];
-  const steps = [1000, 5000, 15000, 30000, 60000, 300000, 900000,
-    1800000, 3600000, 7200000, 10800000, 21600000, 43200000,
-    day, 2*day, 7*day, 14*day];
-  const step = steps.reduce((best, value) =>
-    Math.abs(Math.log(value / target)) < Math.abs(Math.log(best / target))
-      ? value : best);
-  let calendar = false;
-  if (target > 21*day
-      || (meta.seasonal && meta.cycle === 'year' && span > 180*day)) {
-    calendar = true;
-    const months = Math.max(1, target / (30.44*day));
-    const stride = months > 120 ? Math.ceil(months / 120)*120
-      : [1, 2, 3, 6, 12, 24, 60, 120].reduce((best, value) =>
-        Math.abs(Math.log(value / months)) < Math.abs(Math.log(best / months))
-          ? value : best);
-    const p = parts(lo);
-    let month = Math.floor((p.year*12 + p.month - 1) / stride)*stride;
-    for (let i = 0; i < 100; i++, month += stride) {
-      const t = instant(Date.UTC(Math.floor(month / 12), month % 12, 1));
-      if (t > hi) break;
-      if (t >= lo) values.push(t);
-    }
-  } else if (step >= day) {
-    let wall = Math.floor(wallTime(lo) / step)*step;
-    for (let i = 0; i < 100; i++, wall += step) {
-      const t = instant(wall);
-      if (t > hi) break;
-      if (t >= lo) values.push(t);
-    }
-  } else {
-    const offset = wallTime(lo) - Math.floor(lo / 1000)*1000;
-    const first = Math.ceil((lo + offset) / step)*step - offset;
-    for (let t = first; t <= hi && values.length < 100; t += step) {
-      values.push(t);
-    }
-  }
-  let format;
-  if (meta.weekly) {
-    const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-    format = {format: v => days[((Math.floor(
-      (wallTime(v) - Date.UTC(2000,0,1)) / day) % 7) + 7) % 7]};
-  } else if (meta.seasonal && meta.cycle !== 'year') {
-    format = {format: v => 'Day ' +
-      ((wallTime(v) - Date.UTC(2000,0,1)) / day + 1).toFixed(0)};
-  } else if (calendar) {
-    format = dateFormat(meta.seasonal ? {month:'short'}
-      : span > 700*day ? {month:'short', year:'2-digit'} : {month:'short'});
-  } else if (span <= 2*day) {
-    format = dateFormat({hour:'2-digit', minute:'2-digit', hourCycle:'h23',
-      ...(span < 120000 ? {second:'2-digit'} : {})});
-  } else {
-    format = dateFormat({day:'numeric', month:'short',
-      ...(span > 700*day ? {year:'2-digit'} : {})});
-  }
-  let labels = values.map(v => format.format(v));
-  // Distinguish repeated hours at DST without repeating offsets everywhere.
-  if (!meta.seasonal && span <= 2*day) {
-    labels = labels.map((label, i, all) => {
-      if (all.indexOf(label) === all.lastIndexOf(label)) return label;
-      const sameDay = values.filter((v, j) => all[j] === label)
-        .every(v => parts(v).day === parts(values[i]).day);
-      const context = dateFormat(sameDay ? {timeZoneName:'shortOffset'}
-        : {day:'numeric', month:'short'});
-      const suffix = sameDay ? context.formatToParts(values[i])
-        .find(p => p.type === 'timeZoneName').value : context.format(values[i]);
-      return label + '<br>' + suffix;
-    });
-  }
-  const years = [parts(lo).year, parts(hi).year];
-  const context = meta.seasonal ? chart.layout.xaxis.title.text
-    : 'Time (' + zone + ') · ' + (years[0] === years[1]
-      ? years[0] : years[0] + '–' + years[1]);
-  busy = true;
-  Plotly.relayout(chart, {'xaxis.tickmode':'array', 'xaxis.tickangle':0,
-    'xaxis.tickvals':values.map(v => new Date(v).toISOString().slice(0, -1)),
-    'xaxis.ticktext':labels, 'xaxis.title.text':context})
-    .finally(() => {
-      busy = false;
-      if (pending) { pending = false; ticks(); }
-    });
-}
-chart.on('plotly_relayout', e => {
-  if (Object.keys(e).some(k => k.startsWith('xaxis.range')
-      || k === 'xaxis.autorange' || k === 'autosize')) ticks();
-});
-new ResizeObserver(() => ticks()).observe(chart);
-ticks();
-"""
+_ASSETS = Path(__file__).with_name("assets")
+_CHART = "const chart = document.getElementById('{plot_id}');\n"
+_TICK_INSTALLER = (_ASSETS / "ticks.js").read_text(encoding="utf-8")
+_TICKS = _CHART + _TICK_INSTALLER + "\ninstallTicks(chart);\n"
 
 
 # Page backgrounds for ``fill``: match the chart's paper color so no strip shows.
@@ -197,7 +79,7 @@ def render_html(
     if fill and pixel_size is not None:
         raise ValueError("fill cannot be combined with pixel_size.")
     fig = build_figure(series, ratio, period_label, **options)
-    script = "" if options.get("mode") in ("ridge", "aligned", "rank") else _TICKS
+    script = _CHART if options.get("mode") in ("ridge", "aligned", "rank") else _TICKS
     if options.get("theme", "auto") == "auto":
         script += """
 const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -242,6 +124,28 @@ if (dark) Plotly.relayout(chart, {paper_bgcolor: 'black',
             "</head>", _fill_style(options.get("theme", "auto")) + "</head>", 1
         )
     return html
+
+
+def assemble_viewer(
+    controls: str, color_options: str, cycle_options: str, declarations: str
+) -> str:
+    """Inline the controls, chart library and prepared data in one document."""
+    from plotly.offline import get_plotlyjs  # type: ignore[import-untyped]
+
+    template = (_ASSETS / "viewer.html").read_text(encoding="utf-8")
+    styles = (_ASSETS / "viewer.css").read_text(encoding="utf-8")
+    script = (_ASSETS / "viewer.js").read_text(encoding="utf-8")
+    # Insert user data last so values containing template markers stay literal.
+    return (
+        template.replace("<!--MODES-->", controls)
+        .replace("<!--COLORS-->", color_options)
+        .replace("<!--CYCLES-->", cycle_options)
+        .replace("/*STYLES*/", styles)
+        .replace("/*CONTROLS*/", script)
+        .replace("/*TICKS*/", _TICK_INSTALLER)
+        .replace("<!--PLOTLY-->", "<script>" + str(get_plotlyjs()) + "</script>")
+        .replace("/*PAYLOAD*/", declarations)
+    )
 
 
 def output_html(

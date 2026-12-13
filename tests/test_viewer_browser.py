@@ -503,3 +503,26 @@ def test_reload_icon_buttons_have_accessible_state(page):
     toggle.click()
     assert toggle.get_attribute("aria-pressed") == "false"
     assert toggle.get_attribute("aria-label") == "Resume auto-reload"
+
+
+def test_standalone_assets_and_auto_theme(page, tmp_path):
+    """Both the viewer and specialized plots work from a file without a server."""
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    data = {"A": [(start, 1.0), (start + timedelta(days=1), 2.0)]}
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.emulate_media(color_scheme="dark")
+    page.context.set_offline(True)
+    path = tmp_path / "chart.html"
+    path.write_text(render_html(data, (4, 1), "1d", mode="aligned"), encoding="utf-8")
+    page.goto(path.as_uri())
+    page.wait_for_function(
+        "document.querySelector('.plotly-graph-div')?.layout?.paper_bgcolor === 'black'"
+    )
+    path = tmp_path / "viewer.html"
+    path.write_text(render_html(data, (4, 1), "1d", controls=True), encoding="utf-8")
+    page.goto(path.as_uri())
+    page.wait_for_function("document.getElementById('chart').data?.length===1")
+    page.select_option("#mode", "indexed")
+    page.wait_for_function("document.getElementById('chart').data[0].y[0]===100")
+    assert not errors
