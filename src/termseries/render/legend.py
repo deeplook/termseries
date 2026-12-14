@@ -47,10 +47,18 @@ def _legend_layout(display_names: Sequence[str]) -> tuple[str, int, int]:
 
 
 def place_legend(
-    fig: Figure, ax: Axes, legend_placement: str, legend_cols: int, legend_rows: int
+    fig: Figure,
+    ax: Axes,
+    legend_placement: str,
+    legend_cols: int,
+    legend_rows: int,
+    handles: list[Any] | None = None,
 ) -> Any:
+    """Place the legend of *ax*; *handles* also lists lines of twin axes."""
+    extra: dict[str, Any] = {"handles": handles} if handles else {}
     if legend_placement == "outside":
         legend = ax.legend(
+            **extra,
             ncols=legend_cols,
             loc="upper center",
             bbox_to_anchor=(0.5, -0.32),
@@ -59,6 +67,7 @@ def place_legend(
         fig.subplots_adjust(bottom=min(0.52, 0.16 + 0.08 * legend_rows))
     elif legend_placement == "inside-top-left":
         legend = ax.legend(
+            **extra,
             ncols=legend_cols,
             loc="upper left",
             bbox_to_anchor=(0.02, 0.98),
@@ -67,6 +76,7 @@ def place_legend(
         )
     elif legend_placement == "inside-left":
         legend = ax.legend(
+            **extra,
             ncols=legend_cols,
             loc="center left",
             bbox_to_anchor=(0.02, 0.5),
@@ -75,6 +85,7 @@ def place_legend(
         )
     else:
         legend = ax.legend(
+            **extra,
             ncols=legend_cols,
             loc="best",
             frameon=True,

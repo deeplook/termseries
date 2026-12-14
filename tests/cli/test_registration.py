@@ -34,13 +34,22 @@ def test_public_command_imports() -> None:
         "capabilities",
         "show",
         "skills",
+        "pane",
     ],
 )
 def test_command_help(command: str) -> None:
     result = CliRunner().invoke(cli.app, [command, "--help"], color=False)
     assert result.exit_code == 0, result.output
     assert command in result.output
-    if command not in {"info", "demo", "config", "capabilities", "skills", "show"}:
+    if command not in {
+        "info",
+        "demo",
+        "config",
+        "capabilities",
+        "skills",
+        "pane",
+        "show",
+    }:
         for option in ("--last", "--period", "--from", "--to", "--first"):
             assert option in result.output
 
@@ -59,6 +68,7 @@ def test_command_help(command: str) -> None:
         ("config", 2),
         ("capabilities", 1),
         ("skills", 2),
+        ("pane", 1),
         ("show", 2),
     ],
 )

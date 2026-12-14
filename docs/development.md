@@ -233,3 +233,26 @@ These headless tests use local fixture observations and no Yahoo traffic. They
 cover palette/season colors, ticker changes with preserved controls, visibility,
 rank/relative recalculation, atomic refresh, and failed-load recovery. They skip when Playwright or its Chromium binary
 is unavailable; the `browser` marker allows selecting them separately.
+
+
+## Floating Rex chart checks
+
+Run the [floating chart example](output.md#floating-charts-in-rex) from a
+checkout. To test the launcher in a disposable local Rex session, start
+the server and run the following command on macOS or Linux.
+
+```sh
+TERMSERIES_TEST_REX=1 uv run --all-extras python -m pytest -q tests/test_floating_panes.py
+```
+
+The live test checks tile geometry and focus, three toggle cycles with
+the source file removed, replacement, resizing and concurrent requests
+after manual closure. It opens three floating windows, including a saved PNG,
+then checks that toggling and updating target the latest remaining chart.
+It closes only the test session. The regular suite checks host selection and
+rejects unsupported layouts without requiring a running terminal manager.
+
+In an attached Rex client, confirm the first
+frame is legible, Rex’s native ⌥⌘M hides and restores it without moving typing
+focus, and resizing recomputes labels. Compare with a tiled split to decide
+whether an overlay suits the available space.

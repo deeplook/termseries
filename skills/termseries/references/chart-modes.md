@@ -15,3 +15,16 @@ For a full 16:9 slide use `--width 1600 --height 900`. For a chart occupying
 half a page, size it to the available space and check the legend. For fluid
 HTML layouts omit explicit dimensions. Use PNG when the destination cannot
 execute JavaScript.
+
+## Two y-axes
+
+For series with different units or very different scales, check that
+`termseries -h` lists `--right`. Repeat `--right SERIES` for each exact legend
+label assigned to the right axis. Leave at least one series on the left.
+Set the left unit with the source's `--unit` when supported. The right axis
+inherits it unless you specify `--right-unit`. These labels never convert
+values. Check both scales before comparing changes.
+
+Use `absolute`, `log`, `cumulative` or `delta` with a one-shot PNG or Plotly
+chart. Both axes are logarithmic in `log` mode. Dual axes are incompatible
+with `--interactive`, `--controls` and `--serve`.

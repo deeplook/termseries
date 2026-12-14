@@ -10,6 +10,7 @@ from types import MappingProxyType
 
 import typer
 
+from termseries.chart import RIGHT_AXIS_MODES
 from termseries.cli.preferences import PreferenceReport
 from termseries.cli.validation import _resolve_pixel_size
 from termseries.panes import PaneOptions
@@ -40,6 +41,8 @@ class ChartOptions:
     aligned_values: str
     ridge_values: str
     ridge_layout: str
+    right: tuple[str, ...] = ()
+    right_unit: str | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -141,6 +144,8 @@ def _configure_mode(
     ridge_values: str | None,
     ridge_layout: str | None,
     tz: str,
+    right: list[str] | None = None,
+    right_unit: str | None = None,
 ) -> ChartOptions:
     if rank_ties is not None and (
         mode != Mode.rank or rank_ties not in ("dashed", "curved")
@@ -185,6 +190,16 @@ def _configure_mode(
                 f"--{option} requires --mode ridge and one of {choices}."
             )
 
+    if right_unit is not None and not right:
+        raise typer.BadParameter("--right-unit requires --right.")
+    if right and mode.value not in RIGHT_AXIS_MODES:
+        raise typer.BadParameter(
+            "--right requires --mode "
+            f"{', '.join(RIGHT_AXIS_MODES[:-1])} or {RIGHT_AXIS_MODES[-1]}."
+        )
+    if right and len(set(right)) != len(right):
+        raise typer.BadParameter("--right names each series once.")
+
     return ChartOptions(
         mode=mode,
         cycle=cycle,
@@ -194,4 +209,6 @@ def _configure_mode(
         aligned_values=aligned_values or "indexed",
         ridge_values=ridge_values or "raw",
         ridge_layout=ridge_layout or "stacked",
+        right=tuple(right or ()),
+        right_unit=right_unit,
     )

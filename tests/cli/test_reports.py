@@ -44,3 +44,9 @@ def test_capabilities_without_plotly():
     assert payload["backends"]["matplotlib"]["available"]
     assert set(payload["modes"]) == {m.value for m in Mode}
     assert set(payload["sources"]) == {"csv", "hass", "obsidian", "polymarket", "yahoo"}
+
+
+def test_capabilities_distinguish_splits_and_floating_windows():
+    payload = report("--no-config", "capabilities")
+    assert set(payload["panes"]) == {"rex", "herdr", "iterm2"}
+    assert payload["floating_panes"] == ["rex"]

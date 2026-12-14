@@ -144,14 +144,72 @@ def validate_data(series: dict[str, TimeSeries]) -> None:
         raise ValueError("No data series provided.")
 
 
+#: Modes whose values keep the unit of the data, so a second y-axis with its
+#: own unit is meaningful. The other modes plot unit-free percentages or ranks,
+#: combine series, or use a synthetic x-axis.
+RIGHT_AXIS_MODES = ("absolute", "log", "cumulative", "delta")
+
+
+def split_right_axis(
+    names: Sequence[str], right: Sequence[str], mode: str
+) -> tuple[str, ...]:
+    """Check a right-axis selection against the series names and the mode.
+
+    Returns the selected names in series order. Raises ``ValueError`` when the
+    mode has no unit to show on a second axis, a name is unknown, or no series
+    would remain on the left axis.
+    """
+    if not right:
+        return ()
+    if mode not in RIGHT_AXIS_MODES:
+        raise ValueError(
+            f"A right y-axis requires mode {', '.join(RIGHT_AXIS_MODES[:-1])} "
+            f"or {RIGHT_AXIS_MODES[-1]}, not {mode}."
+        )
+    unknown = [name for name in right if name not in names]
+    if unknown:
+        raise ValueError(
+            f"Right-axis series not found: {', '.join(unknown)} "
+            f"(available: {', '.join(names)})."
+        )
+    selected = tuple(name for name in names if name in right)
+    if len(selected) == len(names):
+        raise ValueError("At least one series must stay on the left y-axis.")
+    return selected
+
+
+def _ylabel(mode: str, value_unit: str, names: Sequence[str], interval: str) -> str:
+    """The y-axis label of *mode* for values measured in *value_unit*."""
+    is_stock = value_unit == "USD"
+    labels = {
+        "absolute": f"Close ({value_unit})" if is_stock else value_unit,
+        "indexed": "% of start",
+        "log": f"Close ({value_unit}, log)" if is_stock else f"{value_unit} (log)",
+        "drawdown": "% from peak",
+        "returns": f"{interval} change (%)",
+        "relative": f"{names[0]}/{names[1]} ratio" if mode == "relative" else "",
+        "cumulative": f"Cumulative ({value_unit})",
+        "delta": f"{interval} change ({value_unit})",
+        "seasonal": f"Close ({value_unit})" if is_stock else value_unit,
+    }
+    return labels.get(mode, value_unit)
+
+
 @dataclass(frozen=True)
 class ChartSpec:
-    """Numerical data and axes for charts with a time axis."""
+    """Numerical data and axes for charts with a time axis.
+
+    ``right`` names the series drawn against a second y-axis on the right,
+    labelled ``right_ylabel``; the other series use the left axis and
+    ``ylabel``. Both axes share ``scale``.
+    """
 
     series: dict[str, TimeSeries]
     xlabel: str
     ylabel: str
     scale: str
+    right: tuple[str, ...] = ()
+    right_ylabel: str | None = None
 
 
 def prepare_chart(
@@ -163,10 +221,21 @@ def prepare_chart(
     interval_label: str,
     cycle: str | None,
     cycle_count: int | None,
+    *,
+    right: Sequence[str] = (),
+    right_unit: str | None = None,
 ) -> ChartSpec:
-    data = prepare_series(series, mode, target_tz)
+    """Transform *series* for *mode* and derive the axis labels.
+
+    *right* names series for a second y-axis on the right, whose values are
+    measured in *right_unit* (default: *value_unit*). Units only label the
+    axes; values are never converted.
+    """
     names = list(series)
-    is_stock = value_unit == "USD"
+    right_names = split_right_axis(names, right, mode)
+    if right_unit is not None and not right_names:
+        raise ValueError("A right-axis unit requires right-axis series.")
+    data = prepare_series(series, mode, target_tz)
     tz_label = tz
     if mode == "seasonal":
         xlabel_spec = parse_cycle(cycle) if cycle else None
@@ -195,18 +264,17 @@ def prepare_chart(
         xlabel = f"{position} ({tz_part}{count_str}{cycle_unit} overlaid)"
     else:
         xlabel = f"Date ({tz_label})"
-    ylabel = {
-        "absolute": f"Close ({value_unit})" if is_stock else value_unit,
-        "indexed": "% of start",
-        "log": f"Close ({value_unit}, log)" if is_stock else f"{value_unit} (log)",
-        "drawdown": "% from peak",
-        "returns": f"{interval_label} change (%)",
-        "relative": f"{names[0]}/{names[1]} ratio" if mode == "relative" else "",
-        "cumulative": f"Cumulative ({value_unit})",
-        "delta": f"{interval_label} change ({value_unit})",
-        "seasonal": f"Close ({value_unit})" if is_stock else value_unit,
-    }
-
+    ylabel = _ylabel(mode, value_unit, names, interval_label)
+    right_ylabel = (
+        _ylabel(mode, right_unit or value_unit, names, interval_label)
+        if right_names
+        else None
+    )
     return ChartSpec(
-        data, xlabel, ylabel.get(mode, value_unit), "log" if mode == "log" else "linear"
+        data,
+        xlabel,
+        ylabel,
+        "log" if mode == "log" else "linear",
+        right=right_names,
+        right_ylabel=right_ylabel,
     )

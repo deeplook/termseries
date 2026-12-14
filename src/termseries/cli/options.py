@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import ExitStack
 from pathlib import Path
 from typing import Annotated
 
@@ -171,6 +172,23 @@ def main(
             rich_help_panel="Chart mode",
         ),
     ] = None,
+    right: Annotated[
+        list[str] | None,
+        typer.Option(
+            help=(
+                "Draw SERIES against a second y-axis on the right; repeat for "
+                "more (absolute, log, cumulative or delta mode)"
+            ),
+            rich_help_panel="Chart mode",
+        ),
+    ] = None,
+    right_unit: Annotated[
+        str | None,
+        typer.Option(
+            help="Unit label of the right y-axis (default: the source's unit)",
+            rich_help_panel="Chart mode",
+        ),
+    ] = None,
     title: Annotated[
         str | None,
         typer.Option(
@@ -324,11 +342,19 @@ def main(
             rich_help_panel="Output",
         ),
     ] = None,
+    floating: Annotated[
+        bool,
+        typer.Option(
+            "--floating",
+            help="Float a chart in Rex (implies --output pane, defaults to fit).",
+            rich_help_panel="Output",
+        ),
+    ] = False,
     new_pane: Annotated[
         bool | None,
         typer.Option(
             "--new-pane/--reuse-pane",
-            help="Open a separate pane or reuse the original viewer (default).",
+            help="Open another split or floating chart instead of reusing one.",
             rich_help_panel="Output",
         ),
     ] = None,
@@ -373,10 +399,17 @@ def main(
         typer.Option(help="Format errors on stderr.", rich_help_panel="Automation"),
     ] = ErrorFormat.text,
 ) -> None:
-    explicit_pane = any(v is not None for v in (pane, split, pane_size, new_pane))
+    if floating and (split is not None or pane_size is not None):
+        raise typer.BadParameter("--split and --pane-size only apply to tiled panes.")
+    if floating and output not in (None, "pane"):
+        raise typer.BadParameter("--floating requires pane output.")
+    explicit_pane = floating or any(
+        v is not None for v in (pane, split, pane_size, new_pane)
+    )
     if explicit_pane and ctx.invoked_subcommand not in (
         *SOURCES,
         "show",
+        "pane",
         "config",
         "demo",
     ):
@@ -388,10 +421,43 @@ def main(
 
     prefs = Preferences(ctx, config, no_config)
     pane_host = prefs.resolve("pane", _pane_host(pane or "auto"), _pane_host)
+    if (floating or ctx.invoked_subcommand == "pane") and pane_host not in (
+        "auto",
+        "rex",
+    ):
+        raise typer.BadParameter("Floating charts require Rex. Use --pane rex.")
+    if ctx.invoked_subcommand == "pane":
+        if (
+            floating
+            or any(
+                v is not None for v in (split, pane_size, new_pane, output, metadata)
+            )
+            or dry_run
+        ):
+            raise typer.BadParameter("pane toggle accepts only --pane for placement.")
+        ctx.obj = pane_host
+        return
     direction = prefs.resolve("split", _split(split or "below"), _split)
     percent = prefs.resolve("pane_size", pane_size or 50, _pane_size)
     fresh = prefs.resolve("new_pane", bool(new_pane), parse_bool)
-    placement = PaneOptions(pane_host, direction, percent, new=fresh)
+    transport = None
+    if floating:
+        prefs.flags.append("--floating")
+        if not dry_run and ctx.invoked_subcommand in (*SOURCES, "show"):
+            from termseries import rex_chart
+
+            try:
+                rex_chart.origin(pane_host)
+            except (OSError, RuntimeError) as exc:
+                raise typer.BadParameter(
+                    f"Floating charts require a local Rex block. {exc}"
+                ) from exc
+            resources = ExitStack()
+            ctx.call_on_close(resources.close)
+            transport = rex_chart.Layer(resources, new=fresh)
+    placement = PaneOptions(
+        pane_host, direction, percent, new=fresh, floating=floating, transport=transport
+    )
     if ctx.invoked_subcommand == "show":
         if (
             dry_run
@@ -411,12 +477,17 @@ def main(
             "--metadata requires a file path and a one-shot chart."
         )
     backend = prefs.resolve("backend", backend, Backend)
+    if floating and ratio is None and width is None and height is None:
+        ratio = "fit"
     ratio = prefs.resolve("ratio", ratio, parse_ratio)
     colors = prefs.resolve("colors", colors, ColorCycle)
     line_style = prefs.resolve("line_style", line_style, LineStyle)
     legend = prefs.resolve("legend", legend, parse_bool)
     tz = prefs.resolve("tz", tz, _validate_tz)
     theme = prefs.resolve("theme", theme or "auto", _validate_theme)
+    if floating:
+        prefs.saved.pop("output", None)
+        output = "pane"
     output = prefs.resolve("output", output or "auto", str)
     protocol = prefs.resolve("protocol", protocol or "auto", _validate_protocol)
 
@@ -451,7 +522,14 @@ def main(
         ridge_values=ridge_values,
         ridge_layout=ridge_layout,
         tz=tz,
+        right=right,
+        right_unit=right_unit,
     )
+    if chart.right and (interactive or controls):
+        raise typer.BadParameter(
+            "--right is only available for one-shot charts, not with "
+            "--interactive, --controls or --serve."
+        )
     reload_seconds = _parse_reload(reload)
     if reload_seconds and not (interactive or serve):
         raise typer.BadParameter("--reload requires --interactive or --serve.")

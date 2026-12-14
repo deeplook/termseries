@@ -13,6 +13,9 @@ from termseries.period import resolve_tz
 from termseries.seasonal import SECONDS_PER_WEEK, parse_cycle
 from termseries.types import TimeSeries
 
+# Room right of the plot for the second axis (labels, title) and a legend beside it.
+RIGHT_AXIS_MARGIN = 220
+
 
 def require_plotly() -> Any:
     """Import the optional dependency only when browser rendering is requested."""
@@ -48,8 +51,14 @@ def build_figure(
     rank_one: str = "top",
     ridge_values: str = "raw",
     ridge_layout: str = "stacked",
+    right: tuple[str, ...] = (),
+    right_unit: str | None = None,
 ) -> Any:
-    """Build a figure without network I/O; inputs already have gap/cycle processing."""
+    """Build a figure without network I/O; inputs already have gap/cycle processing.
+
+    *right* names series drawn against a second y-axis on the right, labelled
+    with *right_unit* (default: *value_unit*); see :func:`prepare_chart`.
+    """
     go = require_plotly()
     validate_data(series)
     if tz == "local":
@@ -92,7 +101,16 @@ def build_figure(
         )
     layout["title"] = {"text": layout["title"]}
     spec = prepare_chart(
-        series, mode, target_tz, tz, value_unit, interval_label, cycle, cycle_count
+        series,
+        mode,
+        target_tz,
+        tz,
+        value_unit,
+        interval_label,
+        cycle,
+        cycle_count,
+        right=right,
+        right_unit=right_unit,
     )
     # Reuse the project's existing categorical palettes exactly.
     from matplotlib import colormaps
@@ -119,7 +137,8 @@ def build_figure(
                     for dt in xs
                 ],
                 y=[v if math.isfinite(v) else None for v in ys],
-                name=escape(name),
+                name=escape(f"{name} (right)" if name in spec.right else name),
+                yaxis="y2" if name in spec.right else "y",
                 mode="lines+markers" if len(xs) <= 100 else "lines",
                 connectgaps=False,
                 line={
@@ -136,10 +155,27 @@ def build_figure(
             )
         )
     cycle_spec = parse_cycle(cycle) if mode == "seasonal" and cycle else None
+    if spec.right:
+        layout["yaxis2"] = {
+            "type": spec.scale,
+            "title": escape(spec.right_ylabel or ""),
+            "overlaying": "y",
+            "side": "right",
+            "showgrid": False,
+        }
+    if spec.right:
+        # The default legend sits right of the plot area, on top of the second
+        # axis's labels and title: anchor it to the container's edge instead.
+        layout["legend"] = {"xref": "container", "x": 1, "xanchor": "right"}
     fig.update_layout(
         **layout,
         autosize=True,
-        margin={"l": 65, "r": 25, "t": 65, "b": 65},
+        margin={
+            "l": 65,
+            "r": RIGHT_AXIS_MARGIN if spec.right else 25,
+            "t": 65,
+            "b": 65,
+        },
         xaxis={"type": "date", "title": escape(spec.xlabel)},
         yaxis={"type": spec.scale, "title": escape(spec.ylabel)},
         meta={

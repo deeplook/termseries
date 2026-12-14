@@ -73,7 +73,7 @@ termseries --output pane --ratio fit --new-pane --split right --pane-size 40 yah
 termseries --output pane --ratio fit --reuse-pane yahoo --last 6mo TSLA
 ```
 
-Every `--new-pane` creates another independent split. You can also use
+With tiled output, `--new-pane` creates another independent split. You can also use
 `termseries --new-pane show chart.png`. Placement only affects creation.
 To change an existing split, use the terminal's layout controls.
 
@@ -87,6 +87,18 @@ To change an existing split, use the terminal's layout controls.
   from the local CLI, tested with HERDR 0.9.5.
 - The iTerm2 integration supports `below` and `right` at 50%. Unsupported
   placement gives a diagnostic and leaves the exported PNG available.
+
+For a chart below your HERDR shell, run this from the originating pane.
+
+```sh
+termseries --pane herdr --output pane --split below --ratio fit yahoo AAPL
+```
+
+HERDR 0.9.5 offers [plugin overlays and popups](https://herdr.dev/tui/docs/plugins/).
+An overlay zooms a pane temporarily. A popup takes keyboard input until
+it closes. To keep the shell usable alongside the chart, termseries uses
+HERDR splits. Selecting `--pane herdr` with `--floating` or `pane toggle`
+returns an error before opening a pane.
 
 Save defaults with `PANE`, `SPLIT`, `PANE_SIZE` and `NEW_PANE` in your
 [configuration file](configuration.md). With `NEW_PANE=true`, pass
@@ -131,6 +143,50 @@ the plotted data and figure settings needed for redraws.
 Use the default `--protocol auto` with panes. Interactive, Plotly and SSH
 sessions do not support pane display. Captured output and terminal graphics
 are independent here. Only the viewer writes image escapes.
+
+### Floating charts in Rex
+
+Run these commands from the same Rex block. The first opens a chart across
+the bottom 40% of the window, keeping the tiled layout and focus intact.
+The second explicitly selects Rex and opens a second chart slightly higher.
+The third updates that second window. The last hides it. Run the last command
+again to restore the chart without fetching data.
+
+```sh
+termseries --floating --mode indexed yahoo --last 6mo AAPL MSFT TSLA
+termseries --pane rex --floating --new-pane yahoo MSFT
+termseries --floating yahoo TSLA
+termseries pane toggle
+```
+
+For an offline example from the checkout, run
+`uv run termseries --floating csv docs/assets/sensors.csv --last auto`.
+Use `termseries --floating show chart.png` to display an existing PNG.
+
+- `--floating` implies `--output pane`. New charts default to `--ratio fit`
+  and redraw on resize. Explicit dimensions and ratio preferences still apply.
+- Automatic host selection uses the originating terminal. Only Rex supports
+  floating charts. In nested sessions use `--pane rex` to select Rex explicitly,
+  including with `termseries --pane rex pane toggle`.
+- Each `--new-pane` opens another independent floating window. Move or resize
+  it in Rex. `--reuse-pane` and `pane toggle` target the newest open floating
+  chart from this block, even when minimized. Close it to target the previous
+  open chart. When all are closed, the next chart opens a new window.
+  Updating a window replaces its chart. Use `--new-pane` to keep both plots.
+- For tiled charts use `--output pane` alone. `--split` and `--pane-size`
+  apply only to splits. Tiled and floating charts have separate reuse targets.
+
+Rex IDs and a lock remain under `~/.cache/termseries/rex/` for reuse.
+Chart data stays in memory. The usual pane PNG fallback applies if delivery fails.
+
+#### Hide and restore a floating chart
+
+On macOS, press **Option+Command+M** (⌥⌘M) for Rex’s **Minimize Floating
+Window** action. Press it again to restore the chart. This also works from
+a remote Rex client. No extra shortcut or configuration is needed.
+
+For scripts and coding agents, `termseries pane toggle` targets the latest chart
+owned by the originating block, even with multiple floating windows.
 
 ### Automatic detection and embedded terminals
 

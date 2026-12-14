@@ -13,6 +13,7 @@ import pytest
 import yaml
 from PIL import Image
 
+from termseries import panes
 from termseries.cli import app
 from tests.cli.support import runner
 
@@ -97,6 +98,18 @@ def test_documented_command(workspace, args):
         pytest.importorskip("plotly")
     if any(provider in args for provider in ("hass", "polymarket", "yahoo")):
         assert "--dry-run" in args
+    if "--floating" in args:
+        with (
+            patch.object(panes, "_origin", return_value=("rex", "block:abcd")),
+            patch.object(panes, "pane_size", return_value=(800, 480)),
+            patch.object(panes, "display", return_value="rex") as display,
+        ):
+            run_example(args)
+        display.assert_called_once()
+        target = display.call_args.args[1]
+        assert target.floating and target.new == ("indexed" in args)
+        assert not list(workspace.glob("*.png"))
+        return
     result = run_example(args)
     if "--json" in args or "--dry-run" in args:
         payload = json.loads(result.stdout)

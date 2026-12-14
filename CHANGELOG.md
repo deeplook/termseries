@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Added `--right SERIES` and `--right-unit` to draw series against a second y-axis on the right with its own unit label, in PNG and Plotly charts (absolute, log, cumulative and delta modes).
+- Added `termseries --floating` for Rex charts, `--new-pane` for additional floating windows and `termseries pane toggle` to hide or restore the latest one.
 - Added HERDR chart splits and process checks to prevent stale Rex and HERDR pane IDs from routing charts to another session.
 - Fitted pane charts redraw from the original observations after a resize without fetching data again.
 - New chart panes open below at 50%. Use `--new-pane` for additional splits and `--split` and `--pane-size` to choose their placement.
@@ -31,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Separated viewer markup, styles and scripts while keeping offline HTML exports self-contained.
 
 ### Fixed
+- The Plotly legend no longer covers the second y-axis's labels and title; with `--right` it sits in the margin beside the axis.
 - Successful pane displays no longer leave randomly named PNGs in the working directory. Failed displays still save a fallback PNG.
 - Fitted charts now check the pane size before first display so a split that changes during rendering no longer stretches the initial image.
 - Added a graphics capability check for unidentified terminals in `demo` and PNG output. Redirected `info` output no longer includes terminal queries.

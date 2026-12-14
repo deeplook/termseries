@@ -10,6 +10,7 @@ import stat
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import uuid4
@@ -27,6 +28,10 @@ class PaneOptions:
     percent: int = 50
     # Fit measurement and delivery must address the same new viewer.
     new: bool = False
+    floating: bool = False
+    transport: Callable[[str, str, bytes], bytes] | None = field(
+        default=None, compare=False, repr=False
+    )
     _instance: str = field(
         default_factory=lambda: uuid4().hex, compare=False, repr=False
     )
@@ -157,6 +162,10 @@ def _request(kind: str, origin: str, payload: bytes, pane: PaneOptions) -> bytes
     """Start a viewer if needed and wait for its response."""
     import fcntl
 
+    if pane.floating:
+        if pane.transport is None:
+            raise RuntimeError("Missing floating pane transport.")
+        return pane.transport(kind, origin, payload)
     address = _directory() / pane.viewer_key(kind, origin)
     if pane.new:
         # Only this invocation knows the address. Once delivered, the viewer
@@ -179,6 +188,10 @@ def _deliver(
         return reply
     address.unlink(missing_ok=True)
     _launch(kind, origin, address, pane)
+    return _wait_for_viewer(address, payload, kind)
+
+
+def _wait_for_viewer(address: Path, payload: bytes, kind: str) -> bytes:
     deadline = time.monotonic() + 8
     while time.monotonic() < deadline:
         if reply := _send(address, payload):

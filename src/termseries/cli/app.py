@@ -112,3 +112,20 @@ app.add_typer(
         _example("skills", "list"), _example("skills", "install --dry-run")
     ),
 )
+
+pane_app = typer.Typer(help="Control floating charts.", no_args_is_help=True)
+
+
+@pane_app.command("toggle")
+def toggle(ctx: typer.Context) -> None:
+    """Hide or restore the latest floating chart from this Rex block."""
+    from termseries import rex_chart
+
+    try:
+        typer.echo(rex_chart.toggle(ctx.obj))
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.echo(f"Could not toggle floating chart: {exc}", err=True)
+        raise typer.Exit(1) from exc
+
+
+app.add_typer(pane_app, name="pane", epilog=_examples(_example("pane", "toggle")))

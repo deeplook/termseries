@@ -10,6 +10,17 @@ termseries csv --help
 
 For machine-readable reports, see [Automation](automation.md).
 
+## Chart panes
+
+Use `termseries --output pane` with a chart source for a tiled split in Rex,
+HERDR or iTerm2. Use `termseries --floating` in Rex for a floating window.
+Run `termseries pane toggle` from the same Rex block to hide or restore its
+latest open floating chart. See [pane examples](output.md#reusable-chart-panes).
+
+For automation, `termseries capabilities --json` lists supported split hosts
+in `panes` and floating hosts in `floating_panes`. These lists describe
+support in the installed version. They do not probe the current terminal.
+
 ## Shared options
 
 | Option | Description |
@@ -26,11 +37,14 @@ For machine-readable reports, see [Automation](automation.md).
 | `--theme` | `light`, `dark`, or `auto` (terminal detection for PNG; browser preference for HTML) |
 | `--split` | Position new splits below (default), right, above or left |
 | `--pane-size` | New split percentage, 1–99 (default 50). iTerm2 supports below or right at 50% |
-| `--new-pane` / `--reuse-pane` | Open an additional split or update the original viewer (default) |
+| `--floating` | [Float a chart in Rex](output.md#floating-charts-in-rex). Implies pane output and defaults to fit |
+| `--new-pane` / `--reuse-pane` | Open another window or reuse the original split or latest floating chart |
 | `--pane` | Select `auto`, `rex`, `herdr` or `iterm2` for `--output pane` or [`show chart.png`](output.md#reusable-chart-panes) |
 | `--output` | `auto`, `inline` or `pane` (PNG only), `-` (stdout), or a file path |
 | `--mode` | Chart mode: absolute, indexed, log, drawdown, returns, relative, cumulative, delta, seasonal, ridge, aligned, rank |
 | `--cycle` | Seasonal cycle length: `year`, `quarter`, or a duration (e.g. `1w`, `90d`) — valid with `--mode seasonal` or `--mode ridge`, defaults to `year` (see [Seasonal Mode](seasonal.md)) |
+| `--right SERIES` | Draw a series against a second y-axis on the right; repeat for more. Valid with `--mode` absolute, log, cumulative or delta, for one-shot charts (see [Two y-axes](modes.md#two-y-axes)) |
+| `--right-unit TEXT` | Unit label of the right y-axis (default: the source's unit); requires `--right` |
 | `--title` | Custom chart title (default: auto-generated from mode/period/series) |
 | `--legend` / `--no-legend` | Show or hide the series legend (default: shown) |
 | `--tz TZ` | Timezone for x-axis: `UTC` (default), `local`, or IANA name (e.g. `Europe/Berlin`) |

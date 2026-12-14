@@ -1,6 +1,6 @@
 ---
 name: termseries
-description: Use the termseries CLI to plot timestamped CSV data, Yahoo Finance or Polymarket history, Home Assistant sensors, or Obsidian daily notes. Show a chart in chat or export a verified PNG or standalone HTML report.
+description: Use the termseries CLI to plot timestamped CSV data, Yahoo Finance or Polymarket history, Home Assistant sensors, or Obsidian daily notes. Show a chart in chat or a terminal pane, or export a verified PNG or standalone HTML report.
 ---
 
 # Termseries
@@ -22,7 +22,7 @@ exports independent of saved preferences, use `--no-config`.
 
 - Pick the source syntax and period in [Sources](references/sources.md).
 - Choose a transformation and dimensions in [Chart modes](references/chart-modes.md).
-- Adapt [offline export examples](references/examples.md) for PNG or HTML.
+- Adapt [offline chart examples](references/examples.md) for PNG, HTML or Rex windows.
 
 Put global options before the source and source options after it. Use
 `--dry-run` to validate arguments and local paths without contacting a provider.
@@ -49,6 +49,18 @@ or other limitations. Avoid sharing credentials or private source paths.
 When asked to show a chart, default to a verified PNG. Respect requests for
 a file only or a specific format. Use the first available user-visible option.
 
+For a floating chart, check that `floating_panes` includes `rex` and that
+the command runs in the originating Rex block. Use `termseries --floating`
+with the usual chart arguments. It implies pane output and defaults to fit.
+Add `--pane rex` for explicit selection. Use `--new-pane` to keep the current
+plot visible alongside another one. Otherwise the latest open chart is
+replaced. From the same block, `termseries pane toggle` hides or restores
+that window. Users can also press Option+Command+M on macOS.
+
+HERDR and iTerm2 support splits only. If the user requests a floating
+chart there, explain the limitation and offer a split. Keep `--split` and
+`--pane-size` off floating commands.
+
 If the user requests a terminal pane, prefer it over an embedded reply.
 When the CLI lists `panes` in capabilities and you have a local Rex
 (`REX_BLOCK`), HERDR (`HERDR_PANE_ID`) or iTerm2 (`ITERM_SESSION_ID`) origin, use `--output pane`
@@ -60,8 +72,8 @@ Use one command per chart. Repeat from the same origin to update the split
 or add `--new-pane` before the subcommand to keep another chart
 visible. New splits default to below at 50%. This works
 with captured stdout. If delivery fails, keep the file and explain why.
-If origin verification fails, give the user the fallback PNG path and a
-`termseries show` command for their terminal. Never substitute another pane ID.
+If origin verification fails before rendering, offer a command to run
+in the user's terminal. Only link a fallback PNG after verifying it exists. Never substitute another pane ID.
 
 1. Embed the PNG in the reply using the client's supported image syntax.
    Use the actual artifact URI or workspace path the client can resolve.

@@ -9,6 +9,7 @@ from unittest.mock import patch
 import pytest
 
 from termseries.browser import build_figure
+from termseries.browser.figure import RIGHT_AXIS_MARGIN
 from termseries.gaps import apply_gaps
 from tests.browser.support import DATA, START
 
@@ -148,3 +149,48 @@ def test_adaptive_time_labels(
         assert any("GMT+1" in label for label in labels)
     else:
         assert all("2026" not in label and "GMT" not in label for label in labels)
+
+
+def test_right_axis_traces_and_layout() -> None:
+    pytest.importorskip("plotly")
+    data = {"price": DATA["Sensor"], "volume": DATA["Sensor"]}
+    fig = build_figure(
+        data, (4, 1), "1d", value_unit="USD", right=("volume",), right_unit="shares"
+    )
+    assert [(trace.name, trace.yaxis) for trace in fig.data] == [
+        ("price", "y"),
+        ("volume (right)", "y2"),
+    ]
+    assert fig.layout.yaxis.title.text == "Close (USD)"
+    assert fig.layout.yaxis2.title.text == "shares"
+    assert fig.layout.yaxis2.overlaying == "y"
+    assert fig.layout.yaxis2.side == "right"
+    assert fig.layout.yaxis2.showgrid is False
+    assert fig.layout.margin.r == RIGHT_AXIS_MARGIN
+    # the legend sits in that margin, beside the second axis rather than on top of it
+    assert fig.layout.legend.xref == "container"
+    assert (fig.layout.legend.x, fig.layout.legend.xanchor) == (1, "right")
+    assert fig.data[0].line.color != fig.data[1].line.color
+
+
+def test_right_axis_follows_log_scale() -> None:
+    pytest.importorskip("plotly")
+    data = {"a": DATA["Sensor"], "b": DATA["Sensor"]}
+    fig = build_figure(data, (4, 1), "1d", mode="log", right=("b",))
+    assert (fig.layout.yaxis.type, fig.layout.yaxis2.type) == ("log", "log")
+
+
+def test_without_right_axis_there_is_no_second_axis() -> None:
+    pytest.importorskip("plotly")
+    fig = build_figure(DATA, (4, 1), "1d")
+    assert "yaxis2" not in fig.to_plotly_json()["layout"]
+    assert fig.data[0].yaxis == "y"
+    assert fig.layout.margin.r == 25
+    assert fig.layout.legend.xref is None  # the default legend is fine with one axis
+
+
+def test_right_axis_rejects_unit_free_modes() -> None:
+    pytest.importorskip("plotly")
+    data = {"a": DATA["Sensor"], "b": DATA["Sensor"]}
+    with pytest.raises(ValueError, match="requires mode absolute"):
+        build_figure(data, (4, 1), "1d", mode="indexed", right=("b",))

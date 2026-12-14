@@ -6,9 +6,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from typer.testing import Result
 
 from termseries.cli import app
-from tests.cli.support import _FAKE_DATA, _FAKE_PNG, runner
+from tests.cli.support import _FAKE_DATA, _FAKE_PNG, _plain, runner
 
 
 class TestThemeResolution:
@@ -342,3 +343,71 @@ def test_reload_requires_live_output() -> None:
     result = runner.invoke(app, ["--reload", "1m", "yahoo", "AAPL"])
     assert result.exit_code != 0
     assert "--reload requires" in result.output
+
+
+class TestRightAxis:
+    TWO = {"price": _FAKE_DATA["FAKE"], "volume": _FAKE_DATA["FAKE"]}
+
+    def invoke(self, *options: str) -> tuple[Result, dict[str, object]]:
+        captured: dict[str, object] = {}
+
+        def mock_render(*args: object, **kwargs: object) -> bytes:
+            captured.update(kwargs)
+            return _FAKE_PNG
+
+        with (
+            patch("termseries.cli.fetch_csv_series", return_value=self.TWO),
+            patch("termseries.cli._render_png", mock_render),
+            patch("termseries.cli._output_png"),
+        ):
+            result = runner.invoke(
+                app, ["--no-config", *options, "csv", "data.csv", "--unit", "USD"]
+            )
+        return result, captured
+
+    def test_flags_reach_the_renderer(self) -> None:
+        result, captured = self.invoke("--right", "volume", "--right-unit", "shares")
+        assert result.exit_code == 0, result.output
+        assert captured["right"] == ("volume",)
+        assert captured["right_unit"] == "shares"
+        assert captured["value_unit"] == "USD"
+
+    def test_right_unit_defaults_to_the_source_unit(self) -> None:
+        result, captured = self.invoke("--right", "volume")
+        assert result.exit_code == 0
+        assert captured["right"] == ("volume",)
+        assert "right_unit" not in captured
+
+    def test_single_axis_charts_get_no_right_options(self) -> None:
+        result, captured = self.invoke()
+        assert result.exit_code == 0
+        assert "right" not in captured and "right_unit" not in captured
+
+    @pytest.mark.parametrize(
+        "options,message",
+        [
+            (["--right-unit", "shares"], "--right-unit requires --right"),
+            (["--mode", "indexed", "--right", "volume"], "--right requires --mode"),
+            (["--right", "volume", "--right", "volume"], "names each series once"),
+            (["--right", "volume", "-i"], "only available for one-shot charts"),
+            (
+                ["--backend", "plotly", "--controls", "--right", "volume"],
+                "only available for one-shot charts",
+            ),
+        ],
+    )
+    def test_invalid_combinations(self, options: list[str], message: str) -> None:
+        if "plotly" in options:
+            pytest.importorskip("plotly")
+        result, _ = self.invoke(*options)
+        assert result.exit_code == 2
+        assert message in _plain(result.output)
+
+    def test_unknown_series_is_reported_without_a_traceback(self) -> None:
+        with patch("termseries.cli.fetch_csv_series", return_value=self.TWO):
+            result = runner.invoke(
+                app,
+                ["--no-config", "--right", "nope", "--output", "-", "csv", "data.csv"],
+            )
+        assert result.exit_code == 1
+        assert "Right-axis series not found: nope" in result.output

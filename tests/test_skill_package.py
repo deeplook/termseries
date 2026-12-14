@@ -1,4 +1,4 @@
-"""Build both distributions, then install the skill from the wheel alone."""
+"""Verify packaged integrations and install the skill from the wheel alone."""
 
 import os
 import shutil
@@ -39,6 +39,10 @@ def test_bundled_skill(tmp_path: Path) -> None:
     with zipfile.ZipFile(wheel) as package, tarfile.open(archive) as sdist:
         package.extractall(installed)
         names = {path.split("/", 1)[1] for path in sdist.getnames() if "/" in path}
+        assert "src/termseries/layer.lua" in names
+        assert (installed / "termseries/layer.lua").read_bytes() == (
+            ROOT / "src/termseries/layer.lua"
+        ).read_bytes()
         for path in (ROOT / "skills/termseries").rglob("*"):
             if path.is_file():
                 assert path.relative_to(ROOT).as_posix() in names

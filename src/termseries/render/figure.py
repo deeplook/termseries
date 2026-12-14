@@ -61,6 +61,8 @@ def _render_png(
     ridge_layout: str = "stacked",
     title: str | None = None,
     show_legend: bool = True,
+    right: tuple[str, ...] = (),
+    right_unit: str | None = None,
 ) -> bytes:
     """Render a time-series chart and return PNG bytes.
 
@@ -86,6 +88,11 @@ def _render_png(
         Unit label for the y-axis (e.g. "USD", "C"). Defaults to "USD".
     style_override : Path | None
         Extra .mplstyle file layered on top of the base theme.
+    right : tuple[str, ...]
+        Series drawn against a second y-axis on the right (absolute, log,
+        cumulative and delta modes). The others use the left axis.
+    right_unit : str | None
+        Unit label for the right y-axis; defaults to *value_unit*.
     """
     # Resolve target timezone for x-axis display
     target_tz = resolve_tz(tz)
@@ -164,9 +171,27 @@ def _render_png(
             return buf.getvalue()
 
         spec = prepare_chart(
-            series, mode, target_tz, tz, value_unit, interval_label, cycle, cycle_count
+            series,
+            mode,
+            target_tz,
+            tz,
+            value_unit,
+            interval_label,
+            cycle,
+            cycle_count,
+            right=right,
+            right_unit=right_unit,
         )
-        for name, points in spec.series.items():
+        # The right axis gets its own Axes; colors continue the shared cycle so
+        # that no two series look alike, whichever axis they belong to.
+        ax_right = ax.twinx() if spec.right else None
+        colors = (
+            plt.rcParams["axes.prop_cycle"].by_key().get("color", [])
+            if ax_right is not None
+            else []
+        )
+        lines: list[Any] = []
+        for index, (name, points) in enumerate(spec.series.items()):
             xs = [dt for dt, _ in points]
             ys = [v for _, v in points]
             label = (
@@ -174,16 +199,25 @@ def _render_png(
                 if mode == "relative"
                 else display_names[name]
             )
+            target = ax
+            if ax_right is not None and name in spec.right:
+                target, label = ax_right, f"{label} (right)"
             n = len(xs)
-            ax.plot(
+            (line,) = target.plot(
                 xs,  # type: ignore[arg-type]
                 ys,
                 label=label,
                 marker="o" if n <= 100 else None,
                 markersize=max(2, 8 - n // 15),
                 drawstyle=ds,
+                **({"color": colors[index % len(colors)]} if colors else {}),
             )
+            lines.append(line)
         ax.set_yscale(spec.scale)
+        if ax_right is not None:
+            ax_right.set_yscale(spec.scale)
+            ax_right.set_ylabel(spec.right_ylabel or "")
+            ax_right.grid(False)
 
         format_time_axis(ax, xlim, target_tz, mode, cycle)
         is_stock = value_unit == "USD"
@@ -216,7 +250,15 @@ def _render_png(
         ax.set_ylabel(spec.ylabel)
         legend: Any = None
         if show_legend:
-            legend = place_legend(fig, ax, legend_placement, legend_cols, legend_rows)
+            # The twin axes are drawn on top, so the legend goes there.
+            legend = place_legend(
+                fig,
+                ax_right or ax,
+                legend_placement,
+                legend_cols,
+                legend_rows,
+                handles=lines if ax_right is not None else None,
+            )
         if not _xtick_labels_fit_horizontally(fig, ax):
             fig.autofmt_xdate()
 

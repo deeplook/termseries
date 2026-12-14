@@ -12,6 +12,10 @@ _BUNDLED_CLI = (
 )
 
 
+def executable() -> str:
+    return shutil.which("rex") or _BUNDLED_CLI
+
+
 def current_block() -> str | None:
     return os.environ.get("REX_BLOCK")
 
@@ -19,7 +23,7 @@ def current_block() -> str | None:
 def processes(block: str) -> set[int]:
     reply = query(
         [
-            shutil.which("rex") or _BUNDLED_CLI,
+            executable(),
             "block",
             "call",
             "process",
@@ -42,7 +46,7 @@ def split_command(
 ) -> list[str]:
     """Anchor explicitly and keep focus on the caller."""
     return [
-        shutil.which("rex") or _BUNDLED_CLI,
+        executable(),
         "split",
         "--autostart=false",
         "-s",

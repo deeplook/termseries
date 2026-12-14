@@ -39,6 +39,33 @@ a valid series.
  See [Seasonal overlays](seasonal.md) for cycle
 selection and [Browser charts](browser.md) for renderer details.
 
+## Two y-axes
+
+Series with different units, or with the same unit at very different scales,
+can share one chart with a second y-axis on the right. Pass `--right` for each
+series that should use it, by the name the legend shows, and `--right-unit` for
+its unit label. Without `--right-unit` both axes show the source's unit.
+
+```sh
+termseries --right sensors.humidity --right-unit % csv sensors.csv --last auto --unit °C
+termseries --right ETH-USD yahoo --last 1y BTC-USD ETH-USD
+```
+
+The first chart shows temperature in °C on the left and humidity in % on the
+right. The second compares two prices in USD whose scales differ.
+
+- Units label the axes; values are never converted.
+- Right-hand series keep their place in the color cycle, and the legend marks
+  them with "(right)".
+- Each axis scales to its own series. In `log` mode both axes are logarithmic.
+- A second axis needs a unit, so it is available in the `absolute`, `log`,
+  `cumulative` and `delta` modes only. The other modes plot percentages, ranks
+  or ratios, which already share one scale.
+- It works for one-shot PNG and Plotly charts, but not with `--interactive`,
+  `--controls` or `--serve`.
+- At least one series stays on the left axis. Naming an unknown series is an
+  error that lists the available names.
+
 ## Missing observations
 
 `--gaps connect` (default) does not insert temporal line breaks. `--gaps show`

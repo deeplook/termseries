@@ -84,6 +84,17 @@ termseries --output pane --mode indexed yahoo --last 6mo AAPL MSFT TSLA
 termseries --new-pane --split right show chart.png
 ```
 
+In Rex, [float charts](docs/output.md#floating-charts-in-rex) without
+moving tiled panes. Use **⌥⌘M** on macOS to hide or restore a window.
+No plugin or custom shortcut is required. In HERDR and iTerm2, use the
+split commands above.
+
+```sh
+termseries --floating --mode indexed yahoo --last 6mo AAPL MSFT TSLA
+termseries --floating --new-pane yahoo AAPL
+termseries pane toggle
+```
+
 One-shot terminal plots default to a 4:1 aspect ratio. Use
 `termseries --ratio fit yahoo AAPL` to size the plot to the terminal window,
 leaving one row for the shell prompt. The interactive TUI (`-i`) defaults to `fit`.

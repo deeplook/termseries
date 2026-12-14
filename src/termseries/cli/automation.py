@@ -141,12 +141,12 @@ def check_paths(opts: CliConfig, source: str, items: list[str]) -> None:
 def preview(opts: CliConfig, source: str, items: list[str], period: str) -> None:
     extra = {}
     if opts.output == "pane":
-        extra["pane"] = {
-            "host": opts.pane.host,
-            "split": opts.pane.split,
-            "size": opts.pane.percent,
-            "new": opts.pane.new,
-        }
+        placement: dict[str, Any] = {"host": opts.pane.host, "new": opts.pane.new}
+        if opts.pane.floating:
+            placement["floating"] = True
+        else:
+            placement.update(split=opts.pane.split, size=opts.pane.percent)
+        extra["pane"] = placement
     emit_json(
         status="dry-run",
         source=source,

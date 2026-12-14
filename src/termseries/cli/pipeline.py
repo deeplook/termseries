@@ -201,6 +201,10 @@ def _render_once(
         )
     if value_unit is not None:
         render_kwargs["value_unit"] = value_unit
+    if opts.chart.right:
+        render_kwargs["right"] = opts.chart.right
+        if opts.chart.right_unit is not None:
+            render_kwargs["right_unit"] = opts.chart.right_unit
     if interval_label is not None:
         render_kwargs["interval_label"] = interval_label
     if opts.title is not None:
