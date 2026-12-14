@@ -1,0 +1,62 @@
+"""Rex session detection and terminal split commands."""
+
+from __future__ import annotations
+
+import os
+import shutil
+
+from termseries.pane_process import query
+
+_BUNDLED_CLI = (
+    "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"
+)
+
+
+def current_block() -> str | None:
+    return os.environ.get("REX_BLOCK")
+
+
+def processes(block: str) -> set[int]:
+    reply = query(
+        [
+            shutil.which("rex") or _BUNDLED_CLI,
+            "block",
+            "call",
+            "process",
+            "--autostart=false",
+            "-s",
+            block,
+            "-b",
+            block,
+        ]
+    )
+    return {
+        proc["pid"]
+        for key in ("child", "foreground")
+        if isinstance(proc := reply.get(key), dict) and isinstance(proc.get("pid"), int)
+    }
+
+
+def split_command(
+    block: str, viewer: list[str], direction: str, percent: int
+) -> list[str]:
+    """Anchor explicitly and keep focus on the caller."""
+    return [
+        shutil.which("rex") or _BUNDLED_CLI,
+        "split",
+        "--autostart=false",
+        "-s",
+        block,
+        "-b",
+        block,
+        "--split",
+        direction,
+        "--ratio",
+        str(percent),
+        "--focus=false",
+        "--label",
+        "Termseries",
+        "--shell=none",
+        "--",
+        *viewer,
+    ]

@@ -169,7 +169,7 @@ def _validate_protocol(value: str | None) -> str | None:
 def _validate_output(value: str | None) -> str | None:
     """Typer callback that validates the --output option.
 
-    Keywords "auto", "inline", and "-" are reserved; any other value is treated
+    Keywords "auto", "inline", "pane", and "-" are reserved; any other value is treated
     as a file path and accepted as-is.
     """
     return value

@@ -16,7 +16,7 @@ from termseries.cli.config import (
     _configure_size,
 )
 from termseries.cli.diagnostics import _debug_echo
-from termseries.cli.preferences import Preferences, parse_legend, parse_ratio
+from termseries.cli.preferences import Preferences, parse_bool, parse_ratio
 from termseries.cli.reports import SOURCES
 from termseries.cli.validation import (
     _parse_reload,
@@ -27,6 +27,7 @@ from termseries.cli.validation import (
     _validate_theme,
     _validate_tz,
 )
+from termseries.panes import PaneOptions
 from termseries.types import Backend, ColorCycle, LineStyle, Mode
 
 
@@ -36,6 +37,25 @@ def _version_callback(value: bool) -> None:
 
         typer.echo(f"termseries {version('termseries')}")
         raise typer.Exit()
+
+
+def _pane_size(value: str) -> int:
+    percent = int(value)
+    if not 1 <= percent <= 99:
+        raise ValueError("expected 1 to 99")
+    return percent
+
+
+def _pane_host(value: str) -> str:
+    if value not in ("auto", "rex", "herdr", "iterm2"):
+        raise typer.BadParameter("--pane expects auto, rex, herdr or iterm2.")
+    return value
+
+
+def _split(value: str) -> str:
+    if value not in ("below", "right", "above", "left"):
+        raise typer.BadParameter("--split expects below, right, above or left.")
+    return value
 
 
 def main(
@@ -276,8 +296,39 @@ def main(
     output: Annotated[
         str | None,
         typer.Option(
-            help='Output: "auto" (default), "inline", "-" (stdout), or a file path',
+            help='Output: "auto" (default), "inline", "pane", "-" (stdout), or PATH',
             callback=_validate_output,
+            rich_help_panel="Output",
+        ),
+    ] = None,
+    pane: Annotated[
+        str | None,
+        typer.Option(
+            help="Pane host for --output pane or show (auto, rex, herdr, iterm2).",
+            rich_help_panel="Output",
+        ),
+    ] = None,
+    split: Annotated[
+        str | None,
+        typer.Option(
+            help="New chart pane direction: below (default), right, above or left.",
+            rich_help_panel="Output",
+        ),
+    ] = None,
+    pane_size: Annotated[
+        int | None,
+        typer.Option(
+            min=1,
+            max=99,
+            help="New pane share in percent (default 50).",
+            rich_help_panel="Output",
+        ),
+    ] = None,
+    new_pane: Annotated[
+        bool | None,
+        typer.Option(
+            "--new-pane/--reuse-pane",
+            help="Open a separate pane or reuse the original viewer (default).",
             rich_help_panel="Output",
         ),
     ] = None,
@@ -322,9 +373,36 @@ def main(
         typer.Option(help="Format errors on stderr.", rich_help_panel="Automation"),
     ] = ErrorFormat.text,
 ) -> None:
+    explicit_pane = any(v is not None for v in (pane, split, pane_size, new_pane))
+    if explicit_pane and ctx.invoked_subcommand not in (
+        *SOURCES,
+        "show",
+        "config",
+        "demo",
+    ):
+        raise typer.BadParameter("Pane options require a chart source or show.")
     if ctx.invoked_subcommand == "skills":
         if metadata is not None:
             raise typer.BadParameter("--metadata requires a data source.")
+        return
+
+    prefs = Preferences(ctx, config, no_config)
+    pane_host = prefs.resolve("pane", _pane_host(pane or "auto"), _pane_host)
+    direction = prefs.resolve("split", _split(split or "below"), _split)
+    percent = prefs.resolve("pane_size", pane_size or 50, _pane_size)
+    fresh = prefs.resolve("new_pane", bool(new_pane), parse_bool)
+    placement = PaneOptions(pane_host, direction, percent, new=fresh)
+    if ctx.invoked_subcommand == "show":
+        if (
+            dry_run
+            or metadata is not None
+            or output is not None
+            or protocol is not None
+            or interactive
+            or serve
+        ):
+            raise typer.BadParameter("show accepts a saved PNG and pane options.")
+        ctx.obj = placement
         return
     if (dry_run or metadata is not None) and ctx.invoked_subcommand not in SOURCES:
         raise typer.BadParameter("--dry-run and --metadata require a data source.")
@@ -332,16 +410,24 @@ def main(
         raise typer.BadParameter(
             "--metadata requires a file path and a one-shot chart."
         )
-    prefs = Preferences(ctx, config, no_config)
     backend = prefs.resolve("backend", backend, Backend)
     ratio = prefs.resolve("ratio", ratio, parse_ratio)
     colors = prefs.resolve("colors", colors, ColorCycle)
     line_style = prefs.resolve("line_style", line_style, LineStyle)
-    legend = prefs.resolve("legend", legend, parse_legend)
+    legend = prefs.resolve("legend", legend, parse_bool)
     tz = prefs.resolve("tz", tz, _validate_tz)
     theme = prefs.resolve("theme", theme or "auto", _validate_theme)
     output = prefs.resolve("output", output or "auto", str)
     protocol = prefs.resolve("protocol", protocol or "auto", _validate_protocol)
+
+    if explicit_pane and output != "pane" and ctx.invoked_subcommand != "config":
+        raise typer.BadParameter("Pane options require --output pane or show.")
+    if output == "pane" and (
+        interactive or backend == Backend.plotly or protocol != "auto"
+    ):
+        raise typer.BadParameter(
+            "Pane output requires a one-shot PNG with --protocol auto."
+        )
 
     if interactive and (width is not None or height is not None):
         raise typer.BadParameter("--width/--height cannot be used with --interactive.")
@@ -439,6 +525,7 @@ def main(
         theme=theme,
         output=output,
         protocol=protocol,
+        pane=placement,
     )
     if not quiet:
         _debug_echo(f"theme={theme} output={output} protocol={protocol}")

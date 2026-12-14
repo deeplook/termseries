@@ -30,5 +30,6 @@ def capabilities_report() -> dict[str, object]:
                 "format": "html",
             },
         },
+        "panes": ["rex", "herdr", "iterm2"],
         "protocols": sorted(_VALID_PROTOCOLS - {"auto"}),
     }

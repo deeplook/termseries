@@ -15,7 +15,7 @@ from termseries.terminal import _config_path, _load_config, _parse_ratio
 T = TypeVar("T")
 
 
-def parse_legend(value: str) -> bool:
+def parse_bool(value: str) -> bool:
     if value.lower() in {"yes", "true", "on", "1"}:
         return True
     if value.lower() in {"no", "false", "off", "0"}:
@@ -90,7 +90,8 @@ class Preferences:
             display = display.lower()
         if origin == "CLI":
             if isinstance(value, bool):
-                self.flags.append("--legend" if value else "--no-legend")
+                negative = "--reuse-pane" if key == "new_pane" else "--no-legend"
+                self.flags.append("--" + key.replace("_", "-") if value else negative)
             else:
                 self.flags.extend(("--" + key.replace("_", "-"), display))
         self.rows.append((key.upper(), display, origin))

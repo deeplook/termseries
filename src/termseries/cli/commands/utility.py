@@ -30,7 +30,7 @@ def capabilities(as_json: JsonOption = False) -> None:
         emit_json(**report)
         return
     typer.echo(f"termseries {report['version']}")
-    for key in ("sources", "modes", "protocols"):
+    for key in ("sources", "modes", "protocols", "panes"):
         values = report[key]
         if isinstance(values, (tuple, list)):
             typer.echo(f"{key.title()}: {', '.join(values)}")

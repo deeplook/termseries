@@ -60,7 +60,11 @@ inline terminal output. To keep the other preferences, pass
 | `LEGEND` | `--legend`, `--no-legend` | `true` or `false`, `yes` or `no`, `on` or `off`, `1` or `0` | `true` |
 | `TZ` | `--tz` | `UTC`, `local` or an IANA name such as `Europe/Berlin` | `UTC` |
 | `THEME` | `--theme` | `dark`, `light`, `auto` | `auto` |
-| `OUTPUT` | `--output` | `auto`, `inline`, `-` for stdout or a file path | `auto` |
+| `OUTPUT` | `--output` | `auto`, `inline`, `pane`, `-` for stdout or a file path | `auto` |
+| `PANE` | `--pane` | `auto`, `rex`, `herdr`, `iterm2` | `auto` |
+| `SPLIT` | `--split` | `below`, `right`, `above`, `left` | `below` |
+| `PANE_SIZE` | `--pane-size` | Percentage of the originating pane, 1–99 | `50` |
+| `NEW_PANE` | `--new-pane`, `--reuse-pane` | `true` or `false` | `false` |
 | `PROTOCOL` | `--protocol` | `auto`, `kitty`, `iterm2`, `sixel` | `auto` |
 
 Keys are case-insensitive. Use the spelling shown for color cycles.

@@ -15,22 +15,27 @@ import typer
 from dotenv import dotenv_values
 
 
-def _print_kitty_png(png_bytes: bytes) -> None:
+def _print_kitty_png(png_bytes: bytes, *, grid: tuple[int, int] | None = None) -> None:
     """Print a PNG inline using Kitty's Terminal Graphics Protocol."""
     import shutil
 
-    cols = shutil.get_terminal_size().columns
+    placement = (
+        f"c={grid[0]},r={grid[1]},C=1"
+        if grid
+        else f"c={shutil.get_terminal_size().columns}"
+    )
     b64 = base64.b64encode(png_bytes).decode("ascii")
     first = True
     while b64:
         chunk, b64 = b64[:4096], b64[4096:]
         m = 1 if b64 else 0
         if first:
-            sys.stdout.write(f"\033_Ga=T,f=100,c={cols},m={m};{chunk}\033\\")
+            sys.stdout.write(f"\033_Ga=T,f=100,{placement},m={m};{chunk}\033\\")
             first = False
         else:
             sys.stdout.write(f"\033_Gm={m};{chunk}\033\\")
-    sys.stdout.write("\n")
+    if not grid:
+        sys.stdout.write("\n")
 
 
 def _print_sixel_png(png_bytes: bytes) -> None:
@@ -45,15 +50,20 @@ def _print_sixel_png(png_bytes: bytes) -> None:
     sys.stdout.write("\n")
 
 
-def _print_iterm2_png(png_bytes: bytes) -> None:
+def _print_iterm2_png(png_bytes: bytes, *, grid: tuple[int, int] | None = None) -> None:
     """Print a PNG to iTerm2 using the Inline Images Protocol.
 
     Uses width=100% to fill all available horizontal space.
     """
     b64 = base64.b64encode(png_bytes).decode("ascii")
-    sys.stdout.write("\033]1337;File=inline=1;width=100%;preserveAspectRatio=1:")
+    placement = (
+        f"width={grid[0]};height={grid[1]};preserveAspectRatio=0"
+        if grid
+        else "width=100%;preserveAspectRatio=1"
+    )
+    sys.stdout.write(f"\033]1337;File=inline=1;{placement}:")
     sys.stdout.write(b64)
-    sys.stdout.write("\a\n")
+    sys.stdout.write("\a" if grid else "\a\n")
 
 
 def _is_kitty() -> bool:
@@ -103,19 +113,21 @@ def _png_dimensions(png_bytes: bytes) -> tuple[int, int]:
     return w, h
 
 
-def _terminal_pixel_width() -> int | None:
-    """Return the terminal width in pixels via TIOCGWINSZ, or None if unavailable."""
+def _terminal_pixels() -> tuple[int, int]:
+    """Read the current terminal pixel bounds, with zero for unknown dimensions."""
     try:
         import fcntl
         import termios
 
         result = fcntl.ioctl(sys.stdout.fileno(), termios.TIOCGWINSZ, b"\x00" * 8)
-        _rows, _cols, xpixels, _ypixels = struct.unpack("HHHH", result)
-        if xpixels > 0:
-            return int(xpixels)
-    except Exception:
-        pass
-    return None
+        _, _, width, height = struct.unpack("HHHH", result)
+        return width, height
+    except (ImportError, OSError, AttributeError, ValueError):
+        return 0, 0
+
+
+def _terminal_pixel_width() -> int | None:
+    return _terminal_pixels()[0] or None
 
 
 def _is_ssh_session() -> bool:
@@ -202,7 +214,7 @@ def _parse_ratio(value: str) -> tuple[int, int]:
 
 
 _VALID_THEMES = frozenset({"dark", "light", "auto"})
-_VALID_OUTPUTS = frozenset({"auto", "inline", "-"})
+_VALID_OUTPUTS = frozenset({"auto", "inline", "pane", "-"})
 _VALID_PROTOCOLS = frozenset({"auto", "kitty", "iterm2", "sixel"})
 
 

@@ -24,7 +24,11 @@ For machine-readable reports, see [Automation](automation.md).
 | `--ratio W:H` | Figure aspect ratio (default: 4:1); `fit` fills the terminal or uses viewport height for browser output; `fill` makes a Plotly page cover the whole viewport (requires `--backend plotly`; see [Browser Output](browser.md)) |
 | `--width PX` / `--height PX` | One-shot PNG/HTML output size in pixels; unavailable with `--interactive`. Specify either dimension to infer the other from `--ratio` (default: 4:1), or both for an exact size. |
 | `--theme` | `light`, `dark`, or `auto` (terminal detection for PNG; browser preference for HTML) |
-| `--output` | `auto`, `inline` (PNG only), `-` (stdout), or a file path |
+| `--split` | Position new splits below (default), right, above or left |
+| `--pane-size` | New split percentage, 1–99 (default 50). iTerm2 supports below or right at 50% |
+| `--new-pane` / `--reuse-pane` | Open an additional split or update the original viewer (default) |
+| `--pane` | Select `auto`, `rex`, `herdr` or `iterm2` for `--output pane` or [`show chart.png`](output.md#reusable-chart-panes) |
+| `--output` | `auto`, `inline` or `pane` (PNG only), `-` (stdout), or a file path |
 | `--mode` | Chart mode: absolute, indexed, log, drawdown, returns, relative, cumulative, delta, seasonal, ridge, aligned, rank |
 | `--cycle` | Seasonal cycle length: `year`, `quarter`, or a duration (e.g. `1w`, `90d`) — valid with `--mode seasonal` or `--mode ridge`, defaults to `year` (see [Seasonal Mode](seasonal.md)) |
 | `--title` | Custom chart title (default: auto-generated from mode/period/series) |

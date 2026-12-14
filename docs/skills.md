@@ -28,6 +28,11 @@ The skill asks the agent to embed a PNG or open a visible preview. For an
 interactive chart, ask for standalone HTML with controls. The agent needs
 the Plotly backend for this option.
 
+For a full-resolution chart beside the conversation, try “Show this in a
+Rex pane”, “Open a HERDR split below” or “Update the iTerm2 chart pane”. The skill can send a saved
+PNG to [a reusable split](output.md#reusable-chart-panes) without repeating
+the data request.
+
 A client can let the agent inspect an image without displaying it to you.
 If the client captures shell output, terminal graphics may never reach your
 screen. In that case expect a file link or workspace path and a short

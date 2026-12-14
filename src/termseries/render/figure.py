@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import sys
 from datetime import datetime
 from io import BytesIO
@@ -23,6 +24,16 @@ from termseries.terminal import (
     _terminal_pixel_width,
 )
 from termseries.types import TimeSeries
+
+
+def figure_inches(width: int, height: int, dpi: int = 100) -> tuple[float, float]:
+    """Avoid losing a pixel when Matplotlib truncates a float such as 919.999…."""
+
+    def inches(pixels: int) -> float:
+        value = pixels / dpi
+        return math.nextafter(value, math.inf) if value * dpi < pixels else value
+
+    return inches(width), inches(height)
 
 
 def _render_png(

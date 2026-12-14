@@ -32,6 +32,7 @@ def test_public_command_imports() -> None:
         "demo",
         "config",
         "capabilities",
+        "show",
         "skills",
     ],
 )
@@ -39,7 +40,7 @@ def test_command_help(command: str) -> None:
     result = CliRunner().invoke(cli.app, [command, "--help"], color=False)
     assert result.exit_code == 0, result.output
     assert command in result.output
-    if command not in {"info", "demo", "config", "capabilities", "skills"}:
+    if command not in {"info", "demo", "config", "capabilities", "skills", "show"}:
         for option in ("--last", "--period", "--from", "--to", "--first"):
             assert option in result.output
 
@@ -58,6 +59,7 @@ def test_command_help(command: str) -> None:
         ("config", 2),
         ("capabilities", 1),
         ("skills", 2),
+        ("show", 2),
     ],
 )
 def test_copyable_examples(command: str, count: int) -> None:
@@ -77,7 +79,8 @@ def test_copyable_examples(command: str, count: int) -> None:
         assert len(commands) == count
         for line in commands:
             assert re.fullmatch(
-                r"termseries (?:--mode \w+ |--no-config )?[a-z]+(?: [\w.,:/~°-]+)*",
+                r"termseries (?:--(?:mode|pane) \w+ |--no-config )?"
+                r"[a-z]+(?: [\w.,:/~°-]+)*",
                 line,
             )
             if command:

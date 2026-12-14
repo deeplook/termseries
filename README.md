@@ -76,6 +76,14 @@ termseries --backend plotly --mode indexed --ratio 16:9 --theme light \
   --output stocks.html --open yahoo --last 1y TSLA NVDA
 ```
 
+To keep the chart beside your shell or coding agent, use a
+[reusable Rex, HERDR or iTerm2 pane](docs/output.md#reusable-chart-panes).
+
+```sh
+termseries --output pane --mode indexed yahoo --last 6mo AAPL MSFT TSLA
+termseries --new-pane --split right show chart.png
+```
+
 One-shot terminal plots default to a 4:1 aspect ratio. Use
 `termseries --ratio fit yahoo AAPL` to size the plot to the terminal window,
 leaving one row for the shell prompt. The interactive TUI (`-i`) defaults to `fit`.

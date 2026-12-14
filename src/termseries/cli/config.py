@@ -12,6 +12,7 @@ import typer
 
 from termseries.cli.preferences import PreferenceReport
 from termseries.cli.validation import _resolve_pixel_size
+from termseries.panes import PaneOptions
 from termseries.period import parse_time_bound, resolve_tz
 from termseries.terminal import _parse_ratio
 from termseries.types import Backend, ColorCycle, LineStyle, Mode
@@ -82,6 +83,7 @@ class CliConfig:
     theme: str
     output: str
     protocol: str
+    pane: PaneOptions = PaneOptions()
 
 
 def get_config(ctx: typer.Context) -> CliConfig:

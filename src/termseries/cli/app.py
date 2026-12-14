@@ -9,6 +9,7 @@ from termseries.cli.commands.csv import csv_cmd
 from termseries.cli.commands.hass import hass
 from termseries.cli.commands.obsidian import obsidian
 from termseries.cli.commands.polymarket import polymarket
+from termseries.cli.commands.show import show
 from termseries.cli.commands.skills import app as skills_app
 from termseries.cli.commands.utility import capabilities, config, demo_command, info
 from termseries.cli.commands.yahoo import yahoo
@@ -90,6 +91,12 @@ app.command(
         _example("obsidian", "~/vault/Daily:weight --unit kg --last 1y"),
     ),
 )(obsidian)
+app.command(
+    epilog=_examples(
+        _example("show", "chart.png"),
+        _example("show", "chart.png", options="--pane rex"),
+    )
+)(show)
 app.command(epilog=_examples(_example("info")))(info)
 app.command(name="demo", epilog=_examples(_example("demo")))(demo_command)
 

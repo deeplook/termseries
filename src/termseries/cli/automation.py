@@ -110,7 +110,7 @@ def check_paths(opts: CliConfig, source: str, items: list[str]) -> None:
     if opts.style is not None and not opts.style.is_file():
         raise typer.BadParameter(f"Style file not found: {opts.style}")
     destinations = []
-    if opts.output not in ("auto", "-", "inline"):
+    if opts.output not in ("auto", "-", "inline", "pane"):
         destinations.append(Path(opts.output))
     if opts.automation.metadata is not None:
         destinations.append(opts.automation.metadata)
@@ -139,6 +139,14 @@ def check_paths(opts: CliConfig, source: str, items: list[str]) -> None:
 
 
 def preview(opts: CliConfig, source: str, items: list[str], period: str) -> None:
+    extra = {}
+    if opts.output == "pane":
+        extra["pane"] = {
+            "host": opts.pane.host,
+            "split": opts.pane.split,
+            "size": opts.pane.percent,
+            "new": opts.pane.new,
+        }
     emit_json(
         status="dry-run",
         source=source,
@@ -150,6 +158,7 @@ def preview(opts: CliConfig, source: str, items: list[str], period: str) -> None
         interactive=opts.interactive,
         serve=opts.browser.serve,
         metadata=str(opts.automation.metadata) if opts.automation.metadata else None,
+        **extra,
     )
 
 
@@ -164,7 +173,7 @@ def write_metadata(
     path = opts.automation.metadata
     if path is None:
         return
-    if output not in ("inline", "-") and _same_path(path, Path(output)):
+    if output not in ("inline", "pane", "-") and _same_path(path, Path(output)):
         raise RuntimeError("Metadata path collides with the generated chart.")
     payload = {
         "schema_version": 1,

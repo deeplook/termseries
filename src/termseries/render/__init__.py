@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import re
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import matplotlib
 
@@ -29,6 +29,8 @@ from termseries.chart import (
     _transform_returns as _transform_returns,
 )
 from termseries.detect import detect_supported_image_protocols
+from termseries.pane_chart import PaneChart
+from termseries.panes import DEFAULT_PANE, PaneOptions
 from termseries.render.axes import (
     _calendar_divider_locator as _calendar_divider_locator,
 )
@@ -103,6 +105,8 @@ def _output_png(
     copy: bool = False,
     output: str = "auto",
     protocol: str = "auto",
+    pane: PaneOptions | None = DEFAULT_PANE,
+    pane_chart: PaneChart | None = None,
     quiet: bool = False,
 ) -> str:
     """Handle output of rendered PNG: optional clipboard copy, inline display
@@ -112,6 +116,7 @@ def _output_png(
     ----------
     output:
         "auto"   — inline if terminal supports it, else auto-named file (default)
+        "pane"   — display in a dedicated split, saving only on failure
         "inline" — force inline; warn and fall back to file if no protocol detected
         "-"      — write raw PNG bytes to stdout (no terminal escapes)
         other    — write PNG to this path
@@ -140,6 +145,23 @@ def _output_png(
         sys.stdout.buffer.flush()
         return "-"
 
+    if output == "pane":
+        from tempfile import NamedTemporaryFile
+
+        from termseries.panes import present
+
+        if pane is not None and present(png, pane, quiet, chart=pane_chart):
+            return "pane"
+
+        # Preserve the result only when delivery failed. Never replace an export.
+        with NamedTemporaryFile(
+            dir=".", prefix="termseries_", suffix=".png", delete=False
+        ) as saved:
+            saved.write(png)
+        if not quiet:
+            print(f"Wrote plot to {saved.name}")
+        return saved.name
+
     # Named file
     if output not in ("auto", "inline"):
         _write_png_file(output, png)
@@ -156,7 +178,7 @@ def _output_png(
         elif output == "auto" and _inline_protocol() is None:
             selected = None
         if selected is not None:
-            writers = {
+            writers: dict[str, Callable[[bytes], None]] = {
                 "kitty": _print_kitty_png,
                 "iterm2": _print_iterm2_png,
                 "sixel": _print_sixel_png,

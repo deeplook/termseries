@@ -171,6 +171,11 @@ def _render_once(
             typer.echo(notices[-1], err=True)
         data = wrapped
     ratio, pixels = _render_size(opts)
+    fit_pane = (
+        opts.output == "pane"
+        and opts.size.ratio is None
+        and opts.size.pixel_size is None
+    )
     render_kwargs: dict[str, Any] = {
         "mode": opts.chart.mode.value,
         "color_cycle": opts.colors.value,
@@ -240,8 +245,19 @@ def _render_once(
         return
     from termseries.cli import _output_png, _render_png
 
+    pane_chart = None
+    if fit_pane and pixels is not None:
+        from termseries.pane_chart import PaneChart
+        from termseries.terminal import _detect_dark_terminal
+
+        render_kwargs["theme"] = (
+            "dark" if _detect_dark_terminal(opts.theme) else "light"
+        )
+        pane_chart = PaneChart(data, display_period, render_kwargs.copy(), opts.style)
     if pixels is not None:
-        render_kwargs["figsize"] = (pixels[0] / 100, pixels[1] / 100)
+        from termseries.render.figure import figure_inches
+
+        render_kwargs["figsize"] = figure_inches(*pixels)
         render_kwargs["save_dpi"] = 100
     png = _render_png(
         data,
@@ -258,6 +274,8 @@ def _render_once(
         copy=opts.copy,
         output=opts.output,
         protocol=opts.protocol,
+        pane=None if fit_pane and pixels is None else opts.pane,
+        pane_chart=pane_chart,
         quiet=opts.automation.quiet,
     )
     if opts.automation.metadata is not None:
@@ -273,15 +291,25 @@ def _render_size(
     ratio: tuple[int, int] = opts.size.ratio or (4, 1)
     pixels: tuple[int, int] | None = opts.size.pixel_size
     if pixels is None and opts.size.ratio is None and opts.backend != Backend.plotly:
-        from textual_image._terminal import get_cell_size
+        if opts.output == "pane":
+            from termseries.panes import pane_size
 
-        size = shutil.get_terminal_size()
-        cell = get_cell_size()
-        # Leave one row for the shell prompt.
-        pixels = (
-            max(1, size.columns * cell.width),
-            max(1, (size.lines - 1) * cell.height),
-        )
+            try:
+                pixels = pane_size(opts.pane)
+            except (OSError, RuntimeError) as exc:
+                typer.echo(
+                    f"Could not measure chart pane: {exc} Saving PNG instead.", err=True
+                )
+        else:
+            from textual_image._terminal import get_cell_size
+
+            size = shutil.get_terminal_size()
+            cell = get_cell_size()
+            # Leave one row for the shell prompt.
+            pixels = (
+                max(1, size.columns * cell.width),
+                max(1, (size.lines - 1) * cell.height),
+            )
     if pixels is not None and opts.size.derive_ratio:
         width, height = pixels
         divisor = gcd(width, height)

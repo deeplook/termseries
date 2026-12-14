@@ -7,6 +7,7 @@ Use `--output` to control where the rendered PNG goes:
 | Value | Behaviour |
 |---|---|
 | *(omitted)* or `auto` | Inline display if the terminal supports it; otherwise write an auto-named file |
+| `pane` | Display in a split and save a PNG only if display fails |
 | `inline` | Force inline display; warn and fall back to file if no protocol detected |
 | `-` | Write raw PNG bytes to stdout (no terminal escape sequences — useful for piping) |
 | `path/to/file.png` | Write to the named file |
@@ -44,6 +45,92 @@ This also applies when saving the PNG to a file. Explicit `--width` or `--height
 takes precedence over terminal fitting. The interactive TUI (`-i`) defaults to
 `fit` and resizes its chart when the window changes; a one-shot plot uses the
 window dimensions at rendering time.
+
+### Reusable chart panes
+
+Use a separate split when an agent captures shell output or you want the
+chart to stay visible beside your prompt. By default, the first chart opens
+**below** the originating pane and takes **50%** of its height. Later commands
+from the same origin update that viewer. Close the split or press Ctrl+C in
+it to stop the viewer.
+
+```sh
+termseries --output pane --ratio fit --mode indexed yahoo --last 6mo AAPL MSFT TSLA
+termseries --output pane --pane rex csv sensors.csv --last auto
+termseries show chart.png
+termseries --pane iterm2 show chart.png
+termseries --output pane --pane herdr --ratio fit csv sensors.csv --last auto
+```
+
+To keep several charts visible, run one command per chart. This Rex example
+creates a reusable chart below your shell, then adds a separate chart on
+the right. The third command updates the first chart and leaves the second
+one in place.
+
+```sh
+termseries --output pane --ratio fit yahoo --last 6mo AAPL
+termseries --output pane --ratio fit --new-pane --split right --pane-size 40 yahoo --last 6mo MSFT
+termseries --output pane --ratio fit --reuse-pane yahoo --last 6mo TSLA
+```
+
+Every `--new-pane` creates another independent split. You can also use
+`termseries --new-pane show chart.png`. Placement only affects creation.
+To change an existing split, use the terminal's layout controls.
+
+- Rex accepts `--split below`, `above`, `right` or `left`. The new pane gets
+  `--pane-size` percent (1–99) of the originating pane's remaining height
+  or width. Each split keeps focus in the originating pane.
+- HERDR supports `below` and `right` with `--pane-size`. The percentage
+  always describes the new chart pane. The original pane keeps focus.
+  Use a Kitty graphics capable outer terminal and a shell that supports
+  `exec`. The integration uses `herdr pane process-info`, `split` and `run`
+  from the local CLI, tested with HERDR 0.9.5.
+- The iTerm2 integration supports `below` and `right` at 50%. Unsupported
+  placement gives a diagnostic and leaves the exported PNG available.
+
+Save defaults with `PANE`, `SPLIT`, `PANE_SIZE` and `NEW_PANE` in your
+[configuration file](configuration.md). With `NEW_PANE=true`, pass
+`--reuse-pane` to target the original viewer or create it if absent.
+
+Use `--ratio fit` to render at the chart pane's own width and height, including
+the last row. After a drag or layout change settles, the viewer redraws
+the chart at the new size, including the axes, labels and legend. It reuses
+the plotted observations in memory. Resizing requires no additional data fetch. Explicit pixel sizes take precedence over fitting.
+Fixed-size charts and images opened with `show` remain static PNGs.
+After upgrading, close old viewers once to start fresh ones.
+
+Successful `--output pane` displays stay in memory and leave no PNG on disk.
+If you request `--metadata`, its `output` field reads `pane`. If display fails,
+termseries warns and saves a unique `termseries_*.png` in the current
+directory. The metadata then reports its path. Fallback files and files
+from earlier versions remain until you remove them.
+
+Use `show` to display an existing PNG without fetching data again. It exits
+with an error if delivery fails. To choose a filename, use `--output chart.png`
+followed by `termseries show chart.png`.
+
+Run locally in the originating terminal. Before opening or reusing a Rex
+or HERDR split, termseries checks `REX_BLOCK` and `HERDR_PANE_ID` against
+the live processes in each candidate pane. The shell or foreground process
+must be the caller or one of its ancestors. When both hosts match, the
+closest ancestor wins. Use `--pane herdr` or `--pane rex` to restrict the
+choice to one host. The same check applies.
+
+A detached agent daemon can inherit a pane ID from an unrelated session.
+If the origin is ambiguous or unverified, automatic selection stops.
+Run `termseries show chart.png` on the fallback PNG from the intended pane.
+With neither ID set, automatic selection checks `ITERM_SESSION_ID` on macOS.
+
+Rex needs its CLI on PATH or in the installed macOS app and uses Kitty graphics.
+iTerm2 uses
+AppleScript and its native inline images. macOS may ask you to allow
+Automation access. The viewer must be able to run the same Python
+environment as the CLI. A private local socket carries the image bytes and, for fitted charts,
+the plotted data and figure settings needed for redraws.
+
+Use the default `--protocol auto` with panes. Interactive, Plotly and SSH
+sessions do not support pane display. Captured output and terminal graphics
+are independent here. Only the viewer writes image escapes.
 
 ### Automatic detection and embedded terminals
 

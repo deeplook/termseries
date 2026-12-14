@@ -49,17 +49,32 @@ or other limitations. Avoid sharing credentials or private source paths.
 When asked to show a chart, default to a verified PNG. Respect requests for
 a file only or a specific format. Use the first available user-visible option.
 
+If the user requests a terminal pane, prefer it over an embedded reply.
+When the CLI lists `panes` in capabilities and you have a local Rex
+(`REX_BLOCK`), HERDR (`HERDR_PANE_ID`) or iTerm2 (`ITERM_SESSION_ID`) origin, use `--output pane`
+directly for display-only requests. Add `--ratio fit` to fill the split.
+Check the delivery message and skip file and metadata exports unless requested.
+For an existing or requested PNG, use `termseries show chart.png` with
+its actual path. Use `--pane rex`, `--pane herdr` or `--pane iterm2` for an explicit host.
+Use one command per chart. Repeat from the same origin to update the split
+or add `--new-pane` before the subcommand to keep another chart
+visible. New splits default to below at 50%. This works
+with captured stdout. If delivery fails, keep the file and explain why.
+If origin verification fails, give the user the fallback PNG path and a
+`termseries show` command for their terminal. Never substitute another pane ID.
+
 1. Embed the PNG in the reply using the client's supported image syntax.
    Use the actual artifact URI or workspace path the client can resolve.
-2. Open the saved file in a native preview visible to the user. An image
+2. In a supported terminal, try the chart pane above when chat cannot embed images.
+3. Open the saved file in a native preview visible to the user. An image
    inspection tool may show the chart only to you.
-3. For interactive charts, preview the standalone HTML in an embedded
+4. For interactive charts, preview the standalone HTML in an embedded
    browser when available. Keep the HTML available for download.
-4. Use terminal graphics only when the command writes directly to a visible
+5. Use terminal graphics only when the command writes directly to a visible
    terminal with a supported protocol. Never send escape sequences or raw
    image bytes into captured command output or chat.
 
-Always link the saved file or give its workspace path. If no preview is
+If a file was saved, link it or give its workspace path. If no preview is
 available, say so and summarize one verified takeaway. Never claim the
 chart appeared based on a successful export alone. Do not upload a chart
 to a hosting service just to display it.
