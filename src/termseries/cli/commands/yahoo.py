@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from functools import partial
 from typing import Annotated
 
@@ -17,7 +18,7 @@ from termseries.cli.config import get_config
 from termseries.cli.pipeline import _run_source
 from termseries.cli.validation import _resolve_time_range
 from termseries.period import yahoo_auto_interval
-from termseries.types import YahooInterval
+from termseries.types import Mode, TimeAxis, YahooInterval
 
 
 def yahoo(
@@ -32,11 +33,28 @@ def yahoo(
     interval: Annotated[
         YahooInterval, typer.Option(help="Chart interval (auto picks by period)")
     ] = YahooInterval.auto,
+    time_axis: Annotated[
+        TimeAxis,
+        typer.Option(
+            help=(
+                "Calendar time, or trading time: removes closed US market hours "
+                "(US stocks and ETFs; needs --last and an intraday --interval)"
+            )
+        ),
+    ] = TimeAxis.calendar,
+    extended_hours: Annotated[
+        bool,
+        typer.Option(
+            "--extended-hours",
+            help="Include pre-market and after-hours prices (intraday only)",
+        ),
+    ] = False,
 ) -> None:
     """Fetch and plot stock data from Yahoo Finance."""
     from termseries.cli import fetch_yahoo_series
 
-    tz = get_config(ctx).tz
+    opts = get_config(ctx)
+    tz = opts.tz
     period, period_label, time_range, first_period = _resolve_time_range(
         last, first, from_, to, default_last="7d", tz=tz
     )
@@ -45,12 +63,50 @@ def yahoo(
     else:
         resolved = interval.value
     interval_label = "Daily" if resolved == "1d" else resolved
+    trading = time_axis == TimeAxis.trading
+    if trading and (opts.interactive or opts.browser.serve or opts.browser.controls):
+        raise typer.BadParameter(
+            "--time-axis trading supports one-shot charts only; "
+            "--interactive, --serve, and --controls are not supported."
+        )
+    if trading and opts.chart.mode in (
+        Mode.relative,
+        Mode.seasonal,
+        Mode.ridge,
+        Mode.rank,
+        Mode.aligned,
+    ):
+        raise typer.BadParameter(
+            "This chart mode does not support --time-axis trading."
+        )
+    if trading and (from_ or to or first):
+        # Date ranges are fetched as range=max, which Yahoo serves without
+        # intraday bars or a session schedule.
+        raise typer.BadParameter(
+            "--time-axis trading supports --last only, not --from, --to or --first."
+        )
+    if trading and resolved == "1d":
+        raise typer.BadParameter(
+            "--time-axis trading needs an intraday --interval, such as 5m or 60m."
+        )
+    if extended_hours and resolved == "1d":
+        raise typer.BadParameter(
+            "--extended-hours needs an intraday --interval, such as 5m or 60m."
+        )
+    sessions: dict[str, list[tuple[datetime, datetime]]] | None = (
+        {} if trading else None
+    )
 
+    fetch = partial(fetch_yahoo_series, interval=interval.value, tz=tz)
+    if extended_hours:
+        fetch = partial(fetch, include_pre_post=True)
+    if sessions is not None:
+        fetch = partial(fetch, trading_sessions=sessions)
     _run_source(
         ctx,
         tickers,
         period,
-        partial(fetch_yahoo_series, interval=interval.value, tz=tz),
+        fetch,
         cache_resolution=(
             yahoo_auto_interval
             if interval.value == "auto"
@@ -64,4 +120,5 @@ def yahoo(
         time_range=time_range,
         first_period=first_period,
         period_label=period_label,
+        trading_sessions=sessions,
     )

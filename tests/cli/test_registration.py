@@ -58,7 +58,7 @@ def test_command_help(command: str) -> None:
     ("command", "count"),
     [
         ("", 7),
-        ("yahoo", 4),
+        ("yahoo", 6),
         ("polymarket", 3),
         ("csv", 6),
         ("hass", 3),

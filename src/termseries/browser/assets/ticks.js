@@ -1,5 +1,83 @@
+// Trading-time axes are numeric: invert each tick back to its real instant.
+// Mirrors TradingClock.at() in trading_time.py.
+function numericTradingTicks(chart) {
+  const meta = chart.layout.meta;
+  const start = Date.parse(meta.session_start);
+  const closed = meta.closed.map((pair) => pair.map((value) => Date.parse(value)));
+  const end = Date.parse(meta.session_end);
+  const at = (coordinate) => {
+    // The chart's end may be a close; do not label it as the next open.
+    if (Math.abs(coordinate - meta.extent) < 0.001) return end;
+    const raw = (coordinate + meta.origin_offset) * 1000;
+    let value = start + raw;
+    let elapsed = 0;
+    for (const [close, opening] of closed) {
+      if (raw >= close - start - elapsed) value += opening - close;
+      elapsed += opening - close;
+    }
+    return value;
+  };
+  const format = new Intl.DateTimeFormat('en-US', {
+    timeZone: meta.timezone,
+    month: 'short',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZoneName: 'shortOffset',
+  });
+  const label = (value) => {
+    const p = Object.fromEntries(format.formatToParts(value).map((x) => [x.type, x.value]));
+    return [`${p.month} ${p.day} ${p.hour}:${p.minute}`, p.timeZoneName];
+  };
+  let busy = false;
+  let pending = false;
+  function ticks() {
+    if (busy) {
+      pending = true;
+      return;
+    }
+    const axis = chart._fullLayout.xaxis;
+    // Autorange pads past the data; do not label time outside the chart's bounds.
+    let [lo, hi] = axis.range.map(Number);
+    if (lo < meta.extent && hi > 0) [lo, hi] = [Math.max(lo, 0), Math.min(hi, meta.extent)];
+    if (!(hi > lo)) return;
+    const count = Math.max(2, Math.min(8, Math.floor(axis._length / 90)));
+    const values = Array.from({ length: count }, (_, i) => lo + ((hi - lo) * i) / (count - 1));
+    const parts = values.map((v) => label(at(v)));
+    const labels = parts.map(([text, offset]) =>
+      parts.filter((other) => other[0] === text).length > 1 ? `${text} ${offset}` : text,
+    );
+    busy = true;
+    Plotly.relayout(chart, {
+      'xaxis.tickmode': 'array',
+      'xaxis.tickvals': values,
+      'xaxis.ticktext': labels,
+    }).finally(() => {
+      busy = false;
+      if (pending) {
+        pending = false;
+        ticks();
+      }
+    });
+  }
+  chart.on('plotly_relayout', (e) => {
+    if (
+      Object.keys(e).some(
+        (k) => k.startsWith('xaxis.range') || k === 'xaxis.autorange' || k === 'autosize',
+      )
+    )
+      ticks();
+  });
+  const observer = new ResizeObserver(() => ticks());
+  observer.observe(chart);
+  ticks();
+  return () => observer.disconnect();
+}
+
 function installTicks(chart) {
   const meta = chart.layout.meta;
+  if (meta.trading) return numericTradingTicks(chart);
   const zone = meta.timezone;
   const dateFormat = (options) =>
     new Intl.DateTimeFormat('en-GB', { timeZone: zone, ...options });

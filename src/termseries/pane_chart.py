@@ -8,7 +8,20 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from termseries.trading_time import TradingClock
 from termseries.types import TimeSeries
+
+
+def _encode_value(value: object) -> object:
+    if isinstance(value, TradingClock):
+        return {"sessions": value.sessions, "bounds": (value.start, value.end)}
+    if isinstance(value, datetime):
+        return value.isoformat()
+    raise TypeError(f"Cannot send {type(value).__name__} to a chart pane.")
+
+
+def _interval(pair: list[str]) -> tuple[datetime, datetime]:
+    return datetime.fromisoformat(pair[0]), datetime.fromisoformat(pair[1])
 
 
 @dataclass
@@ -27,7 +40,7 @@ class PaneChart:
                 self.options,
                 str(self.style.resolve()) if self.style else None,
             ],
-            default=datetime.isoformat,
+            default=_encode_value,
             separators=(",", ":"),
         ).encode()
 
@@ -44,6 +57,12 @@ class PaneChart:
             options["align"] = {
                 name: datetime.fromisoformat(t) for name, t in options["align"].items()
             }
+        if options.get("trading_clock"):
+            clock = options["trading_clock"]
+            options["trading_clock"] = TradingClock(
+                [_interval(pair) for pair in clock["sessions"]],
+                *_interval(clock["bounds"]),
+            )
         return cls(data, period, options, Path(style) if style else None)
 
     def render(self, width: int, height: int) -> bytes:

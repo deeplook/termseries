@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 from threading import Thread
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -9,6 +10,7 @@ pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import Error, sync_playwright
 
 from termseries.browser import render_html
+from termseries.trading_time import TradingClock
 from termseries.viewer import prepare_view
 from termseries.viewer_server import make_server
 
@@ -526,3 +528,130 @@ def test_standalone_assets_and_auto_theme(page, tmp_path):
     page.select_option("#mode", "indexed")
     page.wait_for_function("document.getElementById('chart').data[0].y[0]===100")
     assert not errors
+
+
+def _utc(day: int, hour: int, minute: int = 0, month: int = 11) -> datetime:
+    return datetime(2026, month, day, hour, minute, tzinfo=timezone.utc)
+
+
+def test_trading_ticks_follow_zoom_reset_and_resize():
+    """The tick script must agree with the Python clock after every change."""
+    # New York leaves daylight saving time between these two sessions.
+    sessions = [
+        (_utc(29, 13, 30, month=10), _utc(29, 20, month=10)),
+        (_utc(30, 13, 30, month=10), _utc(30, 20, month=10)),
+        (_utc(2, 14, 30), _utc(2, 21)),
+        (_utc(3, 14, 30), _utc(3, 21)),
+    ]
+    end = sessions[-1][1]
+    # A later session shares the end's coordinate, as when the chart stops at a
+    # close and the schedule goes on.
+    later = (_utc(4, 14, 30), _utc(4, 21))
+    clock = TradingClock([*sessions, later], sessions[0][0], end)
+    points = [
+        (opening + timedelta(minutes=30 * i), float(100 + i))
+        for opening, _ in sessions
+        for i in range(13)
+    ] + [(end, 100.0)]
+    html = render_html(
+        {"AAPL": points},
+        (4, 1),
+        "4d",
+        time_axis="trading",
+        trading_clock=clock,
+        tz="America/New_York",
+    )
+    new_york = ZoneInfo("America/New_York")
+    extent = clock.position(clock.end, sentinel=True)
+
+    def check_ticks(page, lo: float, hi: float) -> list[str]:
+        """Wait for ticks spanning [lo, hi] and compare each label."""
+        page.wait_for_function(
+            """([lo, hi]) => {
+                const chart = document.querySelector('.js-plotly-plot');
+                const v = chart.layout.xaxis.tickvals;
+                return v && Math.abs(v[0] - lo) < 1 && Math.abs(v.at(-1) - hi) < 1;
+            }""",
+            arg=[lo, hi],
+        )
+        values, labels = page.evaluate(
+            """() => {
+                const axis = document.querySelector('.js-plotly-plot').layout.xaxis;
+                return [axis.tickvals, axis.ticktext];
+            }"""
+        )
+        for value, label in zip(values, labels, strict=True):
+            instant = clock.end if abs(value - extent) < 1 else clock.at(value)
+            shown = datetime.strptime(f"2026 {label[:12]}", "%Y %b %d %H:%M")
+            expected = instant.astimezone(new_york).replace(tzinfo=None)
+            assert abs(shown - expected) <= timedelta(minutes=1), (label, expected)
+        return labels
+
+    def visible_range(page) -> list[float]:
+        return page.evaluate(
+            "() => document.querySelector('.js-plotly-plot')._fullLayout.xaxis.range"
+        )
+
+    with sync_playwright() as playwright:
+        try:
+            browser = playwright.chromium.launch(headless=True)
+        except Error as exc:
+            if "Executable doesn" in str(exc):
+                pytest.skip("Run playwright install chromium --only-shell")
+            raise
+        # A browser zone far from the chart's must not leak into the labels.
+        page = browser.new_page(
+            viewport={"width": 1200, "height": 600}, timezone_id="Asia/Tokyo"
+        )
+        errors: list[str] = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.set_content(html)
+
+        labels = check_ticks(page, 0, extent)
+        assert labels[0] == "Oct 29 09:30"
+        # The end is a close and must not be labelled as a following open.
+        assert labels[-1] == "Nov 03 16:00"
+
+        # Zoom across the closed weekend and the clock change.
+        lo = clock.position(_utc(30, 18, month=10))
+        hi = clock.position(_utc(2, 16, 30))
+        page.evaluate(
+            """([lo, hi]) => {
+                const chart = document.querySelector('.js-plotly-plot');
+                return Plotly.relayout(chart, {'xaxis.range': [lo, hi]});
+            }""",
+            [lo, hi],
+        )
+        labels = check_ticks(page, lo, hi)
+        assert labels[0] == "Oct 30 14:00"
+        assert labels[-1] == "Nov 02 11:30"
+
+        # Zoom by dragging, then reset by double-clicking, as a reader would.
+        area = page.locator(".nsewdrag").first.bounding_box()
+        middle = area["y"] + area["height"] / 2
+        page.mouse.move(area["x"] + area["width"] * 0.25, middle)
+        page.mouse.down()
+        page.mouse.move(area["x"] + area["width"] * 0.75, middle, steps=10)
+        page.mouse.up()
+        page.wait_for_function(
+            """([lo, hi]) => {
+                const chart = document.querySelector('.js-plotly-plot');
+                const r = chart._fullLayout.xaxis.range;
+                return r[0] > lo + 1 && r[1] < hi - 1;
+            }""",
+            arg=[lo, hi],
+        )
+        check_ticks(page, *visible_range(page))
+
+        page.mouse.dblclick(area["x"] + area["width"] * 0.5, middle)
+        wide = len(check_ticks(page, 0, extent))
+
+        page.set_viewport_size({"width": 420, "height": 600})
+        page.wait_for_function(
+            """wide => document.querySelector('.js-plotly-plot')
+                .layout.xaxis.tickvals.length < wide""",
+            arg=wide,
+        )
+        check_ticks(page, 0, extent)
+        assert errors == []
+        browser.close()

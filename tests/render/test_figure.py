@@ -22,6 +22,50 @@ from tests.conftest import make_series
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
+def test_trading_axis_png_uses_compressed_coordinates_and_local_ticks(
+    monkeypatch,
+) -> None:
+    from termseries.trading_time import TradingClock
+
+    def t(s: str) -> datetime:
+        return datetime.fromisoformat(s).replace(tzinfo=timezone.utc)
+
+    clock = TradingClock(
+        [
+            (t("2026-11-25T09:00"), t("2026-11-26T01:00")),
+            (t("2026-11-27T09:00"), t("2026-11-28T01:00")),
+        ],
+        t("2026-11-25T10:00"),
+        t("2026-11-27T12:00"),
+    )
+    series = {"A": [(t("2026-11-25T10:00"), 1.0), (t("2026-11-27T10:00"), 2.0)]}
+    captured = {}
+    from termseries.render import figure as module
+
+    original = module._save_png
+
+    def inspect(fig, *args, **kwargs):
+        ax = fig.axes[0]
+        captured["x"] = list(ax.lines[0].get_xdata())
+        captured["ticks"] = [tick.get_text() for tick in ax.get_xticklabels()]
+        captured["xlabel"] = ax.get_xlabel()
+        return original(fig, *args, **kwargs)
+
+    monkeypatch.setattr(module, "_save_png", inspect)
+    png = module._render_png(
+        series,
+        (4, 1),
+        "5d",
+        time_axis="trading",
+        trading_clock=clock,
+        tz="America/New_York",
+    )
+    assert png.startswith(b"\x89PNG")
+    assert captured["x"] == [0, clock.position(t("2026-11-27T10:00"))]
+    assert any("Nov 27" in label for label in captured["ticks"])
+    assert "Trading time" in captured["xlabel"]
+
+
 class TestRenderPng:
     def test_calendar_dividers_use_daily_lines_for_week_views(self) -> None:
         start = datetime(2024, 1, 1, tzinfo=timezone.utc)

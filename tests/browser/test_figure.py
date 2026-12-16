@@ -11,7 +11,39 @@ import pytest
 from termseries.browser import build_figure
 from termseries.browser.figure import RIGHT_AXIS_MARGIN
 from termseries.gaps import apply_gaps
+from termseries.trading_time import TradingClock
 from tests.browser.support import DATA, START
+
+
+def test_trading_html_uses_numeric_axis_tick_installer() -> None:
+    pytest.importorskip("plotly")
+    from datetime import datetime, timezone
+
+    from termseries.browser.html import render_html
+    from termseries.trading_time import TradingClock
+
+    utc = timezone.utc
+    a = datetime(2026, 11, 25, 16, tzinfo=utc)
+    b = datetime(2026, 11, 27, 16, tzinfo=utc)
+    clock = TradingClock(
+        [
+            (a.replace(hour=9), a.replace(day=26, hour=1)),
+            (b.replace(hour=9), b.replace(day=28, hour=1)),
+        ],
+        a,
+        b,
+    )
+    html = render_html(
+        {"AAPL": [(a, 100.0), (b, 101.0)]},
+        (4, 1),
+        "2d",
+        time_axis="trading",
+        trading_clock=clock,
+    )
+    assert '"trading":true' in html
+    assert '"origin_offset":' in html
+    assert "if (meta.trading)" in html
+    assert "numericTradingTicks" in html
 
 
 @pytest.mark.parametrize("gaps,missing", [("connect", 0), ("show", 1), ("7h", 0)])
@@ -20,6 +52,41 @@ def test_gap_policy(gaps: str, missing: int) -> None:
     fig = build_figure(apply_gaps(DATA, gaps), (4, 1), "1d")
     assert list(fig.data[0].y).count(None) == missing
     assert fig.data[0].connectgaps is False
+
+
+def test_trading_axis_has_shared_numeric_coordinates_and_real_hover() -> None:
+    pytest.importorskip("plotly")
+    from datetime import datetime, timezone
+
+    def t(s: str) -> datetime:
+        return datetime.fromisoformat(s).replace(tzinfo=timezone.utc)
+
+    clock = TradingClock(
+        [
+            (t("2026-11-25T09:00"), t("2026-11-26T01:00")),
+            (t("2026-11-27T09:00"), t("2026-11-28T01:00")),
+        ],
+        t("2026-11-25T10:00"),
+        t("2026-11-27T12:00"),
+    )
+    series = {
+        "A": [(t("2026-11-25T10:00"), 1.0), (t("2026-11-27T10:00"), 2.0)],
+        "B": [(t("2026-11-25T10:00"), 3.0)],
+    }
+    figure = build_figure(
+        series,
+        (4, 1),
+        "5d",
+        time_axis="trading",
+        trading_clock=clock,
+        tz="America/New_York",
+    )
+    assert figure.layout.xaxis.type == "linear"
+    assert figure.data[0].x[0] == figure.data[1].x[0] == 0
+    assert figure.data[0].x[1] == clock.position(t("2026-11-27T10:00"))
+    assert len(figure.data[1].x) == 1
+    assert "Nov 27" in " ".join(figure.layout.xaxis.ticktext)
+    assert "2026-11-27 05:00:00" in figure.data[0].customdata[1]
 
 
 @pytest.mark.parametrize(
@@ -194,3 +261,18 @@ def test_right_axis_rejects_unit_free_modes() -> None:
     data = {"a": DATA["Sensor"], "b": DATA["Sensor"]}
     with pytest.raises(ValueError, match="requires mode absolute"):
         build_figure(data, (4, 1), "1d", mode="indexed", right=("b",))
+
+
+def test_dense_trace_marks_only_points_isolated_by_gaps() -> None:
+    from datetime import timedelta
+
+    pytest.importorskip("plotly")
+    values = [1.0] * 120
+    values[50] = values[52] = float("nan")
+    series = {"A": [(START + timedelta(minutes=i), v) for i, v in enumerate(values)]}
+    trace = build_figure(series, (4, 1), "1d").data[0]
+    assert trace.mode == "lines+markers"
+    assert [i for i, size in enumerate(trace.marker.size) if size] == [51]
+
+    unbroken = {"A": [(stamp, 1.0) for stamp, _ in series["A"]]}
+    assert build_figure(unbroken, (4, 1), "1d").data[0].mode == "lines"

@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Added `yahoo --extended-hours` to include pre-market and after-hours prices in intraday charts, on either time axis.
+- Plotly charts now mark single points between two gaps in series with more than 100 points; they were previously invisible.
+- Added `yahoo --time-axis trading` for one-shot Yahoo US equity and ETF intraday charts, compressing verified closed-market spans while keeping real timestamps. It adds a `holidays` dependency, used to check Yahoo's trading days and hours.
 - Added `--right SERIES` and `--right-unit` to draw series against a second y-axis on the right with its own unit label, in PNG and Plotly charts (absolute, log, cumulative and delta modes).
 - Added `termseries --floating` for Rex charts, `--new-pane` for additional floating windows and `termseries pane toggle` to hide or restore the latest one.
 - Added HERDR chart splits and process checks to prevent stale Rex and HERDR pane IDs from routing charts to another session.

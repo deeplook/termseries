@@ -6,6 +6,7 @@ from datetime import timedelta
 from statistics import median
 
 from termseries.period import parse_period
+from termseries.trading_time import TradingClock
 from termseries.types import TimeSeries
 
 
@@ -13,6 +14,7 @@ def insert_gaps(
     series: TimeSeries,
     threshold: float = 1.5,
     max_gap: timedelta | None = None,
+    clock: TradingClock | None = None,
 ) -> TimeSeries:
     """Detect temporal gaps and insert NaN sentinels to break plot lines.
 
@@ -26,6 +28,9 @@ def insert_gaps(
     max_gap : timedelta | None
         If given, only gaps **exceeding** this duration receive a NaN
         sentinel.  Gaps at or below *max_gap* are left connected.
+    clock : TradingClock | None
+        If given, measure every interval in trading time, so that closed-market
+        spans neither count as gaps nor lengthen them.
 
     Returns
     -------
@@ -35,10 +40,10 @@ def insert_gaps(
     if len(series) < 3:
         return list(series)
 
-    intervals = [
-        (series[i + 1][0] - series[i][0]).total_seconds()
-        for i in range(len(series) - 1)
+    positions = [
+        clock.position(stamp) if clock else stamp.timestamp() for stamp, _ in series
     ]
+    intervals = [b - a for a, b in zip(positions, positions[1:], strict=False)]
     # Zero-length intervals (duplicate/repeated timestamps) aren't a
     # meaningful sampling cadence; exclude them so they don't collapse the
     # median and mask a genuine gap elsewhere in the same series.
@@ -53,12 +58,15 @@ def insert_gaps(
     for i in range(1, len(series)):
         dt_prev, _ = series[i - 1]
         dt_cur, _ = series[i]
-        interval_secs = (dt_cur - dt_prev).total_seconds()
+        interval_secs = intervals[i - 1]
 
         if interval_secs > gap_threshold_secs and (
-            max_gap is None or (dt_cur - dt_prev) > max_gap
+            max_gap is None or interval_secs > max_gap.total_seconds()
         ):
-            midpoint = dt_prev + (dt_cur - dt_prev) / 2
+            if clock:
+                midpoint = clock.at((positions[i - 1] + positions[i]) / 2)
+            else:
+                midpoint = dt_prev + (dt_cur - dt_prev) / 2
             result.append((midpoint, float("nan")))
 
         result.append(series[i])
@@ -66,9 +74,14 @@ def insert_gaps(
     return result
 
 
-def apply_gaps(data: dict[str, TimeSeries], gaps: str) -> dict[str, TimeSeries]:
+def apply_gaps(
+    data: dict[str, TimeSeries], gaps: str, clock: TradingClock | None = None
+) -> dict[str, TimeSeries]:
     """Apply gap processing to all series based on a ``--gaps`` value."""
     if gaps == "connect":
         return data
     max_gap = None if gaps == "show" else parse_period(gaps)
-    return {name: insert_gaps(series, max_gap=max_gap) for name, series in data.items()}
+    return {
+        name: insert_gaps(series, max_gap=max_gap, clock=clock)
+        for name, series in data.items()
+    }

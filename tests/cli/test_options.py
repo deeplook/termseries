@@ -86,6 +86,196 @@ class TestThemeResolution:
         assert captured.get("theme") == "dark"
 
 
+def test_trading_axis_option_rejects_non_yahoo_and_synthetic_modes() -> None:
+    from typer.testing import CliRunner
+
+    from termseries.cli.app import app
+
+    runner = CliRunner()
+    non_yahoo = runner.invoke(
+        app, ["--no-config", "--dry-run", "csv", "--time-axis", "trading", "unused.csv"]
+    )
+    assert non_yahoo.exit_code != 0
+    assert "No such option" in non_yahoo.output
+    synthetic = runner.invoke(
+        app,
+        [
+            "--no-config",
+            "--mode",
+            "relative",
+            "--dry-run",
+            "yahoo",
+            "--time-axis",
+            "trading",
+            "AAPL",
+            "MSFT",
+        ],
+    )
+    assert synthetic.exit_code != 0
+    assert "mode" in synthetic.output.lower()
+    default = runner.invoke(app, ["--no-config", "--dry-run", "yahoo", "AAPL"])
+    assert default.exit_code == 0
+
+
+def test_trading_axis_cli_creates_png_from_yahoo_sessions(
+    tmp_path, monkeypatch
+) -> None:
+    from datetime import datetime, timezone
+
+    from typer.testing import CliRunner
+
+    import termseries.yahoo as yahoo_module
+    from termseries.cli.app import app
+    from termseries.yahoo import YahooChart
+
+    def t(s: str) -> datetime:
+        return datetime.fromisoformat(s).replace(tzinfo=timezone.utc)
+
+    def fake_chart(ticker, period, interval, **kwargs):
+        def period_at(start, end):
+            return [
+                {"start": int(t(start).timestamp()), "end": int(t(end).timestamp())}
+            ]
+
+        meta = {
+            "instrumentType": "EQUITY",
+            "exchangeName": "NMS",
+            "exchangeTimezoneName": "America/New_York",
+            "tradingPeriods": {
+                "pre": [
+                    period_at("2026-11-25T09:00", "2026-11-25T14:30"),
+                    period_at("2026-11-27T09:00", "2026-11-27T14:30"),
+                ],
+                "regular": [
+                    period_at("2026-11-25T14:30", "2026-11-25T21:00"),
+                    period_at("2026-11-27T14:30", "2026-11-27T18:00"),
+                ],
+                "post": [
+                    period_at("2026-11-25T21:00", "2026-11-26T01:00"),
+                    period_at("2026-11-27T18:00", "2026-11-28T01:00"),
+                ],
+            },
+        }
+        return YahooChart(
+            [(t("2026-11-25T16:00"), 100.0), (t("2026-11-27T16:00"), 101.0)], meta
+        )
+
+    monkeypatch.setattr(yahoo_module, "_fetch_chart", fake_chart)
+    kwargs_seen = {}
+    from termseries import cli as cli_module
+
+    original_render = cli_module._render_png
+
+    def inspect_render(*args, **kwargs):
+        kwargs_seen.update(kwargs)
+        return original_render(*args, **kwargs)
+
+    monkeypatch.setattr(cli_module, "_render_png", inspect_render)
+    destination = tmp_path / "chart.png"
+    result = CliRunner().invoke(
+        app,
+        [
+            "--no-config",
+            "--output",
+            str(destination),
+            "yahoo",
+            "--time-axis",
+            "trading",
+            "--last",
+            "1mo",
+            "--interval",
+            "5m",
+            "AAPL",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert destination.read_bytes().startswith(b"\x89PNG")
+    assert kwargs_seen["time_axis"] == "trading"
+    assert kwargs_seen["trading_clock"] is not None
+
+
+def test_trading_axis_cli_rejects_missing_historical_day(tmp_path, monkeypatch) -> None:
+    from datetime import datetime, timezone
+
+    from typer.testing import CliRunner
+
+    import termseries.yahoo as yahoo_module
+    from termseries.cli.app import app
+    from termseries.yahoo import YahooChart
+
+    def t(s):
+        return datetime.fromisoformat(s).replace(tzinfo=timezone.utc)
+
+    def fake_chart(*args, **kwargs):
+        def segment(start, end):
+            return [
+                {"start": int(t(start).timestamp()), "end": int(t(end).timestamp())}
+            ]
+
+        meta = {
+            "instrumentType": "EQUITY",
+            "exchangeName": "NMS",
+            "exchangeTimezoneName": "America/New_York",
+            "tradingPeriods": {
+                "pre": [
+                    segment("2026-11-25T09:00", "2026-11-25T14:30"),
+                    segment("2026-11-30T09:00", "2026-11-30T14:30"),
+                ],
+                "regular": [
+                    segment("2026-11-25T14:30", "2026-11-25T21:00"),
+                    segment("2026-11-30T14:30", "2026-11-30T21:00"),
+                ],
+                "post": [
+                    segment("2026-11-25T21:00", "2026-11-26T01:00"),
+                    segment("2026-11-30T21:00", "2026-12-01T01:00"),
+                ],
+            },
+        }
+        return YahooChart(
+            [(t("2026-11-25T16:00"), 100.0), (t("2026-11-30T16:00"), 101.0)], meta
+        )
+
+    monkeypatch.setattr(yahoo_module, "_fetch_chart", fake_chart)
+    target = tmp_path / "bad.png"
+    result = CliRunner().invoke(
+        app,
+        [
+            "--no-config",
+            "--output",
+            str(target),
+            "yahoo",
+            "--time-axis",
+            "trading",
+            "--last",
+            "1mo",
+            "--interval",
+            "5m",
+            "AAPL",
+        ],
+    )
+    assert result.exit_code != 0
+    assert "incomplete" in result.output.lower()
+    assert not target.exists()
+
+
+def test_trading_axis_rejects_live_and_gap_paths() -> None:
+    pytest.importorskip("plotly")
+    from typer.testing import CliRunner
+
+    from termseries.cli.app import app
+
+    for flags in (
+        ["--interactive"],
+        ["--backend", "plotly", "--serve"],
+        ["--backend", "plotly", "--controls"],
+    ):
+        result = CliRunner().invoke(
+            app, ["--no-config", *flags, "yahoo", "--time-axis", "trading", "AAPL"]
+        )
+        assert result.exit_code != 0, flags
+        assert "trading" in result.output.lower(), (flags, result.output)
+
+
 class TestTitleOption:
     def test_default_omits_title_kwarg(self) -> None:
         """No --title given: _render_png isn't passed a title override."""

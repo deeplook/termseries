@@ -145,6 +145,8 @@ repository itself, start with [AGENTS.md](AGENTS.md).
 - Five sources: Yahoo Finance, Polymarket, Home Assistant, Obsidian and CSV.
 - Absolute, indexed, log, drawdown, returns, relative, cumulative, delta, seasonal, ridge, event-aligned and rank charts.
 - Missing-interval line breaks, step styles, timezone display and flexible time ranges.
+- Yahoo US stock intraday charts with pre-market and after-hours prices, and a
+  [trading-time axis](docs/sources/yahoo.md#trading-time-intraday-axis) that skips closed hours.
 - Inline terminal graphics, PNG files and a Textual UI with reload controls.
 - Optional interactive HTML, embeddable fragments and direct Python rendering.
 
@@ -181,6 +183,11 @@ source subcommands are supported):
 ```sh
 termseries --backend plotly --serve --port 8765 --open yahoo MSFT AAPL --last 2y
 ```
+
+The trading-time axis takes its session times from Yahoo and checks them against
+the NYSE calendar in [`holidays`](https://pypi.org/project/holidays/). We use it
+instead of `exchange-calendars` to avoid installing pandas; see
+[why](docs/sources/yahoo.md#calendar-check).
 
 ## Documentation
 

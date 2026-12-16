@@ -49,6 +49,11 @@ class YahooInterval(str, Enum):
     d1 = "1d"
 
 
+class TimeAxis(str, Enum):
+    calendar = "calendar"
+    trading = "trading"
+
+
 class PolymarketInterval(str, Enum):
     auto = "auto"
     max = "max"

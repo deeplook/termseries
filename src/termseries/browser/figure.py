@@ -5,12 +5,13 @@ from __future__ import annotations
 import math
 from datetime import datetime, timezone
 from html import escape
-from typing import Any
+from typing import Any, cast
 
 from termseries.browser.modes import aligned_figure, rank_figure, ridge_figure
 from termseries.chart import prepare_chart, validate_data
 from termseries.period import resolve_tz
 from termseries.seasonal import SECONDS_PER_WEEK, parse_cycle
+from termseries.trading_time import TradingClock
 from termseries.types import TimeSeries
 
 # Room right of the plot for the second axis (labels, title) and a legend beside it.
@@ -26,6 +27,26 @@ def require_plotly() -> Any:
             "Install the browser extra: pip install 'termseries[browser]'"
         ) from exc
     return go
+
+
+def _clock_meta(clock: TradingClock) -> dict[str, Any]:
+    """What the tick script needs to invert trading coordinates on zoom."""
+    return {
+        "session_start": clock.start.isoformat(),
+        "session_end": clock.end.isoformat(),
+        "origin_offset": clock.origin_offset,
+        "extent": clock.position(clock.end, sentinel=True),
+        "closed": [[a.isoformat(), b.isoformat()] for a, b in clock.closed],
+    }
+
+
+def _lone_points(values: list[float]) -> list[bool]:
+    """Flag finite values with no finite neighbor, which no line would show."""
+    finite = [False, *map(math.isfinite, values), False]
+    return [
+        here and not before and not after
+        for before, here, after in zip(finite, finite[1:], finite[2:], strict=False)
+    ]
 
 
 def build_figure(
@@ -53,6 +74,8 @@ def build_figure(
     ridge_layout: str = "stacked",
     right: tuple[str, ...] = (),
     right_unit: str | None = None,
+    time_axis: str = "calendar",
+    trading_clock: Any | None = None,
 ) -> Any:
     """Build a figure without network I/O; inputs already have gap/cycle processing.
 
@@ -60,6 +83,13 @@ def build_figure(
     with *right_unit* (default: *value_unit*); see :func:`prepare_chart`.
     """
     go = require_plotly()
+    if time_axis not in ("calendar", "trading"):
+        raise ValueError("Time axis must be calendar or trading.")
+    if time_axis == "trading" and (
+        trading_clock is None
+        or mode in ("relative", "seasonal", "ridge", "rank", "aligned")
+    ):
+        raise ValueError("Verified sessions and a supported mode are required.")
     validate_data(series)
     if tz == "local":
         from tzlocal import get_localzone_name
@@ -100,6 +130,8 @@ def build_figure(
             value_unit,
         )
     layout["title"] = {"text": layout["title"]}
+    if time_axis == "trading":
+        assert trading_clock is not None
     spec = prepare_chart(
         series,
         mode,
@@ -130,16 +162,28 @@ def build_figure(
             hover = [
                 escape(dt.astimezone(target_tz).strftime("%b %d %H:%M")) for dt in xs
             ]
+        if time_axis == "trading":
+            clock = cast(TradingClock, trading_clock)
+            trace_x: list[float] | list[str] = [
+                clock.position(dt, sentinel=not math.isfinite(v)) for dt, v in points
+            ]
+        else:
+            trace_x = [
+                dt.astimezone(timezone.utc).isoformat().replace("+00:00", "")
+                for dt in xs
+            ]
+        # Dense traces drop markers, which would hide a point between two gaps.
+        lone = _lone_points(ys) if len(xs) > 100 else []
         fig.add_trace(
             go.Scatter(
-                x=[
-                    dt.astimezone(timezone.utc).isoformat().replace("+00:00", "")
-                    for dt in xs
-                ],
+                x=trace_x,
                 y=[v if math.isfinite(v) else None for v in ys],
                 name=escape(f"{name} (right)" if name in spec.right else name),
                 yaxis="y2" if name in spec.right else "y",
-                mode="lines+markers" if len(xs) <= 100 else "lines",
+                mode="lines+markers" if len(xs) <= 100 or any(lone) else "lines",
+                marker={"size": [6 if alone else 0 for alone in lone]}
+                if any(lone)
+                else {},
                 connectgaps=False,
                 line={
                     "shape": {
@@ -155,6 +199,10 @@ def build_figure(
             )
         )
     cycle_spec = parse_cycle(cycle) if mode == "seasonal" and cycle else None
+    trading_ticks = None
+    if time_axis == "trading":
+        assert trading_clock is not None
+        trading_ticks = trading_clock.ticks(8, target_tz)
     if spec.right:
         layout["yaxis2"] = {
             "type": spec.scale,
@@ -176,10 +224,22 @@ def build_figure(
             "t": 65,
             "b": 65,
         },
-        xaxis={"type": "date", "title": escape(spec.xlabel)},
+        xaxis=(
+            {
+                "type": "linear",
+                "title": f"Trading time ({escape(tz)})",
+                "tickmode": "array",
+                "tickvals": trading_ticks[0],
+                "ticktext": trading_ticks[1],
+            }
+            if trading_ticks is not None
+            else {"type": "date", "title": escape(spec.xlabel)}
+        ),
         yaxis={"type": spec.scale, "title": escape(spec.ylabel)},
         meta={
             "timezone": tz,
+            "trading": time_axis == "trading",
+            **(_clock_meta(trading_clock) if trading_clock else {}),
             "seasonal": mode == "seasonal",
             "cycle": cycle,
             "weekly": cycle_spec is not None
@@ -189,10 +249,16 @@ def build_figure(
         },
     )
     if xlim:
-        fig.update_xaxes(
-            range=[
-                dt.astimezone(timezone.utc).isoformat().replace("+00:00", "")
-                for dt in xlim
-            ]
-        )
+        if time_axis == "trading":
+            assert trading_clock is not None
+            fig.update_xaxes(
+                range=[trading_clock.position(dt, sentinel=True) for dt in xlim]
+            )
+        else:
+            fig.update_xaxes(
+                range=[
+                    dt.astimezone(timezone.utc).isoformat().replace("+00:00", "")
+                    for dt in xlim
+                ]
+            )
     return fig

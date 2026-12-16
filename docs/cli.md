@@ -58,6 +58,9 @@ support in the installed version. They do not probe the current terminal.
 | `--protocol` | PNG inline protocol: `auto`, `kitty`, `iterm2`, or `sixel` |
 | `--version` | Print the installed version and exit |
 
+Yahoo intraday charts also accept `yahoo --extended-hours` and
+`yahoo --time-axis trading`; see [extended hours and trading time](sources/yahoo.md#extended-hours).
+
 Source references: [Yahoo](sources/yahoo.md), [Polymarket](sources/polymarket.md),
 [CSV](sources/csv.md), [Home Assistant](sources/hass.md), and
 [Obsidian](sources/obsidian.md). See [Time ranges](time-ranges.md) for the shared

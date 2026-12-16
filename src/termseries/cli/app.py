@@ -55,6 +55,8 @@ app.command(
         _example("yahoo", "TSLA AAPL MSFT --last 1mo"),
         _example("yahoo", "--last 1y TSLA AAPL", options="--mode indexed"),
         _example("yahoo", "TSLA --interval 1d --last max"),
+        _example("yahoo", "AAPL --extended-hours --last 2d --interval 5m"),
+        _example("yahoo", "AAPL --time-axis trading --last 5d --interval 15m"),
     )
 )(yahoo)
 app.command(

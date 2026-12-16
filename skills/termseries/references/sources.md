@@ -24,3 +24,29 @@ termseries --no-config --dry-run hass sensor.temperature --last 7d
 
 Replace `example-market` with the user's slug before fetching. Never copy a
 token into the command line or treat a successful preview as a live check.
+
+## Yahoo extended hours and trading time
+
+Yahoo charts show regular-session prices and calendar time by default. Both
+options below go after `yahoo`. If `termseries yahoo -h` does not list them,
+the installed version is too old.
+
+- `--extended-hours` adds pre-market and after-hours prices. Use it when the
+  user asks for them. It needs an intraday interval.
+- `--time-axis trading` removes nights, weekends and holidays. Use it when the
+  user wants sessions side by side. It needs US stocks or ETFs, `--last`, an
+  intraday `--interval` and a one-shot PNG or standalone HTML. It does not work
+  with `--interactive`, `--serve`, `--controls`, `--reload`, or the relative,
+  seasonal, ridge, rank and aligned modes.
+
+```sh
+termseries --no-config --dry-run yahoo --extended-hours --last 2d --interval 5m AAPL
+termseries --no-config --dry-run --tz America/New_York yahoo --time-axis trading --last 5d --interval 15m AAPL
+```
+
+Times are shown in UTC unless the global `--tz` is set. While the market is
+open, the last intraday value is an unfinished bar, so report it as such. Lines
+connect across missing bars; the global `--gaps show` breaks them.
+
+If a trading-time chart is refused, report the reason. Ask before falling back
+to the calendar axis.

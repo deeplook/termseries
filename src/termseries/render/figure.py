@@ -63,6 +63,8 @@ def _render_png(
     show_legend: bool = True,
     right: tuple[str, ...] = (),
     right_unit: str | None = None,
+    time_axis: str = "calendar",
+    trading_clock: Any | None = None,
 ) -> bytes:
     """Render a time-series chart and return PNG bytes.
 
@@ -96,6 +98,13 @@ def _render_png(
     """
     # Resolve target timezone for x-axis display
     target_tz = resolve_tz(tz)
+    if time_axis not in ("calendar", "trading"):
+        raise ValueError("Time axis must be calendar or trading.")
+    if time_axis == "trading" and (
+        trading_clock is None
+        or mode in ("relative", "seasonal", "ridge", "rank", "aligned")
+    ):
+        raise ValueError("Verified sessions and a supported mode are required.")
 
     names = list(series.keys())
     validate_data(series)
@@ -193,6 +202,12 @@ def _render_png(
         lines: list[Any] = []
         for index, (name, points) in enumerate(spec.series.items()):
             xs = [dt for dt, _ in points]
+            if time_axis == "trading":
+                assert trading_clock is not None
+                xs = [
+                    trading_clock.position(dt, sentinel=not math.isfinite(value))
+                    for dt, value in points
+                ]
             ys = [v for _, v in points]
             label = (
                 f"{display_names[names[0]]}/{display_names[names[1]]}"
@@ -219,7 +234,19 @@ def _render_png(
             ax_right.set_ylabel(spec.right_ylabel or "")
             ax_right.grid(False)
 
-        format_time_axis(ax, xlim, target_tz, mode, cycle)
+        if time_axis == "trading":
+            assert trading_clock is not None
+            ax.set_xticks(*trading_clock.ticks(8, target_tz))
+            left, right_edge = (
+                (trading_clock.position(dt, sentinel=True) for dt in xlim)
+                if xlim
+                else (0, trading_clock.position(trading_clock.end, sentinel=True))
+            )
+            # A single observation has no extent to set as limits.
+            if right_edge > left:
+                ax.set_xlim(left, right_edge)
+        else:
+            format_time_axis(ax, xlim, target_tz, mode, cycle)
         is_stock = value_unit == "USD"
         title_labels = {
             "absolute": "Close" if is_stock else "",
@@ -246,7 +273,7 @@ def _render_png(
                 ax.set_title(f"{prefix} ({period_label}): {names_str}")
             else:
                 ax.set_title(f"{names_str} ({period_label})")
-        ax.set_xlabel(spec.xlabel)
+        ax.set_xlabel(f"Trading time ({tz})" if time_axis == "trading" else spec.xlabel)
         ax.set_ylabel(spec.ylabel)
         legend: Any = None
         if show_legend:

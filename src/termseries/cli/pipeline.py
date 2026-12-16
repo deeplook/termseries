@@ -13,6 +13,7 @@ import typer
 from termseries.cli.automation import check_paths, preview, write_metadata
 from termseries.cli.config import CliConfig, get_config
 from termseries.cli.diagnostics import _debug_echo
+from termseries.gaps import apply_gaps
 from termseries.period import TUI_PERIOD_CHOICES, resolve_tz
 from termseries.seasonal import prepare_seasonal
 from termseries.terminal import _png_dimensions
@@ -38,6 +39,7 @@ def _run_source(
     time_range: tuple[datetime | None, datetime | None] | None = None,
     first_period: str | None = None,
     period_label: str | None = None,
+    trading_sessions: dict[str, list[tuple[datetime, datetime]]] | None = None,
 ) -> None:
     """Run the shared fetch -> gaps -> render -> output pipeline for a source.
 
@@ -129,7 +131,15 @@ def _run_source(
         typer.echo(fetching_message, err=True)
     try:
         data = fetch_fn(items, period)
-        data, limits = filtered_data(data, time_range, first_period, opts.gaps)
+        # Trading time measures gaps on its own axis, which needs the clock first.
+        gaps = opts.gaps if trading_sessions is None else "connect"
+        data, limits = filtered_data(data, time_range, first_period, gaps)
+        clock = None
+        if trading_sessions is not None:
+            from termseries.trading_time import clock_for_series, common_sessions
+
+            clock = clock_for_series(data, common_sessions(trading_sessions), limits)
+            data = apply_gaps(data, opts.gaps, clock)
         _render_once(
             data,
             opts,
@@ -139,6 +149,7 @@ def _run_source(
             interval_label,
             xlim_fn,
             labels_fn,
+            clock,
         )
     except (RuntimeError, ValueError, OSError) as exc:
         if automation.json_errors:
@@ -156,6 +167,7 @@ def _render_once(
     interval_label: str | None,
     xlim_fn: Callable[[dict[str, TimeSeries]], Any] | None,
     labels_fn: Callable[[dict[str, TimeSeries]], list[str]] | None,
+    trading_clock: Any | None = None,
 ) -> None:
     notices: list[str] = []
     cycle_count = None
@@ -184,6 +196,9 @@ def _render_once(
         "theme": opts.theme,
         "show_legend": opts.legend,
     }
+    if trading_clock is not None:
+        render_kwargs["time_axis"] = "trading"
+        render_kwargs["trading_clock"] = trading_clock
     if opts.browser.controls:
         render_kwargs["cycle"] = opts.chart.cycle
     if opts.chart.mode == Mode.rank:
