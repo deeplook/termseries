@@ -212,7 +212,7 @@ automatic output saves a PNG.
 `termseries info` shows both environment hints and query results. A terminal
 multiplexer may suppress replies even when it can display images. If you have
 verified that Kitty graphics work in that terminal, you can bypass detection
-for all three demo charts.
+for all four demo charts.
 
 ```sh
 termseries --output inline --protocol kitty demo

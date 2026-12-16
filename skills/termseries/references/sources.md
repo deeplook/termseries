@@ -25,6 +25,18 @@ termseries --no-config --dry-run hass sensor.temperature --last 7d
 Replace `example-market` with the user's slug before fetching. Never copy a
 token into the command line or treat a successful preview as a live check.
 
+## Yahoo intraday limits
+
+Yahoo serves 1m data 8 days at a time, 5m to 30m data for the last 60 days and
+60m data for the last 730 days. A `--to` in the past makes `auto` pick daily
+bars, so pass `--interval` when the user wants intraday data. If the requested
+dates exceed a limit, say so and ask before choosing a coarser interval or
+different dates.
+
+```sh
+termseries --no-config --dry-run yahoo --from 7d --to 2d --interval 15m AAPL
+```
+
 ## Yahoo extended hours and trading time
 
 Yahoo charts show regular-session prices and calendar time by default. Both
@@ -34,8 +46,8 @@ the installed version is too old.
 - `--extended-hours` adds pre-market and after-hours prices. Use it when the
   user asks for them. It needs an intraday interval.
 - `--time-axis trading` removes nights, weekends and holidays. Use it when the
-  user wants sessions side by side. It needs US stocks or ETFs, `--last`, an
-  intraday `--interval` and a one-shot PNG or standalone HTML. It does not work
+  user wants sessions side by side. It needs US stocks or ETFs, `--last` or
+  `--from` (with optional `--to`), an intraday `--interval` and a one-shot PNG or standalone HTML. It does not work
   with `--interactive`, `--serve`, `--controls`, `--reload`, or the relative,
   seasonal, ridge, rank and aligned modes.
 

@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from termseries.gaps import apply_gaps
-from termseries.period import parse_period
+from termseries.period import open_window, parse_period, past_window
 from termseries.types import TimeSeries
 
 TimeRange = tuple[datetime | None, datetime | None]
@@ -55,5 +55,7 @@ def fetch_window(bounds: TimeRange, now: datetime) -> str:
     """Use a rolling window for recent dates to avoid coarse max-history bars."""
     start, end = bounds
     if start is not None and (end is None or end >= now):
-        return f"{max((now - start).days + 2, 1)}d"
+        return open_window(start, now)
+    if end is not None and end < now:
+        return past_window(start, end)
     return "max"

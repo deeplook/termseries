@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from textual.widgets import Input, Select
 
+from termseries.period import parse_period, past_window_bounds
 from termseries.tui.app import _CUSTOM, _FROM_TO
 from tests.conftest import make_series
 from tests.tui.support import (
@@ -197,7 +198,10 @@ class TestFromToSelect:
         # "__from_to__" sentinel -- that would pass the sentinel straight
         # through to fetch_fn as if it were a period string.
         assert _FROM_TO not in fetched_periods
-        assert captured["fetch_period"] == "max"
+        assert past_window_bounds(str(captured["fetch_period"])) == (
+            datetime(2024, 5, 1, tzinfo=timezone.utc),
+            datetime(2024, 6, 30, 23, 59, 59, tzinfo=timezone.utc),
+        )
         assert captured["series"] == {"TSLA": [data["TSLA"][1]]}
         assert captured["xlim"] == (
             datetime(2024, 5, 1, tzinfo=timezone.utc),
@@ -343,4 +347,4 @@ class TestInitialRange:
 
         assert fetched_periods
         assert fetched_periods[0] != "max"
-        assert fetched_periods[0].endswith("d")
+        assert parse_period(fetched_periods[0]) is not None

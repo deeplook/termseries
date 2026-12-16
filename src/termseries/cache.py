@@ -36,6 +36,9 @@ class ObservationCache:
                         continue
                     if old_period in {"max", "auto"}:
                         continue
+                    # A window with an exact start may hold less than its length.
+                    if "@" in old_period:
+                        continue
                     if not (period[0].isdigit() and old_period[0].isdigit()):
                         continue
                     old_span, span = parse_period(old_period), parse_period(period)

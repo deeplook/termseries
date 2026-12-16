@@ -38,7 +38,7 @@ def yahoo(
         typer.Option(
             help=(
                 "Calendar time, or trading time: removes closed US market hours "
-                "(US stocks and ETFs; needs --last and an intraday --interval)"
+                "(US stocks and ETFs; needs an intraday --interval and no --first)"
             )
         ),
     ] = TimeAxis.calendar,
@@ -79,12 +79,13 @@ def yahoo(
         raise typer.BadParameter(
             "This chart mode does not support --time-axis trading."
         )
-    if trading and (from_ or to or first):
-        # Date ranges are fetched as range=max, which Yahoo serves without
-        # intraday bars or a session schedule.
+    if trading and first:
         raise typer.BadParameter(
-            "--time-axis trading supports --last only, not --from, --to or --first."
+            "--time-axis trading does not support --first: Yahoo has no intraday "
+            "history from a ticker's first day."
         )
+    if trading and to and not from_:
+        raise typer.BadParameter("--time-axis trading needs --from with --to.")
     if trading and resolved == "1d":
         raise typer.BadParameter(
             "--time-axis trading needs an intraday --interval, such as 5m or 60m."

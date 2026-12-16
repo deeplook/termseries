@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from termseries.period import past_window_bounds
 from termseries.window import fetch_window, filtered_data
 
 NOW = datetime(2026, 1, 7, tzinfo=timezone.utc)
@@ -13,9 +14,15 @@ DAY = timedelta(days=1)
 
 def test_fetch_window_recomputed_on_reload():
     bounds = (NOW - DAY, None)
-    assert fetch_window(bounds, NOW) == "3d"
-    assert fetch_window(bounds, NOW + DAY) == "4d"
-    assert fetch_window((NOW - DAY, NOW), NOW + DAY) == "max"
+    assert fetch_window(bounds, NOW) == f"3d@{int((NOW - DAY).timestamp())}"
+    assert fetch_window(bounds, NOW + DAY) == f"4d@{int((NOW - DAY).timestamp())}"
+    window = fetch_window((NOW - DAY, NOW), NOW + DAY)
+    assert past_window_bounds(window) == (NOW - DAY, NOW)
+    open_start = fetch_window((None, NOW), NOW + DAY)
+    assert past_window_bounds(open_start) == (
+        datetime(1900, 1, 1, tzinfo=timezone.utc),
+        NOW,
+    )
     assert fetch_window((None, NOW), NOW) == "max"
 
 

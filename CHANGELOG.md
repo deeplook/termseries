@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `termseries demo` draws a fourth chart with extended hours on the trading-time axis.
 - Added `yahoo --extended-hours` to include pre-market and after-hours prices in intraday charts, on either time axis.
 - Plotly charts now mark single points between two gaps in series with more than 100 points; they were previously invisible.
 - Added `yahoo --time-axis trading` for one-shot Yahoo US equity and ETF intraday charts, compressing verified closed-market spans while keeping real timestamps. It adds a `holidays` dependency, used to check Yahoo's trading days and hours.
@@ -36,6 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Separated viewer markup, styles and scripts while keeping offline HTML exports self-contained.
 
 ### Fixed
+- `yahoo --last max` and `--first` now return daily bars over the whole history instead of quarterly ones.
+- `yahoo --from`/`--to` ranges ending in the past, and periods over 10 years, now return the requested interval instead of quarterly bars. Yahoo's intraday history limits are reported.
+- Intraday `yahoo` periods over 30 days (5m to 30m) or 5 days (1m) no longer fail when the dates are within Yahoo's history limits, including an open-ended `--from` close to a limit.
+- `yahoo --time-axis trading` accepts `--from` and `--to` as well as `--last`.
 - The Plotly legend no longer covers the second y-axis's labels and title; with `--right` it sits in the margin beside the axis.
 - Successful pane displays no longer leave randomly named PNGs in the working directory. Failed displays still save a fallback PNG.
 - Fitted charts now check the pane size before first display so a split that changes during rendering no longer stretches the initial image.

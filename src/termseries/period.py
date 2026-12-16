@@ -9,7 +9,12 @@ from zoneinfo import ZoneInfo
 
 from termseries.types import TimeSeries
 
-_PERIOD_RE = re.compile(r"^(\d+)(mo|[mhdwy])$")
+# The optional "@<epoch>" suffix is added by open_window.
+_PERIOD_RE = re.compile(r"^(\d+)(mo|[mhdwy])(?:@(-?\d+))?$")
+_PAST_WINDOW = "@window:"
+_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
+# Earlier than any listing a source has prices for.
+HISTORY_START = datetime(1900, 1, 1, tzinfo=timezone.utc)
 
 _UNIT_TO_TIMEDELTA: dict[str, timedelta] = {
     "m": timedelta(minutes=1),
@@ -123,6 +128,46 @@ def parse_time_bound(
     return parsed.astimezone(timezone.utc)
 
 
+def past_window(start: datetime | None, end: datetime) -> str:
+    """Name the fetch period of a window that ended in the past.
+
+    The dates are part of the name, so each window is fetched and cached on its
+    own. ``parse_period`` treats it like ``"max"``, which is what sources
+    without date-range requests need. A missing *start* means all history.
+    """
+    first = int((start or HISTORY_START).timestamp())
+    return f"{_PAST_WINDOW}{first}:{int(end.timestamp())}"
+
+
+def past_window_bounds(period: str) -> tuple[datetime, datetime] | None:
+    """Return the dates named by a :func:`past_window` period, else ``None``."""
+    if not period.startswith(_PAST_WINDOW):
+        return None
+    start, end = (
+        _EPOCH + timedelta(seconds=int(stamp))
+        for stamp in period.removeprefix(_PAST_WINDOW).split(":")
+    )
+    return start, end
+
+
+def open_window(start: datetime, now: datetime) -> str:
+    """Name the fetch period of a window that runs from *start* up to now.
+
+    The length is a whole number of days with room to spare, so any source can
+    fetch it. The suffix keeps the exact start for sources that request dates,
+    where the spare days could exceed a history limit.
+    """
+    return f"{max((now - start).days + 2, 1)}d@{int(start.timestamp())}"
+
+
+def open_window_start(period: str) -> datetime | None:
+    """Return the exact start named by an :func:`open_window` period."""
+    match = _PERIOD_RE.match(period)
+    if not match or match.group(3) is None:
+        return None
+    return _EPOCH + timedelta(seconds=int(match.group(3)))
+
+
 def resolve_tz(tz: str) -> tzinfo | None:
     """Resolve a ``--tz`` CLI value to a ``tzinfo``.
 
@@ -214,7 +259,7 @@ def parse_period(value: str, *, tz: tzinfo | None = timezone.utc) -> timedelta |
     *tz* controls which timezone to-date periods (ytd/mtd/wtd/dtd/htd)
     anchor their calendar boundary in (default UTC).
     """
-    if value in ("max", "auto"):
+    if value in ("max", "auto") or value.startswith(_PAST_WINDOW):
         return None
     if value in _TO_DATE_PERIODS:
         now = datetime.now(timezone.utc)

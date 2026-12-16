@@ -111,19 +111,22 @@ def info(as_json: JsonOption = False) -> None:
 
 
 def demo_command(ctx: typer.Context) -> None:
-    """Run three demo Yahoo Finance plots to showcase different modes."""
+    """Run four demo Yahoo Finance plots to showcase different modes."""
     opts = get_config(ctx)
     demo(*opts.preferences.flags, quiet=opts.automation.quiet)
 
 
 def demo(*preferences: str, quiet: bool = False) -> None:
-    """Run three demo Yahoo Finance plots to showcase different modes."""
+    """Run four demo Yahoo Finance plots to showcase different modes."""
     import shlex
 
     demos = [
         ["yahoo", "TSLA", "AAPL", "MSFT"],
         ["--mode", "indexed", "yahoo", "--period", "1mo", "TSLA", "AAPL", "MSFT"],
         ["--mode", "drawdown", "yahoo", "--period", "1y", "TSLA", "AAPL"],
+        # Trading time rejects some modes, so set one over any inherited choice.
+        ["--mode", "absolute", "yahoo", "--time-axis", "trading"]
+        + ["--extended-hours", "--period", "3d", "--interval", "5m", "AAPL", "MSFT"],
     ]
 
     for i, chart in enumerate(demos, 1):

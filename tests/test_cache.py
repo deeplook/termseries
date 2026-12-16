@@ -97,3 +97,17 @@ def test_snapshot_rejects_mismatched_inputs_and_retains_last_good_refresh():
     assert snapshots.load(["A"]) == original
     assert snapshots.load(["A"], snapshot=original[0]) == original
     assert fetch.call_count == 2
+
+
+def test_window_with_exact_start_is_not_narrowed() -> None:
+    fetched: list[str] = []
+
+    def fetch(names: list[str], period: str) -> dict:
+        fetched.append(period)
+        return {name: [(datetime.now(timezone.utc), 1.0)] for name in names}
+
+    cache = ObservationCache(fetch, yahoo_auto_interval)
+    cache.load(["A"], "9d@1000")
+    cache.load(["A"], "9d@2000")
+
+    assert fetched == ["9d@1000", "9d@2000"]

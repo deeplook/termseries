@@ -144,7 +144,7 @@ def test_demo_propagates_config_selection_and_overrides(local: Path) -> None:
         with patch("termseries.cli.commands.utility.subprocess.run") as run:
             result = runner.invoke(app, [*flags, "demo"])
         assert result.exit_code == 0, result.output
-        assert run.call_count == 3
+        assert run.call_count == 4
         for call in run.call_args_list:
             child = call.args[0][3:]
             assert child[: len(flags)] == flags

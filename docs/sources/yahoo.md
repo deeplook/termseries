@@ -28,6 +28,19 @@ on the period duration:
 | ≤ 7 days        | 15m          |
 | > 7 days        | 1d           |
 
+`--last max` and `--first` read the whole listing as daily bars, which can be
+tens of thousands of points for an old stock. With an intraday `--interval`,
+they exceed the limits below.
+
+Yahoo limits intraday history. It serves 1m data 8 days at a time, 5m to 30m
+data for the last 60 days, and 60m data for the last 730 days. Outside those
+limits termseries reports Yahoo's error. When `--to` is in the past, `auto`
+picks daily data, so pass `--interval` for intraday bars:
+
+```sh
+termseries yahoo --from 7d --to 2d --interval 15m AAPL
+```
+
 While the market is open, the last point of an intraday chart is the current,
 unfinished bar, so its value can still change.
 
@@ -69,6 +82,13 @@ termseries yahoo --time-axis trading --last 5d --interval 15m AAPL
 termseries yahoo --time-axis trading --extended-hours --last 2d --interval 5m AAPL
 ```
 
+A past range works too. The axis then runs from the first to the last price
+in it, and `--to` in the past needs an explicit `--interval`:
+
+```sh
+termseries yahoo --time-axis trading --from 7d --to 2d --interval 15m AAPL
+```
+
 Ticks and hover text keep real timestamps, so horizontal distance no longer
 represents elapsed clock time. Times are shown in the `--tz` timezone, which
 defaults to UTC. For New York time, put the global option before `yahoo`:
@@ -92,7 +112,7 @@ weekend does not break a line, but bars missing while the market was open do.
 ### Requirements
 
 - US stocks and ETFs only.
-- Select the period with `--last`.
+- Select the period with `--last`, or with `--from` and optionally `--to`.
 - Use an intraday interval. The default `--last 7d` picks one, but longer
   periods may select daily data, so pass `--interval 5m`, `15m` or `60m`
   within Yahoo's available intraday history.
@@ -100,7 +120,7 @@ weekend does not break a line, but bars missing while the market was open do.
 
 ### Not supported
 
-- `--from`, `--to`, `--first` and `--interval 1d`
+- `--first`, `--to` without `--from`, and `--interval 1d`
 - `--interactive`, `--serve`, `--controls` and `--reload`
 - The relative, seasonal, ridge, rank and aligned modes
 - Other data sources

@@ -2,6 +2,7 @@
 
 from datetime import date, datetime, timedelta, timezone
 from math import nan
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -478,19 +479,68 @@ def test_tickers_disagreeing_on_a_day_are_rejected() -> None:
         combine_sessions([first, second])
 
 
-@pytest.mark.parametrize("option", ["--from", "--to", "--first"])
-def test_trading_axis_rejects_date_range_options(option) -> None:
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [
+        (["--first", "5d"], "does not support --first"),
+        (["--to", "2026-11-27"], "needs --from"),
+    ],
+)
+def test_trading_axis_rejects_unbounded_ranges(
+    options: list[str], message: str
+) -> None:
     from typer.testing import CliRunner
 
     from termseries.cli.app import app
 
-    value = "5d" if option == "--first" else "2026-11-25"
     result = CliRunner().invoke(
         app,
-        ["--no-config", "yahoo", "--time-axis", "trading", option, value, "AAPL"],
+        ["--no-config", "yahoo", "--time-axis", "trading", "--interval", "5m"]
+        + options
+        + ["AAPL"],
     )
     assert result.exit_code != 0
-    assert "--last" in result.output
+    assert message in " ".join(result.output.replace("\u2502", " ").split())
+
+
+def test_trading_axis_plots_a_past_date_range(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from typer.testing import CliRunner
+
+    import termseries.cli as cli
+    import termseries.yahoo as yahoo_module
+    from termseries.cli.app import app
+
+    # Yahoo appends today's quote, here on a day the schedule does not list.
+    chart = _chart(
+        metadata(), "2026-11-25T15:00", "2026-11-27T16:00", "2026-12-16T20:00"
+    )
+    monkeypatch.setattr(yahoo_module, "_fetch_chart", lambda *a, **k: chart)
+    seen: dict = {}
+    original = cli._render_png
+
+    def inspect(*args, **kwargs):
+        seen.update(kwargs, data=args[0])
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(cli, "_render_png", inspect)
+    result = CliRunner().invoke(
+        app,
+        ["--no-config", "--output", str(tmp_path / "chart.png"), "yahoo"]
+        + ["--time-axis", "trading", "--interval", "5m"]
+        + ["--from", "2026-11-25", "--to", "2026-11-27", "AAPL"],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert [t for t, _ in seen["data"]["AAPL"]] == [
+        dt("2026-11-25T15:00"),
+        dt("2026-11-27T16:00"),
+    ]
+    # Midnight bounds must not widen the axis beyond the observations.
+    assert "xlim" not in seen
+    assert seen["trading_clock"].start == dt("2026-11-25T15:00")
+    assert seen["trading_clock"].end == dt("2026-11-27T16:00")
 
 
 @pytest.mark.parametrize(

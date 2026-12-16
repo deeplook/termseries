@@ -11,15 +11,13 @@ from tests.cli.support import runner
 
 
 class TestDemoCommand:
-    def test_demo_runs_three_subprocesses(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """The demo command shells out to three example invocations."""
+    def test_demo_runs_four_subprocesses(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The demo command shells out to four example invocations."""
         with patch("termseries.cli.subprocess.run") as run_mock:
             result = runner.invoke(app, ["demo"])
         assert result.exit_code == 0
-        assert run_mock.call_count == 3
-        assert "Demo 1/3" in result.output
+        assert run_mock.call_count == 4
+        assert "Demo 1/4" in result.output
 
 
 class TestInfoCommand:

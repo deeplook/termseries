@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
 
+from termseries.period import open_window, past_window
 from termseries.yahoo import _fetch_closes, fetch_yahoo_series
 
 
@@ -318,3 +319,112 @@ class TestRateLimits:
         assert get.call_count == 3
         assert len({id(call.args[0]) for call in get.call_args_list}) == 1
         assert mock_sleep.call_args_list == [((2,),), ((2,),)]
+
+
+# ---------------------------------------------------------------------------
+# Explicit date ranges
+# ---------------------------------------------------------------------------
+
+_START = datetime(2026, 1, 5, tzinfo=timezone.utc)
+_END = datetime(2026, 1, 6, tzinfo=timezone.utc)
+
+
+def _requested_url(period: str, interval: str = "auto") -> str:
+    stamp = int(datetime.now(timezone.utc).timestamp())
+    if period.startswith("@"):
+        stamp = int(_START.timestamp())
+    with patch("requests.Session.get") as get:
+        get.return_value = _mock_resp(_payload([stamp], [1.0]))
+        fetch_yahoo_series(["TSLA"], period, interval)
+    return str(get.call_args.args[0])
+
+
+def test_past_window_is_requested_by_date_at_the_asked_interval() -> None:
+    url = _requested_url(past_window(_START, _END), "15m")
+
+    assert "range=" not in url
+    assert f"period1={int(_START.timestamp())}" in url
+    assert f"period2={int(_END.timestamp()) + 1}" in url
+    assert "interval=15m" in url
+
+
+_HISTORY = int(datetime(1900, 1, 1, tzinfo=timezone.utc).timestamp())
+
+
+def test_window_without_start_covers_all_history() -> None:
+    assert f"period1={_HISTORY}&" in _requested_url(past_window(None, _END))
+
+
+@pytest.mark.parametrize("window", ["past", "open"])
+def test_window_starting_before_1970(window: str) -> None:
+    start = datetime(1965, 1, 1, tzinfo=timezone.utc)
+    period = (
+        past_window(start, _END)
+        if window == "past"
+        else open_window(start, datetime.now(timezone.utc))
+    )
+
+    url = _requested_url(period)
+
+    assert f"period1={int(start.timestamp())}&" in url
+
+
+def test_period_longer_than_any_native_range_is_requested_by_date() -> None:
+    assert "period1=" in _requested_url("9000d")
+
+
+@pytest.mark.parametrize("interval", ["auto", "60m"])
+def test_max_requests_all_history_at_the_asked_interval(interval: str) -> None:
+    url = _requested_url("max", interval)
+
+    assert "range=" not in url
+    assert f"period1={_HISTORY}&" in url
+    assert f"interval={'1d' if interval == 'auto' else interval}" in url
+
+
+def test_yahoo_range_limit_is_reported() -> None:
+    response = MagicMock(status_code=422)
+    response.json.return_value = {
+        "chart": {"error": {"description": "within the last 60 days"}}
+    }
+    with (
+        patch("requests.Session.get", return_value=response),
+        pytest.raises(RuntimeError, match="TSLA: within the last 60 days"),
+    ):
+        fetch_yahoo_series(["TSLA"], past_window(_START, _END), "15m")
+
+
+@pytest.mark.parametrize(
+    ("period", "interval", "by_date"),
+    [
+        ("40d", "15m", True),
+        ("8d", "1m", True),
+        ("14d", "15m", False),
+        ("3d", "1m", False),
+        ("40d", "60m", False),
+        ("800d", "60m", True),
+    ],
+)
+def test_intraday_periods_avoid_ranges_yahoo_rejects(
+    period: str, interval: str, by_date: bool
+) -> None:
+    assert ("period1=" in _requested_url(period, interval)) is by_date
+
+
+@pytest.mark.parametrize(
+    ("age", "interval"),
+    [
+        (timedelta(days=7, hours=21), "1m"),
+        (timedelta(days=59, hours=12), "15m"),
+        (timedelta(days=729, hours=12), "60m"),
+    ],
+)
+def test_open_window_near_a_limit_is_requested_from_its_exact_start(
+    age: timedelta, interval: str
+) -> None:
+    now = datetime.now(timezone.utc)
+    start = (now - age).replace(microsecond=0)
+
+    url = _requested_url(open_window(start, now), interval)
+
+    assert f"period1={int(start.timestamp())}&" in url

@@ -15,7 +15,11 @@ from typing import Any
 import requests
 
 from termseries.period import (
+    HISTORY_START,
     filter_period,
+    open_window_start,
+    parse_period,
+    past_window_bounds,
     resolve_tz,
     yahoo_auto_interval,
     yahoo_covering_range,
@@ -26,6 +30,13 @@ from termseries.types import TimeSeries
 _LOGGER = logging.getLogger(__name__)
 _RATE_LIMIT_RETRIES = 2
 _TICKER_PAUSE = 2
+# Native ranges short enough for each interval. A longer one is rejected even
+# when the period itself is within Yahoo's limit, so it is requested by date.
+_SHORT_RANGES = (
+    {"1m": {"1d", "5d"}}
+    | dict.fromkeys(("5m", "15m", "30m"), {"1d", "5d", "1mo"})
+    | {"60m": {"1d", "5d", "1mo", "3mo", "6mo", "1y", "2y"}}
+)
 
 
 @dataclass(frozen=True)
@@ -62,11 +73,21 @@ def _fetch_chart(
     *,
     include_pre_post: bool = False,
     session: requests.Session | None = None,
+    span: tuple[datetime, datetime] | None = None,
 ) -> YahooChart:
-    """Return close prices plus exchange/session metadata for one symbol."""
+    """Return close prices plus exchange/session metadata for one symbol.
+
+    *span* requests those dates instead of the *period* range ending today.
+    """
+    requested = f"range={period}"
+    wanted = f"period={period}"
+    if span is not None:
+        first, last = (int(bound.timestamp()) for bound in span)
+        requested = f"period1={first}&period2={last + 1}"
+        wanted = f"{span[0]:%Y-%m-%d} to {span[1]:%Y-%m-%d}"
     url = (
         f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}"
-        f"?range={period}&interval={interval}"
+        f"?{requested}&interval={interval}"
     )
     if include_pre_post:
         url += "&includePrePost=true"
@@ -76,6 +97,14 @@ def _fetch_chart(
                 resp = client.get(
                     url, headers={"User-Agent": "Mozilla/5.0"}, timeout=15
                 )
+                if resp.status_code == 422:
+                    # Yahoo explains which interval and dates it can serve.
+                    error = (resp.json().get("chart") or {}).get("error") or {}
+                    if error.get("description"):
+                        raise RuntimeError(
+                            f"Yahoo Finance request failed for {ticker}: "
+                            f"{error['description']}"
+                        )
                 if resp.status_code != 429:
                     resp.raise_for_status()
                     break
@@ -117,7 +146,7 @@ def _fetch_chart(
         points.append((datetime.fromtimestamp(ts, tz=timezone.utc), float(close)))
 
     if not points:
-        raise RuntimeError(f"{ticker}: no close data returned for period={period}.")
+        raise RuntimeError(f"{ticker}: no close data returned for {wanted}.")
 
     return YahooChart(points, series.get("meta") or {})
 
@@ -198,12 +227,26 @@ def fetch_yahoo_series(
     Tickers are deduplicated and uppercased; order is preserved.
 
     Non-native Yahoo periods are handled by overfetching the next-larger
-    native range and trimming client-side. *tz* controls which timezone
-    to-date periods (ytd/mtd/wtd/dtd/htd) anchor their calendar boundary in.
+    native range and trimming client-side. Past windows, ``max`` and periods
+    longer than every native range are requested by date, because Yahoo serves
+    ``range=max`` as quarterly bars whatever the interval. *tz* controls which
+    timezone to-date periods (ytd/mtd/wtd/dtd/htd) anchor their calendar
+    boundary in.
     """
     resolved = yahoo_auto_interval(period) if interval == "auto" else interval
     covering = yahoo_covering_range(period)
-    need_trim = covering != period
+    span = past_window_bounds(period)
+    too_long = covering != period and covering not in _SHORT_RANGES.get(
+        resolved, {covering}
+    )
+    length = parse_period(period)
+    if span is None and (length is None or covering == "max" or too_long):
+        end = datetime.now(timezone.utc)
+        if length is None:
+            span = HISTORY_START, end
+        else:
+            span = open_window_start(period) or end - length, end
+    need_trim = span is None and covering != period
     now = datetime.now(timezone.utc) if need_trim else None
     resolved_tz = resolve_tz(tz)
 
@@ -226,8 +269,17 @@ def fetch_yahoo_series(
                 resolved,
                 include_pre_post=include_pre_post,
                 session=session,
+                span=span,
             )
             points = chart.points
+            if span is not None:
+                # Yahoo appends the current quote even to a past window.
+                points = [p for p in points if span[0] <= p[0] <= span[1]]
+                if not points:
+                    raise RuntimeError(
+                        f"{ticker}: no close data returned for "
+                        f"{span[0]:%Y-%m-%d} to {span[1]:%Y-%m-%d}."
+                    )
             if need_trim:
                 points = filter_period(points, period, reference=now, tz=resolved_tz)
                 if not points:

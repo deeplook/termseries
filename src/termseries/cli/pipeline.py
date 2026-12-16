@@ -138,7 +138,10 @@ def _run_source(
         if trading_sessions is not None:
             from termseries.trading_time import clock_for_series, common_sessions
 
-            clock = clock_for_series(data, common_sessions(trading_sessions), limits)
+            # The axis spans the observations. Requested dates usually start and
+            # end at midnight, which would leave blank space around the sessions.
+            clock = clock_for_series(data, common_sessions(trading_sessions))
+            limits = None
             data = apply_gaps(data, opts.gaps, clock)
         _render_once(
             data,

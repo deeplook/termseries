@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from unittest.mock import patch
 
 from termseries.cli import app
+from termseries.period import past_window_bounds
 from tests.cli.support import _FAKE_DATA, _FAKE_PNG, _plain, runner
 
 
@@ -24,7 +25,7 @@ class TestTimeRangeOptions:
         assert result.exit_code == 0
         fetch.assert_called_once_with(["FAKE"], "2w", interval="auto", tz="UTC")
 
-    def test_fixed_bounds_fetch_max_then_apply_an_inclusive_range(self) -> None:
+    def test_fixed_bounds_fetch_the_window_then_apply_it_inclusively(self) -> None:
         data = {
             "FAKE": [
                 (datetime(2024, 1, 1, tzinfo=timezone.utc), 1.0),
@@ -57,7 +58,10 @@ class TestTimeRangeOptions:
             )
 
         assert result.exit_code == 0
-        fetch.assert_called_once_with(["FAKE"], "max", interval="auto", tz="UTC")
+        assert past_window_bounds(fetch.call_args.args[1]) == (
+            datetime(2024, 1, 2, tzinfo=timezone.utc),
+            datetime(2024, 1, 3, 23, 59, 59, tzinfo=timezone.utc),
+        )
         assert captured["series"] == {"FAKE": data["FAKE"][1:]}
         assert captured["xlim"] == (
             datetime(2024, 1, 2, tzinfo=timezone.utc),
@@ -83,13 +87,11 @@ class TestTimeRangeOptions:
         assert result.exit_code == 0
         fetch_period = fetch.call_args.args[1]
         assert fetch_period != "max"
-        assert re.fullmatch(r"\d+d", fetch_period)
+        assert re.fullmatch(r"\d+d@\d+", fetch_period)
 
-    def test_past_to_bound_still_fetches_max(self) -> None:
-        """A window anchored to a --to in the past can't use the sized-
-        duration trick (Yahoo's range parameter always means "ending
-        today"), so it must keep fetching full history to correctly
-        locate an arbitrary historical window."""
+    def test_past_to_bound_fetches_that_window(self) -> None:
+        """Yahoo's range parameter always ends today, so a past window has to
+        name its dates."""
         data = {"FAKE": [(datetime(2020, 3, 1, tzinfo=timezone.utc), 100.0)]}
         with (
             patch("termseries.cli.fetch_yahoo_series", return_value=data) as fetch,
@@ -101,7 +103,10 @@ class TestTimeRangeOptions:
             )
 
         assert result.exit_code == 0
-        fetch.assert_called_once_with(["FAKE"], "max", interval="auto", tz="UTC")
+        assert past_window_bounds(fetch.call_args.args[1]) == (
+            datetime(2020, 1, 1, tzinfo=timezone.utc),
+            datetime(2020, 6, 1, 23, 59, 59, tzinfo=timezone.utc),
+        )
 
     def test_year_only_to_bound_covers_the_whole_year(self) -> None:
         """Regression test: a ticker that only trades within the --to year
