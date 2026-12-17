@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-17
+
 ### Added
 - The `--serve` viewer shows when the displayed data was last fetched.
 - `termseries demo` draws a fourth chart with extended hours on the trading-time axis.

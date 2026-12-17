@@ -1899,7 +1899,7 @@ wheels = [
 
 [[package]]
 name = "termseries"
-version = "0.6.1"
+version = "0.7.0"
 source = { editable = "." }
 dependencies = [
     { name = "holidays", version = "0.107", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
