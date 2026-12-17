@@ -51,6 +51,12 @@ the installed version is too old.
   with `--interactive`, `--serve`, `--controls`, `--reload`, or the relative,
   seasonal, ridge, rank and aligned modes.
 
+- `csv --time-axis trading --market us` does the same for a US-market CSV
+  (stocks, ETFs, indices), with the NYSE calendar instead of Yahoo's schedule;
+  add `--extended-hours` when the file holds pre-market and after-hours bars.
+  Every value must lie inside the sessions, or the command stops and names the
+  offending series and time. Same limits as the Yahoo mode (one-shot only).
+
 ```sh
 termseries --no-config --dry-run yahoo --extended-hours --last 2d --interval 5m AAPL
 termseries --no-config --dry-run --tz America/New_York yahoo --time-axis trading --last 5d --interval 15m AAPL

@@ -40,6 +40,7 @@ def _run_source(
     first_period: str | None = None,
     period_label: str | None = None,
     trading_sessions: dict[str, list[tuple[datetime, datetime]]] | None = None,
+    clock_fn: Callable[[dict[str, TimeSeries]], Any] | None = None,
 ) -> None:
     """Run the shared fetch -> gaps -> render -> output pipeline for a source.
 
@@ -132,15 +133,20 @@ def _run_source(
     try:
         data = fetch_fn(items, period)
         # Trading time measures gaps on its own axis, which needs the clock first.
-        gaps = opts.gaps if trading_sessions is None else "connect"
+        trading = trading_sessions is not None or clock_fn is not None
+        gaps = "connect" if trading else opts.gaps
         data, limits = filtered_data(data, time_range, first_period, gaps)
         clock = None
-        if trading_sessions is not None:
+        if trading:
             from termseries.trading_time import clock_for_series, common_sessions
 
             # The axis spans the observations. Requested dates usually start and
             # end at midnight, which would leave blank space around the sessions.
-            clock = clock_for_series(data, common_sessions(trading_sessions))
+            if clock_fn is not None:
+                clock = clock_fn(data)
+            else:
+                assert trading_sessions is not None
+                clock = clock_for_series(data, common_sessions(trading_sessions))
             limits = None
             data = apply_gaps(data, opts.gaps, clock)
         _render_once(

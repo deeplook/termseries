@@ -60,6 +60,8 @@ support in the installed version. They do not probe the current terminal.
 
 Yahoo intraday charts also accept `yahoo --extended-hours` and
 `yahoo --time-axis trading`; see [extended hours and trading time](sources/yahoo.md#extended-hours).
+US-market CSV files accept `csv --time-axis trading --market us`; see
+[trading time for CSV](sources/csv.md#trading-time-for-us-market-series).
 
 Source references: [Yahoo](sources/yahoo.md), [Polymarket](sources/polymarket.md),
 [CSV](sources/csv.md), [Home Assistant](sources/hass.md), and

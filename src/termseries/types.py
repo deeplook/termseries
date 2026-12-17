@@ -54,6 +54,12 @@ class TimeAxis(str, Enum):
     trading = "trading"
 
 
+class Market(str, Enum):
+    """The trading calendar a CSV declares for ``--time-axis trading``."""
+
+    us = "us"
+
+
 class PolymarketInterval(str, Enum):
     auto = "auto"
     max = "max"

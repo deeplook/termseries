@@ -86,7 +86,7 @@ class TestThemeResolution:
         assert captured.get("theme") == "dark"
 
 
-def test_trading_axis_option_rejects_non_yahoo_and_synthetic_modes() -> None:
+def test_trading_axis_option_rejects_csv_without_market_and_synthetic_modes() -> None:
     from typer.testing import CliRunner
 
     from termseries.cli.app import app
@@ -96,7 +96,7 @@ def test_trading_axis_option_rejects_non_yahoo_and_synthetic_modes() -> None:
         app, ["--no-config", "--dry-run", "csv", "--time-axis", "trading", "unused.csv"]
     )
     assert non_yahoo.exit_code != 0
-    assert "No such option" in non_yahoo.output
+    assert "--market" in non_yahoo.output  # a CSV has to say which market it follows
     synthetic = runner.invoke(
         app,
         [

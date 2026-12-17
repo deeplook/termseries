@@ -6,6 +6,7 @@ only closures bracketed by consecutive verified sessions are removed.
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from math import isfinite
 from typing import Any
@@ -116,6 +117,95 @@ def us_regular_sessions(first_day: date, last_day: date) -> list[Interval]:
     return sessions
 
 
+def us_extended_sessions(first_day: date, last_day: date) -> list[Interval]:
+    """Return NYSE extended-hours (open, close) instants for each trading day, in UTC.
+
+    Pre-market starts at 04:00 and after-hours end at 20:00 New York time, or at
+    17:00 on half days. Unlike the Yahoo mode, which reads these times from
+    Yahoo's response, they are fixed here and only approximate what a venue
+    quotes; use them for series that do contain such bars.
+    """
+    zone = ZoneInfo("America/New_York")
+    half_days = {
+        a.astimezone(zone).date()
+        for a, b in us_regular_sessions(first_day, last_day)
+        if b.astimezone(zone).time() == time(13)
+    }
+    sessions: list[Interval] = []
+    for opening, _ in us_regular_sessions(first_day, last_day):
+        day = opening.astimezone(zone).date()
+        close = time(17) if day in half_days else time(20)
+        sessions.append(
+            (
+                datetime.combine(day, time(4), zone).astimezone(UTC),
+                datetime.combine(day, close, zone).astimezone(UTC),
+            )
+        )
+    return sessions
+
+
+def check_in_sessions(series: dict[str, TimeSeries], sessions: list[Interval]) -> None:
+    """Refuse a finite observation that lies outside every session.
+
+    The Yahoo mode removes only closures it can verify; the same holds here, so
+    a value on a weekend, a holiday or outside the hours (a 24/7 series such as
+    a crypto price, say) is an error, never silently placed. Both ends of a
+    session count as inside. Missing bars inside a session are not closures and
+    stay visible as gaps.
+    """
+    merged = _merge(sessions)
+    starts = [a for a, _ in merged]
+    zone = ZoneInfo("America/New_York")
+    for name, points in series.items():
+        for stamp, value in points:
+            if not isfinite(value):
+                continue
+            instant = _utc(stamp)
+            index = bisect_right(starts, instant) - 1
+            if index < 0 or instant > merged[index][1]:
+                raise ValueError(
+                    f"{name!r} has a value at "
+                    f"{instant.astimezone(zone):%Y-%m-%d %H:%M %Z} (New York time), "
+                    "outside the US trading sessions; a trading-time axis needs "
+                    "every value inside market hours "
+                    "(use --extended-hours for pre-market and after-hours bars)."
+                )
+
+
+def us_clock(
+    series: dict[str, TimeSeries],
+    extended_hours: bool = False,
+    bounds: Interval | None = None,
+) -> TradingClock:
+    """A trading clock for US-market series, from the NYSE calendar.
+
+    Use it for any series that trades on the NYSE or Nasdaq calendar, indices
+    included. *bounds* widens the axis beyond the observations (the default);
+    a caller that later maps older timestamps with ``clock.position`` has to
+    cover them here, since the clock knows no closures before its start.
+    Raises ValueError for a value outside the sessions.
+    """
+    stamps = [
+        _utc(stamp)
+        for points in series.values()
+        for stamp, value in points
+        if isfinite(value)
+    ]
+    if bounds is not None:
+        stamps += [_utc(bounds[0]), _utc(bounds[1])]
+    if not stamps:
+        raise ValueError("Trading-time axis needs observations.")
+    zone = ZoneInfo("America/New_York")
+    first_day = min(stamps).astimezone(zone).date()
+    last_day = max(stamps).astimezone(zone).date()
+    build = us_extended_sessions if extended_hours else us_regular_sessions
+    sessions = build(first_day, last_day)
+    check_in_sessions(series, sessions)  # also covers days with no session at all
+    if not sessions:
+        raise ValueError("No US trading sessions in the plotted range.")
+    return clock_for_series(series, sessions, bounds)
+
+
 def validated_us_sessions(
     sessions: list[Interval],
     start: datetime | None = None,
@@ -221,6 +311,12 @@ class TradingClock:
     def position(self, instant: datetime, *, sentinel: bool = False) -> float:
         instant = _utc(instant)
         return self._raw_position(instant, sentinel=sentinel) - self.origin_offset
+
+    def positions(
+        self, instants: list[datetime], *, sentinel: bool = False
+    ) -> list[float]:
+        """Axis positions of many instants, for a caller that swaps in new data."""
+        return [self.position(instant, sentinel=sentinel) for instant in instants]
 
     def at(self, coordinate: float) -> datetime:
         if not isfinite(coordinate):
