@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 import typer
 
-from termseries.seasonal import parse_cycle
+from termseries.chart.modes.seasonal import parse_cycle
 from termseries.terminal import _VALID_PROTOCOLS, _VALID_THEMES
 from termseries.timeseries.periods import (
     parse_time_bound,

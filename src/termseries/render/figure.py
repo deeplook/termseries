@@ -14,8 +14,8 @@ import matplotlib.pyplot as plt
 from cycler import cycler
 from matplotlib.figure import Figure
 
-from termseries.chart import prepare_chart, validate_data
-from termseries.labels import strip_common_prefix
+from termseries.chart.labels import strip_common_prefix
+from termseries.chart.preparation import prepare_chart, validate_data
 from termseries.render.axes import _xtick_labels_fit_horizontally, format_time_axis
 from termseries.render.legend import (
     _display_series_name,

@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from typer.testing import CliRunner
 
-from termseries.aligned import align_series
+from termseries.chart.modes.aligned import align_series
 from termseries.cli import app
 
 START = datetime(2024, 1, 1, tzinfo=timezone.utc)
@@ -102,7 +102,7 @@ def test_cli_passes_explicit_events(monkeypatch):
     ],
 )
 def test_elapsed_units(span, label):
-    from termseries.aligned import elapsed_unit
+    from termseries.chart.modes.aligned import elapsed_unit
 
     unit, divisor = elapsed_unit({"A": ([0.0, span], [1.0, 2.0])})
     assert unit == label
@@ -111,14 +111,14 @@ def test_elapsed_units(span, label):
 
 
 def test_unit_uses_combined_series_range():
-    from termseries.aligned import elapsed_unit
+    from termseries.chart.modes.aligned import elapsed_unit
 
     assert elapsed_unit({"A": ([-8.0], [1.0]), "B": ([8.0], [2.0])}) == ("Weeks", 7)
 
 
 def test_baseline_timestamp_exposed():
-    from termseries.aligned import alignment_labels
     from termseries.browser import build_figure
+    from termseries.chart.modes.aligned import alignment_labels
 
     event = START + timedelta(hours=12)
     subset = {"A": DATA["A"]}

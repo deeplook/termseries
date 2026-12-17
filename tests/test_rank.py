@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from termseries.rank import rank_series
+from termseries.chart.modes.rank import rank_series
 
 T = datetime(2024, 1, 1, tzinfo=timezone.utc)
 
@@ -85,7 +85,7 @@ def test_cli_rank_mode(monkeypatch):
 
 
 def test_shared_segments_alternate_without_offsets():
-    from termseries.rank import rank_segments
+    from termseries.chart.modes.rank import rank_segments
 
     ranked = rank_series(
         {n: [(T, 1.0), (T + timedelta(days=1), 1.0)] for n in ("A", "B", "C")}
@@ -111,7 +111,7 @@ def test_shared_segments_alternate_without_offsets():
     [("linear", 1), ("step-pre", 7), ("step-post", 7), ("step-mid", 8)],
 )
 def test_line_style_geometry(style, expected):
-    from termseries.rank import rank_segments
+    from termseries.chart.modes.rank import rank_segments
 
     ranked = rank_series(
         {
@@ -129,7 +129,7 @@ def test_line_style_geometry(style, expected):
 
 @pytest.mark.parametrize("count", [2, 3, 5])
 def test_curved_ties_meet_at_points_and_fan_apart(count):
-    from termseries.rank import rank_segments
+    from termseries.chart.modes.rank import rank_segments
 
     ranked = rank_series(
         {str(i): [(T, 1.0), (T + timedelta(days=1), 1.0)] for i in range(count)}
@@ -180,7 +180,7 @@ def test_invalid_rank_one_cli(args):
 
 @pytest.mark.parametrize("style", ["step-pre", "step-post", "step-mid"])
 def test_curved_vertical_transitions(style):
-    from termseries.rank import rank_segments
+    from termseries.chart.modes.rank import rank_segments
 
     ranked = rank_series(
         {
@@ -219,7 +219,7 @@ def test_curve_hover_does_not_claim_fractional_rank():
 
 @pytest.mark.parametrize("ties", ["dashed", "curved"])
 def test_partial_vertical_overlap_preserves_both_owners(ties):
-    from termseries.rank import rank_segments
+    from termseries.chart.modes.rank import rank_segments
 
     end = T + timedelta(days=1)
     ranked = {

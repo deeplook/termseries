@@ -23,7 +23,7 @@ def rank_figure(
     from matplotlib import colormaps
     from matplotlib.colors import to_hex
 
-    from termseries.rank import prepare_rank
+    from termseries.chart.modes.rank import prepare_rank
 
     ranked, segments, limits = prepare_rank(series, line_style, rank_ties, rank_one)
     fig = go.Figure()
@@ -119,7 +119,7 @@ def aligned_figure(
     value_unit: str,
     line_style: str,
 ) -> Any:
-    from termseries.aligned import alignment_labels, prepare_aligned
+    from termseries.chart.modes.aligned import alignment_labels, prepare_aligned
 
     aligned, unit_label, aligned_unit = prepare_aligned(
         series, align, aligned_values, value_unit
@@ -174,7 +174,7 @@ def ridge_figure(
     target_tz: tzinfo | None,
     value_unit: str,
 ) -> Any:
-    from termseries.ridge import prepare_ridge
+    from termseries.chart.modes.ridge import prepare_ridge
 
     curves, rows, ridge_unit = prepare_ridge(
         series, cycle, ridge_values, ridge_layout, target_tz, value_unit

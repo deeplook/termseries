@@ -9,7 +9,7 @@ import matplotlib.dates as mdates
 from matplotlib.axes import Axes
 from matplotlib.ticker import FuncFormatter
 
-from termseries.seasonal import SECONDS_PER_WEEK, WEEKDAY_NAMES, parse_cycle
+from termseries.chart.modes.seasonal import SECONDS_PER_WEEK, WEEKDAY_NAMES, parse_cycle
 
 
 def _calendar_divider_locator(

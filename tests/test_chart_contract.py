@@ -59,7 +59,7 @@ def test_singleton_changes(mode: str, backend: str) -> None:
 
 
 def test_relative_local_day_uses_last_value() -> None:
-    from termseries.chart import prepare_series
+    from termseries.chart.transforms import prepare_series
 
     noon = datetime(2026, 1, 5, 12).astimezone()
     later = noon + timedelta(hours=1)
@@ -216,7 +216,7 @@ def test_indexed_baselines(backend, baseline, expected):
 
 
 def test_independent_baselines_and_gaps():
-    from termseries.chart import prepare_series
+    from termseries.chart.transforms import prepare_series
 
     later = START + timedelta(days=4)
     data = {"A": [(START, 2), (later, 8)], "B": [(START, 3)]}

@@ -10,7 +10,8 @@ from types import MappingProxyType
 
 import typer
 
-from termseries.chart import RIGHT_AXIS_MODES, baseline_date
+from termseries.chart.preparation import RIGHT_AXIS_MODES
+from termseries.chart.transforms import baseline_date
 from termseries.cli.preferences import PreferenceReport
 from termseries.cli.validation import _resolve_pixel_size
 from termseries.panes import PaneOptions

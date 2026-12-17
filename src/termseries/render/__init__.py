@@ -13,21 +13,11 @@ matplotlib.use(
     "Agg"
 )  # headless: never touch a GUI toolkit (e.g. missing Tk on Windows)
 
-from termseries.chart import (
-    _transform_cumulative as _transform_cumulative,
-)
-from termseries.chart import (
-    _transform_delta as _transform_delta,
-)
-from termseries.chart import (
-    _transform_drawdown as _transform_drawdown,
-)
-from termseries.chart import (
-    _transform_indexed as _transform_indexed,
-)
-from termseries.chart import (
-    _transform_returns as _transform_returns,
-)
+from termseries.chart.transforms import _transform_cumulative as _transform_cumulative
+from termseries.chart.transforms import _transform_delta as _transform_delta
+from termseries.chart.transforms import _transform_drawdown as _transform_drawdown
+from termseries.chart.transforms import _transform_indexed as _transform_indexed
+from termseries.chart.transforms import _transform_returns as _transform_returns
 from termseries.detect import detect_supported_image_protocols
 from termseries.pane_chart import PaneChart
 from termseries.panes import DEFAULT_PANE, PaneOptions

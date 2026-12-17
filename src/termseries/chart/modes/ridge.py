@@ -8,7 +8,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from termseries.seasonal import _label_and_ref, parse_cycle
+from termseries.chart.modes.seasonal import _label_and_ref, parse_cycle
 from termseries.types import TimeSeries
 
 

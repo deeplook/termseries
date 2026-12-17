@@ -1,4 +1,4 @@
-"""Tests for termseries.seasonal module."""
+"""Tests for termseries.chart.modes.seasonal module."""
 
 from __future__ import annotations
 
@@ -9,8 +9,13 @@ from unittest.mock import patch
 import pytest
 from typer.testing import CliRunner
 
+from termseries.chart.modes.seasonal import (
+    REFERENCE_YEAR,
+    count_cycles,
+    parse_cycle,
+    wrap_series,
+)
 from termseries.cli import app
-from termseries.seasonal import REFERENCE_YEAR, count_cycles, parse_cycle, wrap_series
 from termseries.types import TimeSeries
 
 runner = CliRunner()

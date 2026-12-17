@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from termseries.ridge import densities
+from termseries.chart.modes.ridge import densities
 
 
 def sample():

@@ -146,7 +146,7 @@ def test_local_zone_is_saved() -> None:
 
 def test_seasonal_axis_metadata() -> None:
     pytest.importorskip("plotly")
-    from termseries.seasonal import wrap_series
+    from termseries.chart.modes.seasonal import wrap_series
 
     data = wrap_series(DATA, "7d", tz=timezone.utc)
     fig = build_figure(data, (4, 1), "1d", mode="seasonal", cycle="7d", cycle_count=1)

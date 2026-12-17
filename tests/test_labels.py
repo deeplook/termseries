@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from termseries.labels import strip_common_prefix
+from termseries.chart.labels import strip_common_prefix
 
 
 @pytest.mark.parametrize(

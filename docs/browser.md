@@ -199,7 +199,7 @@ Gap detection requires at least three observations. It detects intervals exceedi
 median. Both comparisons are strict. Missing mathematical results remain gaps even
 with `"connect"`. No policy fills with zero or removes time from the axis.
 
-For seasonal mode, use `termseries.seasonal.count_cycles` and `wrap_series` on the
+For seasonal mode, use `termseries.chart.modes.seasonal.count_cycles` and `wrap_series` on the
 prepared input before rendering. Supply the same display timezone (resolved with
 `termseries.timeseries.periods.resolve_tz`) to both helpers, then pass the wrapped data with
 `mode="seasonal"`, `cycle="year"` (or `"quarter"` / a duration), and `cycle_count`.

@@ -22,7 +22,7 @@ def draw_rank(
     target_tz: tzinfo | None,
     xlim: tuple[datetime, datetime] | None,
 ) -> None:
-    from termseries.rank import prepare_rank
+    from termseries.chart.modes.rank import prepare_rank
 
     ranked, segments, limits = prepare_rank(series, line_style, rank_ties, rank_one)
     for index, (name, (rank_times, ranks, _)) in enumerate(ranked.items()):
@@ -74,7 +74,7 @@ def draw_aligned(
     value_unit: str,
     drawstyle: str,
 ) -> None:
-    from termseries.aligned import prepare_aligned
+    from termseries.chart.modes.aligned import prepare_aligned
 
     aligned, unit_label, aligned_unit = prepare_aligned(
         series, align, aligned_values, value_unit
@@ -100,7 +100,7 @@ def draw_ridge(
     target_tz: tzinfo | None,
     value_unit: str,
 ) -> None:
-    from termseries.ridge import prepare_ridge
+    from termseries.chart.modes.ridge import prepare_ridge
 
     curves, rows, ridge_unit = prepare_ridge(
         series, cycle, ridge_values, ridge_layout, target_tz, value_unit

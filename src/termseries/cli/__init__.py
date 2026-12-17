@@ -5,6 +5,8 @@ can still substitute them without rebuilding the Typer application."""
 
 import subprocess as subprocess
 
+from termseries.chart.modes.seasonal import parse_cycle as parse_cycle
+from termseries.chart.modes.seasonal import prepare_seasonal as prepare_seasonal
 from termseries.cli.app import app as app
 from termseries.cli.commands.csv import csv_cmd as csv_cmd
 from termseries.cli.commands.hass import hass as hass
@@ -37,8 +39,6 @@ from termseries.detect import supports_kitty_graphics as supports_kitty_graphics
 from termseries.detect import supports_sixel as supports_sixel
 from termseries.render import _output_png as _output_png
 from termseries.render import _render_png as _render_png
-from termseries.seasonal import parse_cycle as parse_cycle
-from termseries.seasonal import prepare_seasonal as prepare_seasonal
 from termseries.sources.csv import fetch_csv_series as fetch_csv_series
 from termseries.sources.hass import _detect_unit as _detect_unit
 from termseries.sources.hass import expand_entities as expand_entities

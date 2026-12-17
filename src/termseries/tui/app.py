@@ -17,7 +17,7 @@ from textual.timer import Timer
 from textual.widgets import Input, Select
 from textual.widgets._select import SelectOverlay
 
-from termseries.chart import mode_choice, mode_choices
+from termseries.chart.choices import mode_choice, mode_choices
 from termseries.terminal import (
     _is_docker,
     _is_ssh_session,

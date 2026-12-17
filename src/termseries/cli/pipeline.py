@@ -10,10 +10,10 @@ from typing import Any
 
 import typer
 
+from termseries.chart.modes.seasonal import prepare_seasonal
 from termseries.cli.automation import check_paths, preview, write_metadata
 from termseries.cli.config import CliConfig, get_config
 from termseries.cli.diagnostics import _debug_echo
-from termseries.seasonal import prepare_seasonal
 from termseries.terminal import _png_dimensions
 from termseries.timeseries.gaps import apply_gaps
 from termseries.timeseries.periods import TUI_PERIOD_CHOICES, resolve_tz

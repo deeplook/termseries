@@ -11,7 +11,11 @@ import pytest
 from matplotlib.colors import to_hex
 from matplotlib.legend import Legend
 
-from termseries.chart import RIGHT_AXIS_MODES, prepare_chart, split_right_axis
+from termseries.chart.preparation import (
+    RIGHT_AXIS_MODES,
+    prepare_chart,
+    split_right_axis,
+)
 from termseries.render import _render_png
 from termseries.terminal import _png_dimensions
 from tests.conftest import make_series

@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from termseries.chart import (
+from termseries.chart.transforms import (
     _transform_cumulative,
     _transform_delta,
     _transform_drawdown,

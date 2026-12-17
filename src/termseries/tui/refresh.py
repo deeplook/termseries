@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import datetime, timezone
 
-from termseries.chart import split_mode_choice
-from termseries.seasonal import prepare_seasonal
+from termseries.chart.choices import split_mode_choice
+from termseries.chart.modes.seasonal import prepare_seasonal
 from termseries.timeseries.cache import ObservationCache
 from termseries.timeseries.periods import resolve_tz, xlim_now
 from termseries.timeseries.windows import TimeRange, fetch_window, filtered_data

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from termseries.legend_fit import INSET, Point, Rect, choose_spots, spots
+from termseries.chart.legends import INSET, Point, Rect, choose_spots, spots
 
 CORNER: Rect = (0.0, 0.8, 0.2, 1.0)
 MIDDLE: Rect = (0.0, 0.4, 0.2, 0.6)

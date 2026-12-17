@@ -10,7 +10,7 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.legend import Legend
 
-from termseries.legend_fit import choose_spots, spots
+from termseries.chart.legends import choose_spots, spots
 
 
 def _display_series_name(name: str) -> str:
