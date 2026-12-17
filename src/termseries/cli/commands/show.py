@@ -7,7 +7,7 @@ from typing import Annotated
 import typer
 from PIL import Image
 
-from termseries.panes import present
+from termseries.terminal.panes.session import present
 
 
 def show(

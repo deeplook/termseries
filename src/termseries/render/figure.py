@@ -24,10 +24,8 @@ from termseries.render.legend import (
     place_legend,
 )
 from termseries.render.modes import draw_aligned, draw_rank, draw_ridge
-from termseries.terminal import (
-    _detect_dark_terminal,
-    _terminal_pixel_width,
-)
+from termseries.terminal.environment import _detect_dark_terminal
+from termseries.terminal.geometry import _terminal_pixel_width
 from termseries.timeseries.periods import resolve_tz
 from termseries.types import TimeSeries
 

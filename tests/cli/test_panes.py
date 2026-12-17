@@ -19,10 +19,11 @@ from unittest.mock import patch
 import pytest
 from PIL import Image
 
-from termseries import pane_viewer, panes
 from termseries.cli import app
-from termseries.pane_chart import PaneChart
-from termseries.panes import PaneOptions
+from termseries.terminal.panes import session as panes
+from termseries.terminal.panes import viewer as pane_viewer
+from termseries.terminal.panes.chart import PaneChart
+from termseries.terminal.panes.session import PaneOptions
 from tests.cli.support import runner
 
 
@@ -188,7 +189,13 @@ def test_real_viewer_reuse(kind, escape, monkeypatch):
     def launch(host, origin, address, pane):
         processes.append(
             subprocess.Popen(
-                [sys.executable, "-m", "termseries.pane_viewer", host, str(address)],
+                [
+                    sys.executable,
+                    "-m",
+                    "termseries.terminal.panes.viewer",
+                    host,
+                    str(address),
+                ],
                 stdout=subprocess.PIPE,
                 env={
                     **os.environ,
@@ -398,7 +405,13 @@ def test_rex_resize_renders_fresh_png():
     with tempfile.TemporaryDirectory(dir="/tmp") as directory:
         address = Path(directory) / "socket"
         process = subprocess.Popen(
-            [sys.executable, "-m", "termseries.pane_viewer", "rex", str(address)],
+            [
+                sys.executable,
+                "-m",
+                "termseries.terminal.panes.viewer",
+                "rex",
+                str(address),
+            ],
             stdout=slave,
             stdin=slave,
             env={

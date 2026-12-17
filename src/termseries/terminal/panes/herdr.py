@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import shlex
 
-from termseries.pane_process import query, run
+from termseries.terminal.panes.process import query, run
 
 
 def current_pane() -> str | None:

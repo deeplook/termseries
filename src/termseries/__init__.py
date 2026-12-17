@@ -14,6 +14,12 @@ __version__ = version("termseries")
 from termseries.cli import app, csv_cmd, demo, hass, main
 from termseries.cli import polymarket as polymarket_cmd
 from termseries.cli import yahoo as yahoo_cmd
+from termseries.cli.validation import (
+    _VALID_OUTPUTS,
+    _VALID_PROTOCOLS,
+    _VALID_THEMES,
+    _parse_ratio,
+)
 from termseries.render import (
     _output_png,
     _render_png,
@@ -32,23 +38,20 @@ from termseries.sources.hass import (
 )
 from termseries.sources.polymarket import fetch_polymarket_series
 from termseries.sources.yahoo import _fetch_closes, fetch_yahoo_series
-from termseries.terminal import (
-    _VALID_OUTPUTS,
-    _VALID_PROTOCOLS,
-    _VALID_THEMES,
-    _copy_to_clipboard,
+from termseries.terminal.clipboard import _copy_to_clipboard
+from termseries.terminal.environment import (
     _detect_dark_terminal,
     _is_docker,
     _is_iterm2,
     _is_kitty,
     _is_sixel_terminal,
     _is_ssh_session,
-    _parse_ratio,
-    _png_dimensions,
+)
+from termseries.terminal.geometry import _png_dimensions, _terminal_pixel_width
+from termseries.terminal.graphics import (
     _print_iterm2_png,
     _print_kitty_png,
     _print_sixel_png,
-    _terminal_pixel_width,
 )
 from termseries.timeseries.gaps import insert_gaps
 from termseries.timeseries.periods import (

@@ -29,7 +29,7 @@ from termseries.cli.validation import (
     _validate_theme,
     _validate_tz,
 )
-from termseries.panes import PaneOptions
+from termseries.terminal.panes.session import PaneOptions
 from termseries.types import Backend, ColorCycle, LineStyle, Mode
 
 
@@ -454,7 +454,7 @@ def main(
     if floating:
         prefs.flags.append("--floating")
         if not dry_run and ctx.invoked_subcommand in (*SOURCES, "show"):
-            from termseries import rex_chart
+            from termseries.terminal.panes import rex_chart
 
             try:
                 rex_chart.origin(pane_host)

@@ -13,9 +13,8 @@ import typer
 from termseries.chart.preparation import RIGHT_AXIS_MODES
 from termseries.chart.transforms import baseline_date
 from termseries.cli.preferences import PreferenceReport
-from termseries.cli.validation import _resolve_pixel_size
-from termseries.panes import PaneOptions
-from termseries.terminal import _parse_ratio
+from termseries.cli.validation import _parse_ratio, _resolve_pixel_size
+from termseries.terminal.panes.session import PaneOptions
 from termseries.timeseries.periods import parse_time_bound, resolve_tz
 from termseries.types import Backend, ColorCycle, LineStyle, Mode
 

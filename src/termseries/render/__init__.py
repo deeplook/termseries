@@ -18,9 +18,6 @@ from termseries.chart.transforms import _transform_delta as _transform_delta
 from termseries.chart.transforms import _transform_drawdown as _transform_drawdown
 from termseries.chart.transforms import _transform_indexed as _transform_indexed
 from termseries.chart.transforms import _transform_returns as _transform_returns
-from termseries.detect import detect_supported_image_protocols
-from termseries.pane_chart import PaneChart
-from termseries.panes import DEFAULT_PANE, PaneOptions
 from termseries.render.axes import (
     _calendar_divider_locator as _calendar_divider_locator,
 )
@@ -30,19 +27,24 @@ from termseries.render.axes import (
 from termseries.render.figure import _render_png as _render_png
 from termseries.render.legend import _display_series_name as _display_series_name
 from termseries.render.legend import _legend_layout as _legend_layout
-from termseries.terminal import (
-    _copy_to_clipboard,
+from termseries.terminal.clipboard import _copy_to_clipboard
+from termseries.terminal.detect import detect_supported_image_protocols
+from termseries.terminal.environment import (
     _is_docker,
     _is_ghostty,
     _is_iterm2,
     _is_kitty,
     _is_sixel_terminal,
     _is_ssh_session,
-    _png_dimensions,
+)
+from termseries.terminal.geometry import _png_dimensions
+from termseries.terminal.graphics import (
     _print_iterm2_png,
     _print_kitty_png,
     _print_sixel_png,
 )
+from termseries.terminal.panes.chart import PaneChart
+from termseries.terminal.panes.session import DEFAULT_PANE, PaneOptions
 
 _FILENAME_UNSAFE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
@@ -138,7 +140,7 @@ def _output_png(
     if output == "pane":
         from tempfile import NamedTemporaryFile
 
-        from termseries.panes import present
+        from termseries.terminal.panes.session import present
 
         if pane is not None and present(png, pane, quiet, chart=pane_chart):
             return "pane"

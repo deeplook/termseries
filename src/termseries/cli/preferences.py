@@ -9,10 +9,28 @@ from pathlib import Path
 from typing import TypeVar
 
 import typer
+from dotenv import dotenv_values
 
-from termseries.terminal import _config_path, _load_config, _parse_ratio
+from termseries.cli.validation import _parse_ratio
 
 T = TypeVar("T")
+
+
+def _config_path() -> Path | None:
+    """Prefer the working directory over the user configuration."""
+    candidates = (
+        Path.cwd() / ".termseries.env",
+        Path.home() / ".config" / "termseries" / "termseries.env",
+    )
+    return next((path for path in candidates if path.is_file()), None)
+
+
+def _load_config(path: Path | None = None) -> dict[str, str]:
+    path = path or _config_path()
+    if path is None:
+        return {}
+    raw = dotenv_values(path)
+    return {k.lower(): v for k, v in raw.items() if v is not None}
 
 
 def parse_bool(value: str) -> bool:

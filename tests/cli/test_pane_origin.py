@@ -8,8 +8,10 @@ from unittest.mock import patch
 
 import pytest
 
-from termseries import herdr, pane_process, panes, rex
 from termseries.cli import app
+from termseries.terminal.panes import herdr, rex
+from termseries.terminal.panes import process as pane_process
+from termseries.terminal.panes import session as panes
 from tests.cli.support import runner
 
 
@@ -110,7 +112,7 @@ def test_herdr_splits_and_runs_only_in_created_pane(split, direction):
         sys.executable,
         "-I",
         "-m",
-        "termseries.pane_viewer",
+        "termseries.terminal.panes.viewer",
         "herdr",
         "a socket",
     ]

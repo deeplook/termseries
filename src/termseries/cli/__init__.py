@@ -19,6 +19,10 @@ from termseries.cli.diagnostics import _debug_echo as _debug_echo
 from termseries.cli.options import _version_callback as _version_callback
 from termseries.cli.options import main as main
 from termseries.cli.pipeline import _run_source as _run_source
+from termseries.cli.preferences import _load_config as _load_config
+from termseries.cli.validation import _VALID_PROTOCOLS as _VALID_PROTOCOLS
+from termseries.cli.validation import _VALID_THEMES as _VALID_THEMES
+from termseries.cli.validation import _parse_ratio as _parse_ratio
 from termseries.cli.validation import _parse_reload as _parse_reload
 from termseries.cli.validation import _parse_time_bound as _parse_time_bound
 from termseries.cli.validation import _resolve_pixel_size as _resolve_pixel_size
@@ -32,11 +36,6 @@ from termseries.cli.validation import _validate_protocol as _validate_protocol
 from termseries.cli.validation import _validate_resample as _validate_resample
 from termseries.cli.validation import _validate_theme as _validate_theme
 from termseries.cli.validation import _validate_tz as _validate_tz
-from termseries.detect import (
-    supports_iterm2_inline_images as supports_iterm2_inline_images,
-)
-from termseries.detect import supports_kitty_graphics as supports_kitty_graphics
-from termseries.detect import supports_sixel as supports_sixel
 from termseries.render import _output_png as _output_png
 from termseries.render import _render_png as _render_png
 from termseries.sources.csv import fetch_csv_series as fetch_csv_series
@@ -55,16 +54,19 @@ from termseries.sources.polymarket import (
 )
 from termseries.sources.yahoo import fetch_yahoo_series as fetch_yahoo_series
 from termseries.sources.yahoo import yahoo_auto_interval as yahoo_auto_interval
-from termseries.terminal import _VALID_PROTOCOLS as _VALID_PROTOCOLS
-from termseries.terminal import _VALID_THEMES as _VALID_THEMES
-from termseries.terminal import _is_docker as _is_docker
-from termseries.terminal import _is_iterm2 as _is_iterm2
-from termseries.terminal import _is_kitty as _is_kitty
-from termseries.terminal import _is_sixel_terminal as _is_sixel_terminal
-from termseries.terminal import _is_ssh_session as _is_ssh_session
-from termseries.terminal import _load_config as _load_config
-from termseries.terminal import _parse_ratio as _parse_ratio
-from termseries.terminal import _terminal_pixel_width as _terminal_pixel_width
+from termseries.terminal.detect import (
+    supports_iterm2_inline_images as supports_iterm2_inline_images,
+)
+from termseries.terminal.detect import (
+    supports_kitty_graphics as supports_kitty_graphics,
+)
+from termseries.terminal.detect import supports_sixel as supports_sixel
+from termseries.terminal.environment import _is_docker as _is_docker
+from termseries.terminal.environment import _is_iterm2 as _is_iterm2
+from termseries.terminal.environment import _is_kitty as _is_kitty
+from termseries.terminal.environment import _is_sixel_terminal as _is_sixel_terminal
+from termseries.terminal.environment import _is_ssh_session as _is_ssh_session
+from termseries.terminal.geometry import _terminal_pixel_width as _terminal_pixel_width
 from termseries.timeseries.periods import TUI_PERIOD_CHOICES as TUI_PERIOD_CHOICES
 from termseries.timeseries.periods import parse_period as parse_period
 from termseries.timeseries.periods import parse_time_bound as parse_time_bound

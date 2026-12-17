@@ -13,8 +13,8 @@ import pytest
 import yaml
 from PIL import Image
 
-from termseries import panes
 from termseries.cli import app
+from termseries.terminal.panes import session as panes
 from tests.cli.support import runner
 
 ROOT = Path(__file__).resolve().parents[1]

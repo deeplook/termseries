@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 
-from termseries.pane_process import query
+from termseries.terminal.panes.process import query
 
 _BUNDLED_CLI = (
     "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"

@@ -9,8 +9,8 @@ from pathlib import Path
 from typing import Any
 
 from termseries.render import _render_png as _render_png
-from termseries.terminal import _copy_to_clipboard as _copy_to_clipboard
-from termseries.terminal import _is_ghostty as _is_ghostty
+from termseries.terminal.clipboard import _copy_to_clipboard as _copy_to_clipboard
+from termseries.terminal.environment import _is_ghostty as _is_ghostty
 from termseries.types import TimeSeries
 
 

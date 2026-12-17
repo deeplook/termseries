@@ -14,7 +14,7 @@ from termseries.chart.modes.seasonal import prepare_seasonal
 from termseries.cli.automation import check_paths, preview, write_metadata
 from termseries.cli.config import CliConfig, get_config
 from termseries.cli.diagnostics import _debug_echo
-from termseries.terminal import _png_dimensions
+from termseries.terminal.geometry import _png_dimensions
 from termseries.timeseries.gaps import apply_gaps
 from termseries.timeseries.periods import TUI_PERIOD_CHOICES, resolve_tz
 from termseries.timeseries.windows import filtered_data
@@ -278,8 +278,8 @@ def _render_once(
 
     pane_chart = None
     if fit_pane and pixels is not None:
-        from termseries.pane_chart import PaneChart
-        from termseries.terminal import _detect_dark_terminal
+        from termseries.terminal.environment import _detect_dark_terminal
+        from termseries.terminal.panes.chart import PaneChart
 
         render_kwargs["theme"] = (
             "dark" if _detect_dark_terminal(opts.theme) else "light"
@@ -323,7 +323,7 @@ def _render_size(
     pixels: tuple[int, int] | None = opts.size.pixel_size
     if pixels is None and opts.size.ratio is None and opts.backend != Backend.plotly:
         if opts.output == "pane":
-            from termseries.panes import pane_size
+            from termseries.terminal.panes.session import pane_size
 
             try:
                 pixels = pane_size(opts.pane)

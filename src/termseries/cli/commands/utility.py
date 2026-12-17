@@ -10,15 +10,15 @@ import typer
 
 from termseries.cli.config import get_config
 from termseries.cli.reports import capabilities_report, emit_json
-from termseries.terminal import (
+from termseries.terminal.environment import (
     _is_docker,
     _is_ghostty,
     _is_iterm2,
     _is_kitty,
     _is_sixel_terminal,
     _is_ssh_session,
-    _terminal_pixel_width,
 )
+from termseries.terminal.geometry import _terminal_pixel_width
 
 JsonOption = Annotated[bool, typer.Option("--json", help="Write a JSON report.")]
 
@@ -45,8 +45,8 @@ def info(as_json: JsonOption = False) -> None:
     """Show terminal environment and inline image protocol support."""
     import os
 
-    from termseries.detect import detect_supported_image_protocols
     from termseries.render import _inline_protocol
+    from termseries.terminal.detect import detect_supported_image_protocols
 
     if as_json:
         # Even on a TTY, stdout must contain only JSON, never query bytes.

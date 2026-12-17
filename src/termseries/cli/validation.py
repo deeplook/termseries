@@ -8,7 +8,6 @@ from datetime import datetime, timezone
 import typer
 
 from termseries.chart.modes.seasonal import parse_cycle
-from termseries.terminal import _VALID_PROTOCOLS, _VALID_THEMES
 from termseries.timeseries.periods import (
     parse_time_bound,
     parse_user_period,
@@ -16,6 +15,35 @@ from termseries.timeseries.periods import (
 )
 from termseries.timeseries.resampling import resample_series
 from termseries.timeseries.windows import fetch_window
+
+_VALID_THEMES = frozenset({"dark", "light", "auto"})
+_VALID_OUTPUTS = frozenset({"auto", "inline", "pane", "-"})
+_VALID_PROTOCOLS = frozenset({"auto", "kitty", "iterm2", "sixel"})
+
+
+def _parse_ratio(value: str) -> tuple[int, int]:
+    """Parse ratio strings like ``"4:1"`` or ``"16:10"`` into ``(w, h)``."""
+    s = value.strip()
+    parts = s.split(":")
+    if len(parts) != 2:
+        raise typer.BadParameter('ratio must look like "4:1" or "16:10"')
+    w_s, h_s = (p.strip() for p in parts)
+    if not w_s or not h_s:
+        raise typer.BadParameter('ratio must look like "4:1" or "16:10"')
+    try:
+        w = int(w_s)
+        h = int(h_s)
+    except ValueError as e:
+        raise typer.BadParameter('ratio must use integers like "4:1"') from e
+    if w <= 0 or h <= 0:
+        raise typer.BadParameter("ratio components must be positive")
+    if max(w, h) / min(w, h) > 100:
+        raise typer.BadParameter(
+            "ratio is too extreme (max 100:1) -- it would degenerate the "
+            "figure to a near-zero-height/width image"
+        )
+    return w, h
+
 
 # Public APIs that rate-limit clients; local files and a user's own server do not.
 _REMOTE_SOURCES = ("yahoo", "polymarket")

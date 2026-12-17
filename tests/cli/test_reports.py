@@ -29,7 +29,8 @@ def test_config_json(tmp_path):
 def test_info_json_avoids_probes_and_private_environment(monkeypatch):
     monkeypatch.setenv("SSH_CONNECTION", "private-address")
     with patch(
-        "termseries.detect.detect_supported_image_protocols", side_effect=AssertionError
+        "termseries.terminal.detect.detect_supported_image_protocols",
+        side_effect=AssertionError,
     ):
         payload = report("--no-config", "info")
     assert payload["stdout_is_tty"] is False

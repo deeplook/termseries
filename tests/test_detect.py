@@ -1,4 +1,4 @@
-"""Tests for termseries.detect module."""
+"""Tests for termseries.terminal.detect module."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from termseries.detect import (
+from termseries.terminal.detect import (
     _read_response,
     detect_supported_image_protocols,
     supports_iterm2_inline_images,
@@ -31,7 +31,7 @@ class TestReadResponse:
         """If stdin fd is not a tty, return b''."""
         with (
             patch("sys.stdin") as mock_stdin,
-            patch("termseries.detect.os.isatty", return_value=False),
+            patch("termseries.terminal.detect.os.isatty", return_value=False),
         ):
             mock_stdin.fileno.return_value = 0
             assert _read_response(0.1) == b""
@@ -39,8 +39,8 @@ class TestReadResponse:
     def test_no_termios_returns_empty(self) -> None:
         """On platforms without termios/tty (e.g. Windows), return b'' up front."""
         with (
-            patch("termseries.detect.termios", None),
-            patch("termseries.detect.tty", None),
+            patch("termseries.terminal.detect.termios", None),
+            patch("termseries.terminal.detect.tty", None),
         ):
             assert _read_response(0.1) == b""
 
@@ -51,18 +51,20 @@ class TestReadResponse:
         """With a real tty, read data until stream goes quiet."""
         with (
             patch("sys.stdin") as mock_stdin,
-            patch("termseries.detect.os.isatty", return_value=True),
-            patch("termseries.detect.termios.tcgetattr", return_value=[]),
-            patch("termseries.detect.tty.setcbreak"),
-            patch("termseries.detect.termios.tcsetattr"),
+            patch("termseries.terminal.detect.os.isatty", return_value=True),
+            patch("termseries.terminal.detect.termios.tcgetattr", return_value=[]),
+            patch("termseries.terminal.detect.tty.setcbreak"),
+            patch("termseries.terminal.detect.termios.tcsetattr"),
             patch(
-                "termseries.detect.select.select",
+                "termseries.terminal.detect.select.select",
                 side_effect=[
                     ([0], [], []),  # first call: data ready
                     ([], [], []),  # second call: quiet — break
                 ],
             ),
-            patch("termseries.detect.os.read", return_value=b"\x1b_Gresp\x1b\\"),
+            patch(
+                "termseries.terminal.detect.os.read", return_value=b"\x1b_Gresp\x1b\\"
+            ),
         ):
             mock_stdin.fileno.return_value = 0
             result = _read_response(0.5)
@@ -75,12 +77,14 @@ class TestReadResponse:
         """An empty os.read() (EOF) breaks the loop."""
         with (
             patch("sys.stdin") as mock_stdin,
-            patch("termseries.detect.os.isatty", return_value=True),
-            patch("termseries.detect.termios.tcgetattr", return_value=[]),
-            patch("termseries.detect.tty.setcbreak"),
-            patch("termseries.detect.termios.tcsetattr"),
-            patch("termseries.detect.select.select", return_value=([0], [], [])),
-            patch("termseries.detect.os.read", return_value=b""),
+            patch("termseries.terminal.detect.os.isatty", return_value=True),
+            patch("termseries.terminal.detect.termios.tcgetattr", return_value=[]),
+            patch("termseries.terminal.detect.tty.setcbreak"),
+            patch("termseries.terminal.detect.termios.tcsetattr"),
+            patch(
+                "termseries.terminal.detect.select.select", return_value=([0], [], [])
+            ),
+            patch("termseries.terminal.detect.os.read", return_value=b""),
         ):
             mock_stdin.fileno.return_value = 0
             result = _read_response(0.5)
@@ -97,7 +101,7 @@ class TestSupportsIterm2InlineImages:
         mock_stdout = MagicMock()
         with (
             patch("sys.stdout", mock_stdout),
-            patch("termseries.detect._read_response", return_value=response),
+            patch("termseries.terminal.detect._read_response", return_value=response),
         ):
             return supports_iterm2_inline_images()
 
@@ -121,7 +125,7 @@ class TestSupportsKittyGraphics:
         mock_stdout = MagicMock()
         with (
             patch("sys.stdout", mock_stdout),
-            patch("termseries.detect._read_response", return_value=response),
+            patch("termseries.terminal.detect._read_response", return_value=response),
         ):
             return supports_kitty_graphics()
 
@@ -145,7 +149,7 @@ class TestSupportsSixel:
         mock_stdout = MagicMock()
         with (
             patch("sys.stdout", mock_stdout),
-            patch("termseries.detect._read_response", return_value=response),
+            patch("termseries.terminal.detect._read_response", return_value=response),
         ):
             return supports_sixel()
 
@@ -175,7 +179,7 @@ class TestSupportsSixel:
 class TestDetectSupportedImageProtocols:
     def test_returns_dict_with_all_keys(self) -> None:
         with patch(
-            "termseries.detect._read_response",
+            "termseries.terminal.detect._read_response",
             return_value=b"\x1b_Gi=31;OK\x1b\\\x1b[?64;1;22c",
         ) as read:
             result = detect_supported_image_protocols()
@@ -184,7 +188,7 @@ class TestDetectSupportedImageProtocols:
 
     def test_multiple_replies_are_parsed_independently(self) -> None:
         reply = b"\x1b]1337;Capabilities=F\x07\x1b_Gi=31;EINVAL\x1b\\\x1b[?64;4c"
-        with patch("termseries.detect._read_response", return_value=reply):
+        with patch("termseries.terminal.detect._read_response", return_value=reply):
             assert detect_supported_image_protocols() == {
                 "iterm2": True,
                 "kitty": False,
@@ -203,29 +207,31 @@ class TestDetectSupportedImageProtocols:
 def test_query_waits_for_cbreak_and_preserves_pending_input(pending: bool) -> None:
     import os
 
-    from termseries import detect
+    from termseries.terminal import detect
 
     events = []
     with (
         patch("sys.stdin") as stdin,
         patch("sys.stdout") as stdout,
-        patch("termseries.detect.os.isatty", return_value=True),
-        patch("termseries.detect.os.ttyname", return_value="/dev/tty1"),
-        patch("termseries.detect.os.tcgetpgrp", return_value=os.getpgrp()),
-        patch("termseries.detect.termios.tcgetattr", return_value=[]),
+        patch("termseries.terminal.detect.os.isatty", return_value=True),
+        patch("termseries.terminal.detect.os.ttyname", return_value="/dev/tty1"),
+        patch("termseries.terminal.detect.os.tcgetpgrp", return_value=os.getpgrp()),
+        patch("termseries.terminal.detect.termios.tcgetattr", return_value=[]),
         patch(
-            "termseries.detect.tty.setcbreak",
+            "termseries.terminal.detect.tty.setcbreak",
             side_effect=lambda *_: events.append("ready"),
         ),
         patch(
-            "termseries.detect.termios.tcsetattr",
+            "termseries.terminal.detect.termios.tcsetattr",
             side_effect=lambda *_: events.append("restore"),
         ),
         patch(
-            "termseries.detect.select.select",
+            "termseries.terminal.detect.select.select",
             side_effect=[([0] if pending else [], [], []), ([0], [], []), ([], [], [])],
         ),
-        patch("termseries.detect.os.read", return_value=b"\x1b_Gi=31;OK\x1b\\") as read,
+        patch(
+            "termseries.terminal.detect.os.read", return_value=b"\x1b_Gi=31;OK\x1b\\"
+        ) as read,
     ):
         stdin.fileno.return_value = 0
         stdout.buffer.write.side_effect = lambda _: events.append("query")

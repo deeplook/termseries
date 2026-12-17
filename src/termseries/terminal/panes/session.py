@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import os
-import shlex
 import socket
 import stat
 import subprocess
@@ -15,10 +14,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import uuid4
 
-from termseries import herdr, rex
-from termseries.pane_chart import PaneChart
-from termseries.pane_process import lineage
-from termseries.terminal import _is_ssh_session
+from termseries.terminal.environment import _is_ssh_session
+from termseries.terminal.panes import herdr, iterm2, rex
+from termseries.terminal.panes.chart import PaneChart
+from termseries.terminal.panes.process import lineage
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,26 +41,6 @@ class PaneOptions:
 
 
 DEFAULT_PANE = PaneOptions()
-
-_ITERM = """
-on run argv
-    set origin to item 1 of argv
-    set viewer to item 2 of argv
-    tell application id "com.googlecode.iterm2"
-        repeat with win in windows
-            repeat with t in tabs of win
-                repeat with s in sessions of t
-                    if unique ID of s is origin then
-                        tell s to split horizontally with default profile command viewer
-                        return
-                    end if
-                end repeat
-            end repeat
-        end repeat
-    end tell
-    error "Originating iTerm2 session not found"
-end run
-"""
 
 
 def _origin(pane: str) -> tuple[str, str]:
@@ -118,21 +97,21 @@ def _directory() -> Path:
 
 
 def _launch(kind: str, origin: str, address: Path, pane: PaneOptions) -> None:
-    viewer = [sys.executable, "-I", "-m", "termseries.pane_viewer", kind, str(address)]
+    viewer = [
+        sys.executable,
+        "-I",
+        "-m",
+        "termseries.terminal.panes.viewer",
+        kind,
+        str(address),
+    ]
     if kind == "herdr":
         herdr.launch(origin, viewer, pane.split, pane.percent)
         return
     if kind == "rex":
         command = rex.split_command(origin, viewer, pane.split, pane.percent)
     else:
-        if pane.split not in ("below", "right") or pane.percent != 50:
-            raise RuntimeError("iTerm2 supports below or right at 50% only.")
-        script = (
-            _ITERM
-            if pane.split == "below"
-            else _ITERM.replace("split horizontally", "split vertically")
-        )
-        command = ["/usr/bin/osascript", "-e", script, "--", origin, shlex.join(viewer)]
+        command = iterm2.split_command(origin, viewer, pane.split, pane.percent)
     try:
         result = subprocess.run(command, capture_output=True, text=True, timeout=15)
     except subprocess.TimeoutExpired as exc:

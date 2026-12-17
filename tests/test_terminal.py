@@ -7,16 +7,18 @@ from pathlib import Path
 import pytest
 import typer
 
-from termseries.terminal import (
+from termseries.cli.preferences import _load_config
+from termseries.cli.validation import _parse_ratio
+from termseries.terminal.environment import (
     _detect_dark_terminal,
     _is_docker,
     _is_iterm2,
     _is_kitty,
     _is_sixel_terminal,
     _is_ssh_session,
-    _load_config,
-    _parse_ratio,
-    _png_dimensions,
+)
+from termseries.terminal.geometry import _png_dimensions
+from termseries.terminal.graphics import (
     _print_iterm2_png,
     _print_kitty_png,
     _print_sixel_png,
@@ -146,7 +148,7 @@ class TestIsDocker:
         dockerenv = tmp_path / ".dockerenv"
         dockerenv.touch()
         monkeypatch.setattr(
-            "termseries.terminal.Path", lambda p: tmp_path / p.lstrip("/")
+            "termseries.terminal.environment.Path", lambda p: tmp_path / p.lstrip("/")
         )
         assert _is_docker() is True
 
@@ -154,7 +156,7 @@ class TestIsDocker:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr(
-            "termseries.terminal.Path", lambda p: tmp_path / p.lstrip("/")
+            "termseries.terminal.environment.Path", lambda p: tmp_path / p.lstrip("/")
         )
         assert _is_docker() is False
 

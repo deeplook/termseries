@@ -9,8 +9,9 @@ from contextlib import ExitStack, suppress
 from pathlib import Path
 from uuid import uuid4
 
-from termseries import panes, rex
-from termseries.pane_process import query, run
+from termseries.terminal.panes import rex
+from termseries.terminal.panes import session as panes
+from termseries.terminal.panes.process import query, run
 
 SCRIPT = Path(__file__).with_name("layer.lua").resolve()
 
@@ -70,7 +71,7 @@ class Layer:
             sys.executable,
             "-I",
             "-m",
-            "termseries.pane_viewer",
+            "termseries.terminal.panes.viewer",
             "rex",
             str(sockets / token),
         ]

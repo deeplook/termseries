@@ -121,7 +121,7 @@ pane_app = typer.Typer(help="Control floating charts.", no_args_is_help=True)
 @pane_app.command("toggle")
 def toggle(ctx: typer.Context) -> None:
     """Hide or restore the latest floating chart from this Rex block."""
-    from termseries import rex_chart
+    from termseries.terminal.panes import rex_chart
 
     try:
         typer.echo(rex_chart.toggle(ctx.obj))

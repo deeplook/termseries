@@ -18,12 +18,9 @@ from textual.widgets import Input, Select
 from textual.widgets._select import SelectOverlay
 
 from termseries.chart.choices import mode_choice, mode_choices
-from termseries.terminal import (
-    _is_docker,
-    _is_ssh_session,
-    _parse_ratio,
-    _png_dimensions,
-)
+from termseries.cli.validation import _parse_ratio
+from termseries.terminal.environment import _is_docker, _is_ssh_session
+from termseries.terminal.geometry import _png_dimensions
 from termseries.timeseries.cache import ObservationCache
 from termseries.timeseries.periods import (
     parse_time_bound,

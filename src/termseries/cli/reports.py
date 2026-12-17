@@ -8,7 +8,7 @@ from importlib.util import find_spec
 
 import typer
 
-from termseries.terminal import _VALID_PROTOCOLS
+from termseries.cli.validation import _VALID_PROTOCOLS
 from termseries.types import Backend, Mode
 
 SOURCES = ("yahoo", "polymarket", "csv", "hass", "obsidian")

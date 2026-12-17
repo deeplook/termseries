@@ -433,7 +433,7 @@ def test_extended_hours_are_requested_only_by_their_flag(
 
 
 def test_pane_chart_round_trips_the_trading_clock() -> None:
-    from termseries.pane_chart import PaneChart
+    from termseries.terminal.panes.chart import PaneChart
 
     clock = TradingClock(
         yahoo_session_intervals(metadata(), extended=True),

@@ -15,8 +15,10 @@ import pytest
 from PIL import Image
 from typer.testing import CliRunner
 
-from termseries import app, panes, rex
-from termseries import rex_chart as chart
+from termseries import app
+from termseries.terminal.panes import rex
+from termseries.terminal.panes import rex_chart as chart
+from termseries.terminal.panes import session as panes
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = "block:abcd"

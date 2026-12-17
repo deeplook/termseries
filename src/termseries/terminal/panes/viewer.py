@@ -8,13 +8,9 @@ import shutil
 import socket
 import sys
 
-from termseries.pane_chart import PaneChart
-from termseries.terminal import (
-    _png_dimensions,
-    _print_iterm2_png,
-    _print_kitty_png,
-    _terminal_pixels,
-)
+from termseries.terminal.geometry import _png_dimensions, _terminal_pixels
+from termseries.terminal.graphics import _print_iterm2_png, _print_kitty_png
+from termseries.terminal.panes.chart import PaneChart
 
 
 def _grid() -> os.terminal_size:

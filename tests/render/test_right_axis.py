@@ -17,7 +17,7 @@ from termseries.chart.preparation import (
     split_right_axis,
 )
 from termseries.render import _render_png
-from termseries.terminal import _png_dimensions
+from termseries.terminal.geometry import _png_dimensions
 from tests.conftest import make_series
 
 PRICE_VOLUME = {"price": make_series(base=60000.0), "volume": make_series(base=1200.0)}
