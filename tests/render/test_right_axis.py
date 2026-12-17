@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from unittest.mock import patch
 
 import matplotlib.pyplot as plt
 import pytest
 from matplotlib.colors import to_hex
+from matplotlib.legend import Legend
 
 from termseries.chart import RIGHT_AXIS_MODES, prepare_chart, split_right_axis
 from termseries.render import _render_png
@@ -99,9 +100,7 @@ class TestRenderPng:
             assert _png_dimensions(png) == (600, 150)
             left, right = fig.axes
             assert [line.get_label() for line in left.get_lines()] == ["price"]
-            assert [line.get_label() for line in right.get_lines()] == [
-                "volume (right)"
-            ]
+            assert [line.get_label() for line in right.get_lines()] == ["volume"]
             assert left.get_ylabel() == "Close (USD)"
             assert right.get_ylabel() == "shares"
             assert right.yaxis.get_label_position() == "right"
@@ -110,11 +109,140 @@ class TestRenderPng:
                 to_hex(line.get_color()) for ax in fig.axes for line in ax.get_lines()
             }
             assert len(colors) == 2
-            legend = right.get_legend()
-            assert [text.get_text() for text in legend.get_texts()] == [
-                "price",
-                "volume (right)",
+            # one legend per axis, each titled with its unit
+            legends = [c for c in right.get_children() if isinstance(c, Legend)]
+            assert sorted(
+                (
+                    legend.get_title().get_text(),
+                    [t.get_text() for t in legend.get_texts()],
+                )
+                for legend in legends
+            ) == [("Close (USD)", ["price"]), ("shares", ["volume"])]
+        finally:
+            plt.close(fig)
+
+    def render_data(self, series: dict[str, Any], **options: Any) -> tuple[bytes, Any]:
+        figures: list[Any] = []
+        with patch("termseries.render.figure.plt.close", figures.append):
+            png = _render_png(
+                series, (4, 1), "10d", theme="dark", save_dpi=50, **options
+            )
+        # A retry with room below closes its figure first; the outer one is discarded.
+        return png, figures[0]
+
+    def test_legends_avoid_the_data(self) -> None:
+        days = [datetime(2024, 1, 1 + i, tzinfo=timezone.utc) for i in range(10)]
+        series = {
+            "a": [(d, 10.0 - i) for i, d in enumerate(days)],  # top left is busy
+            "b": [(d, float(i)) for i, d in enumerate(days)],  # top right is busy
+        }
+        png, fig = self.render_data(series, right=("b",), right_unit="shares")
+        try:
+            # Still one chart without extra height: both legends are inside.
+            assert _png_dimensions(png) == (600, 150)
+            legends = {
+                legend.get_title().get_text(): legend
+                for legend in fig.axes[-1].get_children()
+                if isinstance(legend, Legend)
+            }
+            assert set(legends) == {"Close (USD)", "shares"}
+            # The busy corners are not used: the falling line starts top left
+            # and the rising one ends top right.
+            assert legends["Close (USD)"]._loc != 2  # upper left
+            assert legends["shares"]._loc != 1  # upper right
+        finally:
+            plt.close(fig)
+
+    def test_dense_data_moves_the_legends_below_the_plot(self) -> None:
+        start = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        days = [start + timedelta(days=i) for i in range(40)]
+        series = {
+            f"s{k}": [(d, float((i + k) % 2 * 9)) for i, d in enumerate(days)]
+            for k in range(4)
+        }
+        png, fig = self.render_data(series, right=("s3",))
+        try:
+            width, height = _png_dimensions(png)
+            assert height > 150  # the canvas grew to make room
+            below = _render_png(
+                series,
+                (4, 1),
+                "10d",
+                theme="dark",
+                save_dpi=50,
+                right=("s3",),
+                legends_below=True,
+            )
+            assert _png_dimensions(below) == (width, height)
+        finally:
+            plt.close(fig)
+
+    def test_legends_below_use_one_row_when_they_fit(self) -> None:
+        start = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        days = [start + timedelta(days=i) for i in range(40)]
+        series = {
+            f"s{k}": [(d, float((i + k) % 2 * 9)) for i, d in enumerate(days)]
+            for k in range(6)
+        }
+        _, fig = self.render_data(series, right=("s3", "s4", "s5"))
+        try:
+            legends = [c for c in fig.axes[-1].get_children() if isinstance(c, Legend)]
+            assert [legend._ncols for legend in legends] == [3, 3]  # one row each
+            assert all(
+                legend.get_window_extent().y1 < fig.axes[-1].get_window_extent().y0
+                for legend in legends
+            )
+        finally:
+            plt.close(fig)
+
+    def test_legends_below_fit_a_fixed_size_figure(self) -> None:
+        start = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        days = [start + timedelta(days=i) for i in range(40)]
+        series = {
+            f"s{k}": [(d, float((i + k) % 2 * 9)) for i, d in enumerate(days)]
+            for k in range(6)
+        }
+        # A given size cannot grow: the plot gives up height instead.
+        png, fig = self.render_data(
+            series, right=("s3", "s4", "s5"), figsize=(9.48, 5.28)
+        )
+        try:
+            assert _png_dimensions(png) == (474, 264)  # 50 dpi
+            canvas = fig.get_window_extent()
+            # The legends must clear the tick labels and the axis label too.
+            labels_bottom = (
+                fig.axes[0].xaxis.get_tightbbox(fig.canvas.get_renderer()).y0
+            )
+            legends = [c for c in fig.axes[-1].get_children() if isinstance(c, Legend)]
+            assert len(legends) == 2
+            for legend in legends:
+                box = legend.get_window_extent()
+                assert canvas.y0 <= box.y0 and box.y1 <= labels_bottom
+                assert canvas.x0 <= box.x0 and box.x1 <= canvas.x1
+        finally:
+            plt.close(fig)
+
+    def test_wide_legends_below_wrap_to_more_rows(self) -> None:
+        start = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        days = [start + timedelta(days=i) for i in range(40)]
+        series = {
+            f"a.{'x' * 20}{k}": [
+                (d, float((i + k) % 2 * 9)) for i, d in enumerate(days)
             ]
+            for k in range(8)
+        }
+        right = tuple(list(series)[4:])
+        png, fig = self.render_data(series, right=right)
+        try:
+            legends = [c for c in fig.axes[-1].get_children() if isinstance(c, Legend)]
+            assert all(1 <= legend._ncols < 4 for legend in legends)
+            canvas = fig.get_window_extent()
+            assert all(
+                canvas.x0 <= legend.get_window_extent().x0
+                and legend.get_window_extent().x1 <= canvas.x1
+                for legend in legends
+            )
+            assert _png_dimensions(png)[1] > 150
         finally:
             plt.close(fig)
 

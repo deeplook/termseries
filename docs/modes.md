@@ -43,8 +43,8 @@ selection and [Browser charts](browser.md) for renderer details.
 
 Series with different units, or with the same unit at very different scales,
 can share one chart with a second y-axis on the right. Pass `--right` for each
-series that should use it, by the name the legend shows, and `--right-unit` for
-its unit label. Without `--right-unit` both axes show the source's unit.
+series that should use it, by its full series name (the one in the error message
+if it is not found), and `--right-unit` for its unit label. Without `--right-unit` both axes show the source's unit.
 
 ```sh
 termseries --right sensors.humidity --right-unit % csv sensors.csv --last auto --unit °C
@@ -55,8 +55,16 @@ The first chart shows temperature in °C on the left and humidity in % on the
 right. The second compares two prices in USD whose scales differ.
 
 - Units label the axes; values are never converted.
-- Right-hand series keep their place in the color cycle, and the legend marks
-  them with "(right)".
+- Right-hand series keep their place in the color cycle. Each axis has its own
+  legend, titled with that axis's unit, the left one on the left and the right
+  one on the right. Each goes to the spot along its own side, from the edge
+  inwards, where it covers the least data. If every spot covers data, both legends move below
+  the plot (PNG) or into a row above it (Plotly). Below the plot, each legend
+  runs in one row when both fit across the width, and wraps to more rows if not. Plotly judges this from an
+  estimate of the legend size, so a much smaller or larger window can differ.
+- Legends drop any prefix shared by all series, such as `sensors.` in
+  `sensors.temp` and `sensors.humidity`. The title shows it instead, as
+  `sensors.*`, and Plotly hover text keeps the full name.
 - Each axis scales to its own series. In `log` mode both axes are logarithmic.
 - A second axis needs a unit, so it is available in the `absolute`, `log`,
   `cumulative` and `delta` modes only. The other modes plot percentages, ranks

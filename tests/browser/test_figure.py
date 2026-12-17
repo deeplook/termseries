@@ -226,18 +226,54 @@ def test_right_axis_traces_and_layout() -> None:
     )
     assert [(trace.name, trace.yaxis) for trace in fig.data] == [
         ("price", "y"),
-        ("volume (right)", "y2"),
+        ("volume", "y2"),
     ]
+    assert [trace.legend for trace in fig.data] == ["legend", "legend2"]
     assert fig.layout.yaxis.title.text == "Close (USD)"
     assert fig.layout.yaxis2.title.text == "shares"
     assert fig.layout.yaxis2.overlaying == "y"
     assert fig.layout.yaxis2.side == "right"
     assert fig.layout.yaxis2.showgrid is False
     assert fig.layout.margin.r == RIGHT_AXIS_MARGIN
-    # the legend sits in that margin, beside the second axis rather than on top of it
-    assert fig.layout.legend.xref == "container"
-    assert (fig.layout.legend.x, fig.layout.legend.xanchor) == (1, "right")
+    # one legend per axis, titled with its unit, inside the plot's upper corners
+    assert fig.layout.legend.title.text == "Close (USD)"
+    assert fig.layout.legend2.title.text == "shares"
+    assert (fig.layout.legend.xanchor, fig.layout.legend2.xanchor) == ("left", "right")
+    assert fig.layout.legend.x < 0.5 < fig.layout.legend2.x
+    assert fig.layout.legend.orientation is None
+    # a thin frame, as in the PNG; only inside the plot
+    for legend in (fig.layout.legend, fig.layout.legend2):
+        assert legend.borderwidth == 1 and legend.bordercolor
+    assert fig.layout.margin.t == 65
     assert fig.data[0].line.color != fig.data[1].line.color
+
+
+def test_axis_legends_go_where_they_cover_no_data() -> None:
+    pytest.importorskip("plotly")
+    hours = [START + timedelta(hours=h) for h in range(10)]
+    falling = [(t, float(10 - i)) for i, t in enumerate(hours)]
+    rising = [(t, float(i)) for i, t in enumerate(hours)]
+    fig = build_figure(
+        {"a": falling, "b": rising}, (4, 1), "1d", right=("b",), value_unit="USD"
+    )
+    # Each line fills the top corner on its own side, so neither legend sits there.
+    assert fig.layout.legend.y < 0.98
+    assert fig.layout.legend2.y < 0.98
+    assert fig.layout.legend.orientation is None
+
+
+def test_long_axis_legends_run_above_the_plot() -> None:
+    pytest.importorskip("plotly")
+    zigzag = [(START + timedelta(hours=h), float(h % 2 * 9)) for h in range(20)]
+    data = {f"sensor.room_{i}": zigzag for i in range(5)}
+    fig = build_figure(data, (4, 1), "1d", right=("sensor.room_4",))
+    assert [trace.name for trace in fig.data] == [f"room_{i}" for i in range(5)]
+    assert fig.layout.legend.orientation == fig.layout.legend2.orientation == "h"
+    assert fig.layout.legend.y == fig.layout.legend2.y > 1
+    assert fig.layout.margin.t > 65
+    # the shared prefix moves to the title; hover keeps the full name
+    assert fig.layout.title.text.endswith("sensor.*")
+    assert "sensor.room_0" in fig.data[0].hovertemplate
 
 
 def test_right_axis_follows_log_scale() -> None:
@@ -276,3 +312,12 @@ def test_dense_trace_marks_only_points_isolated_by_gaps() -> None:
 
     unbroken = {"A": [(stamp, 1.0) for stamp, _ in series["A"]]}
     assert build_figure(unbroken, (4, 1), "1d").data[0].mode == "lines"
+
+
+def test_legends_above_the_plot_have_no_frame() -> None:
+    pytest.importorskip("plotly")
+    names = ["a" * 40 + str(i) for i in range(12)]
+    data = dict.fromkeys(names, DATA["Sensor"])
+    fig = build_figure(data, (4, 1), "1d", right=tuple(names[6:]), value_unit="USD")
+    assert fig.layout.legend.orientation == "h"
+    assert not fig.layout.legend.borderwidth

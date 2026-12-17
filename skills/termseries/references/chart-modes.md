@@ -19,8 +19,9 @@ execute JavaScript.
 ## Two y-axes
 
 For series with different units or very different scales, check that
-`termseries -h` lists `--right`. Repeat `--right SERIES` for each exact legend
-label assigned to the right axis. Leave at least one series on the left.
+`termseries -h` lists `--right`. Repeat `--right SERIES` for each full series
+name (such as `sensors.humidity`, not the shortened legend label) assigned to
+the right axis. Leave at least one series on the left.
 Set the left unit with the source's `--unit` when supported. The right axis
 inherits it unless you specify `--right-unit`. These labels never convert
 values. Check both scales before comparing changes.

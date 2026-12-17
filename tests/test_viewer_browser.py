@@ -218,7 +218,7 @@ def test_csv_live_reload_with_quoted_paths_and_multiple_columns(tmp_path, monkey
                 page.fill("#series", shlex.join([str(second) + ":temp,humidity"]))
                 page.press("#series", "Enter")
                 page.wait_for_function(
-                    "document.getElementById('chart')?.data?.[0]?.name"
+                    "document.getElementById('chart')?.layout?.title?.text"
                     ".includes('Second Readings')"
                 )
                 assert len(page.evaluate("document.getElementById('chart').data")) == 2

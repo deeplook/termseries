@@ -3,19 +3,22 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from datetime import datetime, timezone
 from html import escape
 from typing import Any, cast
 
 from termseries.browser.modes import aligned_figure, rank_figure, ridge_figure
 from termseries.chart import prepare_chart, validate_data
+from termseries.labels import strip_common_prefix
+from termseries.legend_fit import INSET, choose_spots, spots
 from termseries.period import resolve_tz
 from termseries.seasonal import SECONDS_PER_WEEK, parse_cycle
 from termseries.trading_time import TradingClock
 from termseries.types import TimeSeries
 
-# Room right of the plot for the second axis (labels, title) and a legend beside it.
-RIGHT_AXIS_MARGIN = 220
+# Room right of the plot for the second axis's tick labels and title.
+RIGHT_AXIS_MARGIN = 95
 
 
 def require_plotly() -> Any:
@@ -47,6 +50,116 @@ def _lone_points(values: list[float]) -> list[bool]:
         here and not before and not after
         for before, here, after in zip(finite, finite[1:], finite[2:], strict=False)
     ]
+
+
+# Typical drawing size, used to turn legend text into plot fractions: the browser
+# picks the real size later, so the choice below is an estimate.
+_FIGURE_WIDTH = 1184
+
+
+def _plot_fractions(
+    plotted: dict[str, list[tuple[float, float]]],
+    right: Sequence[str],
+    scale: str,
+    xlim: tuple[float, float] | None,
+) -> list[list[tuple[float, float]]]:
+    """Each series as points in plot fractions, as Plotly's autorange would draw."""
+
+    def span(values: list[float], pad: float) -> tuple[float, float]:
+        low, high = min(values), max(values)
+        margin = (high - low) * pad or 0.5
+        return low - margin, high + margin
+
+    def value(y: float) -> float:
+        if scale != "log":
+            return y
+        return math.log10(y) if y > 0 else math.nan
+
+    finite_x = [x for points in plotted.values() for x, _ in points]
+    low_x, high_x = xlim or (min(finite_x), max(finite_x))
+    ranges = {}
+    for on_right in (False, True):
+        ys = [
+            value(y)
+            for name, points in plotted.items()
+            if (name in right) == on_right
+            for _, y in points
+            if math.isfinite(value(y))
+        ]
+        if ys:
+            ranges[on_right] = span(ys, 0.05)
+    lines = []
+    for name, points in plotted.items():
+        low_y, high_y = ranges.get(name in right, (0.0, 1.0))
+        lines.append(
+            [
+                (
+                    (x - low_x) / ((high_x - low_x) or 1),
+                    (value(y) - low_y) / ((high_y - low_y) or 1),
+                )
+                for x, y in points
+            ]
+        )
+    return lines
+
+
+def _axis_legends(
+    spec: Any,
+    labels: dict[str, str],
+    theme: str,
+    ratio: tuple[int, int],
+    lines: list[list[tuple[float, float]]],
+) -> dict[str, Any]:
+    """One legend per y-axis, each titled with its unit.
+
+    Each legend goes where it covers the least data, on its own side of the plot
+    and on a translucent background, so the plot keeps its full width. If every
+    spot covers noticeable data, both run horizontally in the band above the
+    plot instead.
+    """
+    background = "rgba(17,17,17,0.75)" if theme == "dark" else "rgba(255,255,255,0.75)"
+    frame = "rgba(200,200,200,0.6)" if theme == "dark" else "rgba(0,0,0,0.3)"
+    groups = (
+        (
+            "legend",
+            "left",
+            spec.ylabel,
+            [n for n in spec.series if n not in spec.right],
+        ),
+        ("legend2", "right", spec.right_ylabel or "", list(spec.right)),
+    )
+    plot_width = _FIGURE_WIDTH - 65 - RIGHT_AXIS_MARGIN
+    plot_height = max(100.0, _FIGURE_WIDTH * ratio[1] / ratio[0] - 130)
+    candidates = []
+    for _, side, title, names in groups:
+        entries = [labels[name] for name in names]
+        width = (30 + 7.5 * max(len(title), *map(len, entries)) + 20) / plot_width
+        height = (14 + 20 * (len(entries) + 1)) / plot_height
+        candidates.append(spots(side, width, height))
+    fits = all(first[3] - first[1] <= 1 - 2 * INSET for first, *_ in candidates)
+    choice = choose_spots(lines, candidates) if fits else None
+    legends: dict[str, Any] = {}
+    for index, (key, side, title, _) in enumerate(groups):
+        edge = 0.0 if side == "left" else 1.0
+        if choice is None:
+            place: dict[str, Any] = {
+                "x": edge,
+                "y": 1.02,
+                "yanchor": "bottom",
+                "orientation": "h",
+            }
+        else:
+            x0, y0, x1, _ = candidates[index][choice[index]]
+            place = {
+                "x": x0 if side == "left" else x1,
+                "y": y0,
+                "yanchor": "bottom",
+                "bgcolor": background,
+                "bordercolor": frame,
+                "borderwidth": 1,
+            }
+        legends[key] = {"title": {"text": escape(title)}, "xanchor": side, **place}
+    return legends
 
 
 def build_figure(
@@ -144,6 +257,10 @@ def build_figure(
         right=right,
         right_unit=right_unit,
     )
+    # Legends drop the prefix all series share; hover text keeps the full name.
+    labels, shared_prefix = strip_common_prefix(list(spec.series))
+    if title is None and shared_prefix:
+        layout["title"]["text"] += f" · {escape(shared_prefix)}*"
     # Reuse the project's existing categorical palettes exactly.
     from matplotlib import colormaps
     from matplotlib.colors import to_hex
@@ -151,6 +268,7 @@ def build_figure(
     cmap = colormaps[color_cycle]
     colors = [to_hex(cmap(i)) for i in range(cmap.N)]
     fig = go.Figure()
+    plotted: dict[str, list[tuple[float, float]]] = {}
     for index, (name, points) in enumerate(spec.series.items()):
         xs = [dt for dt, _ in points]
         ys = [v for _, v in points]
@@ -172,14 +290,22 @@ def build_figure(
                 dt.astimezone(timezone.utc).isoformat().replace("+00:00", "")
                 for dt in xs
             ]
+        plotted[name] = list(
+            zip(
+                (trace_x if time_axis == "trading" else [dt.timestamp() for dt in xs]),  # type: ignore[arg-type]
+                ys,
+                strict=True,
+            )
+        )
         # Dense traces drop markers, which would hide a point between two gaps.
         lone = _lone_points(ys) if len(xs) > 100 else []
         fig.add_trace(
             go.Scatter(
                 x=trace_x,
                 y=[v if math.isfinite(v) else None for v in ys],
-                name=escape(f"{name} (right)" if name in spec.right else name),
+                name=escape(labels[name]),
                 yaxis="y2" if name in spec.right else "y",
+                legend="legend2" if name in spec.right else "legend",
                 mode="lines+markers" if len(xs) <= 100 or any(lone) else "lines",
                 marker={"size": [6 if alone else 0 for alone in lone]}
                 if any(lone)
@@ -195,7 +321,13 @@ def build_figure(
                     "color": colors[index % len(colors)],
                 },
                 customdata=hover,
-                hovertemplate="%{customdata}<br>%{y}<extra>%{fullData.name}</extra>",
+                hovertemplate="%{customdata}<br>%{y}<extra>"
+                + (
+                    escape(name)
+                    if "%{" not in name and "<extra>" not in name
+                    else "%{fullData.name}"
+                )
+                + "</extra>",
             )
         )
     cycle_spec = parse_cycle(cycle) if mode == "seasonal" and cycle else None
@@ -212,16 +344,30 @@ def build_figure(
             "showgrid": False,
         }
     if spec.right:
-        # The default legend sits right of the plot area, on top of the second
-        # axis's labels and title: anchor it to the container's edge instead.
-        layout["legend"] = {"xref": "container", "x": 1, "xanchor": "right"}
+        if time_axis == "trading":
+            limits = (
+                tuple(trading_clock.position(dt, sentinel=True) for dt in xlim)
+                if xlim and trading_clock
+                else None
+            )
+        else:
+            limits = tuple(dt.timestamp() for dt in xlim) if xlim else None
+        layout.update(
+            _axis_legends(
+                spec,
+                labels,
+                theme,
+                ratio,
+                _plot_fractions(plotted, spec.right, spec.scale, limits),
+            )
+        )
     fig.update_layout(
         **layout,
         autosize=True,
         margin={
             "l": 65,
             "r": RIGHT_AXIS_MARGIN if spec.right else 25,
-            "t": 65,
+            "t": 95 if spec.right and layout["legend"].get("orientation") else 65,
             "b": 65,
         },
         xaxis=(

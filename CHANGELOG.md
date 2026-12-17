@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- With `--right`, each y-axis has its own legend, titled with its unit. Each sits at the spot along its side of the plot, from the edge inwards, where it covers the least data; if none fits, both move below the plot (PNG) or into a row above it (Plotly). Below the plot they run in as few rows as fit, and charts with a given size keep the legends inside the image. The Plotly plot gains about 15% width.
+- Legends drop any prefix shared by all series (cut after a separator) and the title shows it as `prefix*`; Plotly hover text keeps the full name. The `(right)` suffix is gone from legend labels.
+
 ## [0.7.0] - 2026-12-17
 
 ### Added

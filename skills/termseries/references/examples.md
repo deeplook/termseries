@@ -38,8 +38,8 @@ sensitive whenever the underlying data is sensitive.
 termseries --no-config --right sensors.humidity --right-unit % --output climate.png csv sensors.csv:inside,humidity --last auto --unit °C
 ```
 
-Check that the left axis shows °C and the right axis shows %. The legend
-marks the humidity series with `(right)`.
+Check that the left axis shows °C and the right axis shows %. Each axis has its
+own legend, titled with its unit, and the humidity series is in the right one.
 
 ## Compare two floating charts in Rex
 
