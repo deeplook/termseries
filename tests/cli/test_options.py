@@ -9,6 +9,7 @@ import pytest
 from typer.testing import Result
 
 from termseries.cli import app
+from tests.browser.support import needs_plotly
 from tests.cli.support import _FAKE_DATA, _FAKE_PNG, _plain, runner
 
 
@@ -622,6 +623,7 @@ class TestRightAxis:
 @pytest.mark.parametrize(
     ("duration", "code"), [("2147483", 0), ("2147484", 2), ("30d", 2)]
 )
+@needs_plotly
 def test_browser_timer_limit(duration, code):
     result = runner.invoke(
         app,

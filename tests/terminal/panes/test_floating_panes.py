@@ -20,7 +20,7 @@ from termseries.terminal.panes import rex
 from termseries.terminal.panes import rex_chart as chart
 from termseries.terminal.panes import session as panes
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 ORIGIN = "block:abcd"
 
 

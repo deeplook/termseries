@@ -72,8 +72,8 @@ check:
 	$(RUN) mypy src
 
 test-fast:
-	$(PYTEST) tests/cli tests/render/test_transforms.py tests/test_period.py \
-		tests/test_window.py tests/test_gaps.py tests/test_csv_source.py
+	$(PYTEST) tests/cli tests/chart/test_transforms.py tests/timeseries/test_period.py \
+		tests/timeseries/test_window.py tests/timeseries/test_gaps.py tests/sources/test_csv_source.py
 
 # Keep the coverage threshold without replacing a developer's .coverage file.
 test-full:
@@ -81,13 +81,13 @@ test-full:
 		COVERAGE_FILE="$$tmp/.coverage" $(PYTEST) --cov=src --cov-report=term tests
 
 test-browser:
-	$(PYTEST) -rs -m browser tests/test_viewer_browser.py tests/test_agent_examples.py
+	$(PYTEST) -rs -m browser tests/browser/test_viewer_browser.py tests/integration/test_agent_examples.py
 
 test-agents:
-	$(PYTEST) -rs tests/test_agent_examples.py tests/cli/test_reports.py tests/cli/test_automation.py tests/cli/test_skills.py tests/test_skill_package.py
+	$(PYTEST) -rs tests/integration/test_agent_examples.py tests/cli/test_reports.py tests/cli/test_automation.py tests/cli/test_skills.py tests/integration/test_skill_package.py
 
 test-docker:
-	$(PYTEST) -m docker tests/test_docker.py
+	$(PYTEST) -m docker tests/integration/test_docker.py
 
 smoke:
 	$(PYTEST) tests/test_smoke.py

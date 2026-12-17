@@ -148,3 +148,10 @@ def test_non_fill_output_has_no_fill_markup() -> None:
     assert "max(320px, min(85vh, 25vw))" in default
     assert "90vh" in render_html(DATA, (4, 1), "1d", fit=True)
     assert "cqw" in render_html(DATA, (4, 1), "1d", html_fragment=True)
+
+
+def test_auto_html_output_uses_shared_filename(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    name = output_html("<html></html>", ["a.b:temp"], (4, 1), "7d")
+    assert name == "termseries_A.B_TEMP_7d_4x1.html"
+    assert Path(name).read_text(encoding="utf-8") == "<html></html>"

@@ -1,10 +1,10 @@
-"""Shared-prefix removal from series labels."""
+"""Axis labels and shared-prefix removal from series labels."""
 
 from __future__ import annotations
 
 import pytest
 
-from termseries.chart.labels import strip_common_prefix
+from termseries.chart.labels import strip_common_prefix, x_axis_label, y_axis_label
 
 
 @pytest.mark.parametrize(
@@ -31,3 +31,16 @@ def test_strip_common_prefix(names: list[str], labels: list[str], prefix: str) -
     result, removed = strip_common_prefix(names)
     assert [result[name] for name in names] == labels
     assert removed == prefix
+
+
+def test_axis_labels_respect_baseline_interval_and_cycle():
+    assert y_axis_label("indexed", "USD", ["A"], "Daily", baseline="end") == "% of end"
+    assert y_axis_label("delta", "shares", ["A"], "5m") == "5m change (shares)"
+    assert x_axis_label("absolute", "UTC", None, None) == "Date (UTC)"
+    assert (
+        x_axis_label("seasonal", "UTC", "1w", 2)
+        == "Day of week (UTC, 2 weeks overlaid)"
+    )
+    assert (
+        x_axis_label("seasonal", "UTC", "year", 3) == "Month of year (3 years overlaid)"
+    )

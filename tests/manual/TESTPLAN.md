@@ -146,6 +146,6 @@ The script cannot automate the visual correctness check — that remains a human
 ## Critical Files
 
 - `gen_asciicast.py` — cast generator (PTY-based, sets `TERM=xterm-256color`)
-- `src/termseries/terminal.py` — `_print_kitty_png`, `_print_iterm2_png`, `_print_sixel_png`
+- `src/termseries/terminal/graphics.py` — `_print_kitty_png`, `_print_iterm2_png`, `_print_sixel_png`
 - `src/termseries/cli/options.py` — `--protocol` flag
-- `src/termseries/render/__init__.py` — protocol dispatch chain
+- `src/termseries/render/output.py` — protocol dispatch chain

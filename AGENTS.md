@@ -54,15 +54,15 @@ Start with the smallest relevant selection, then cover affected callers.
 | Change | Test selection |
 | --- | --- |
 | Flags, configuration, commands | `tests/cli` |
-| Provider | Matching file such as `tests/test_polymarket.py` and `tests/cli/test_sources.py` |
-| Time ranges and gaps | `tests/test_period.py tests/test_window.py tests/test_gaps.py` |
-| Numerical changes | `tests/test_chart_contract.py tests/render/test_transforms.py` plus the mode's tests |
-| PNG and terminal output | `tests/render tests/test_terminal.py tests/test_detect.py` |
+| Provider | Matching file such as `tests/sources/test_polymarket.py` and `tests/cli/test_sources.py` |
+| Time ranges, gaps and trading time | `tests/timeseries` |
+| Numerical changes | `tests/test_chart_contract.py tests/chart` (mode calculations are in `tests/chart/modes`) |
+| PNG output, terminals and panes | `tests/render tests/terminal` |
 | Textual interaction | `tests/tui` |
-| HTML and live viewer | `tests/browser tests/test_viewer.py tests/test_viewer_server.py` |
-| Browser interaction | `tests/test_viewer_browser.py` with Chromium installed |
+| HTML and live viewer | `tests/browser` |
+| Browser interaction | `tests/browser/test_viewer_browser.py` with Chromium installed |
 | Automation and portable skill | `make test-agents` (includes skill installation, packaging and executable examples) |
-| Guide commands | `tests/test_csv_examples.py` |
+| Guide commands | `tests/integration/test_csv_examples.py` |
 
 ## Keep changes consistent
 

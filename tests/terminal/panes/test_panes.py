@@ -203,7 +203,7 @@ def test_real_viewer_reuse(kind, escape, monkeypatch):
                     "LINES": "29",
                     "TEXTUAL_CELL_WIDTH": "10",
                     "TEXTUAL_CELL_HEIGHT": "20",
-                    "PYTHONPATH": str(Path(panes.__file__).resolve().parents[1]),
+                    "PYTHONPATH": str(Path(panes.__file__).resolve().parents[3]),
                 },
             )
         )
@@ -416,7 +416,7 @@ def test_rex_resize_renders_fresh_png():
             stdin=slave,
             env={
                 **os.environ,
-                "PYTHONPATH": str(Path(panes.__file__).resolve().parents[1]),
+                "PYTHONPATH": str(Path(panes.__file__).resolve().parents[3]),
             },
         )
         try:

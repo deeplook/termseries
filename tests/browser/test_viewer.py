@@ -10,6 +10,7 @@ from typer.testing import CliRunner
 
 from termseries.browser import render_html
 from termseries.cli import app
+from tests.browser.support import needs_plotly
 
 
 @pytest.fixture(scope="module")
@@ -60,6 +61,7 @@ def test_seasonal_input_stays_original(series, viewer):
     assert series["A"][0][0].year == 2023
 
 
+@needs_plotly
 def test_script_delimiters_escaped(series):
     malicious = "</script><script>alert(1)</script>"
     html = render_html({malicious: series["A"]}, (4, 2), "15mo", controls=True)
@@ -78,6 +80,7 @@ def test_invalid_cli_combinations(args):
     assert "--controls requires" in result.output
 
 
+@needs_plotly
 def test_cli_retains_original_seasonal_data(monkeypatch, series):
     import termseries.browser as browser
     import termseries.cli as cli
@@ -135,6 +138,7 @@ def test_seasonal_palette_uses_distinct_curve_colors(viewer):
     assert "palette[colorIndex%palette.length]" in re.sub(r"\s+", "", viewer)
 
 
+@needs_plotly
 def test_live_export_prepares_no_views(series, monkeypatch):
     import termseries.browser.viewer as module
 
@@ -146,6 +150,7 @@ def test_live_export_prepares_no_views(series, monkeypatch):
     assert re.search(r"fetch\(\s*'/view\?'", html)
 
 
+@needs_plotly
 def test_live_source_inputs_differ_from_output_series(series):
     inputs = ["/tmp/My Readings.csv:temp,humidity"]
     html = render_html(

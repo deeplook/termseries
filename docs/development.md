@@ -72,7 +72,7 @@ Run the examples below from the checkout root after `uv sync --locked --all-extr
 3. Run the relevant tests and check copyable examples.
 
 ```sh
-uv run --no-sync pytest tests/cli tests/test_csv_examples.py
+uv run --no-sync pytest tests/cli tests/integration/test_csv_examples.py
 uv run --no-sync pytest tests/test_chart_contract.py tests/render tests/browser
 ```
 
@@ -93,7 +93,7 @@ These commands use a POSIX shell. On Windows, set
 Expect browser-only tests to skip. The core CLI must still start without Plotly.
 For Windows portability, pass `encoding="utf-8"` when opening project text.
 On Python 3.11 or newer you can check the example tests with
-`uv run --no-sync python -X warn_default_encoding -m pytest tests/test_csv_examples.py`.
+`uv run --no-sync python -X warn_default_encoding -m pytest tests/integration/test_csv_examples.py`.
 Inspect the paths in warnings to distinguish project code from dependencies.
 
 ## Where to change the CLI
@@ -131,20 +131,24 @@ Run `pytest tests/cli` to check option handling, imports and help output.
 ## Terminal and browser code
 
 Start with the behavior you want to change. Numerical transformations belong
-in `chart.py` or the appropriate mode module so both backends use the same
-values. Each renderer owns its drawing and layout.
+in `chart/` (`transforms.py` or a module under `chart/modes/`) so both backends
+use the same values. Each renderer owns its drawing and layout.
 
 | Area under `src/termseries/` | Responsibilities | Focused tests |
 | --- | --- | --- |
+| `sources/` | Where observations come from: CSV, Home Assistant, Obsidian, Polymarket and Yahoo, including each provider's interval choices | `pytest tests/sources tests/cli/test_sources.py` |
+| `timeseries/` | Periods, windows, gaps, resampling, timestamps, trading-time clocks and the observation cache; independent of any renderer | `pytest tests/timeseries` |
+| `chart/` | Transformations, mode choices, chart preparation, labels, legend placement and the aligned, rank, ridge and seasonal modes; independent of Matplotlib, Plotly and Textual | `pytest tests/chart tests/test_chart_contract.py` |
+| `terminal/` | Protocol detection, inline image printing, environment checks, geometry, the clipboard, and `terminal/panes/` for Rex, HERDR and iTerm2 | `pytest tests/terminal` |
 | `tui/` | `TuiConfig` holds launch settings. The app owns selections, timers and event handling. Dialogs, chart refresh and Ghostty graphics have separate modules. | `pytest tests/tui` |
-| `render/` | Matplotlib figures, mode drawing, calendar axes, legends and terminal output | `pytest tests/render tests/test_chart_contract.py` |
+| `render/` | Matplotlib figures, mode drawing, calendar axes, legends, PNG delivery and the themes in `render/styles/` | `pytest tests/render tests/test_chart_contract.py` |
 | `browser/` | Plotly figures, mode drawing, HTML assembly and file output | `pytest tests/browser tests/test_chart_contract.py` |
-| `viewer.py`, `viewer_server.py` | Offline view preparation, live selections and the local HTTP server | `pytest tests/test_viewer.py tests/test_viewer_server.py` |
+| `browser/viewer.py`, `browser/server.py`, `browser/snapshots.py` | Offline view preparation, live selections, the local HTTP server and the data snapshots behind it | `pytest tests/browser` |
 
 The template, styles, controls and time-axis script live in `browser/assets/`.
 Edit those files directly. The exporter inlines them into a single document
 without a frontend build step. Both standalone charts and controlled views use
-`ticks.js`. Run `pytest tests/test_viewer_browser.py` to exercise the exported
+`ticks.js`. Run `pytest tests/browser/test_viewer_browser.py` to exercise the exported
 pages in Chromium, including a test with networking disabled.
 
 ## Preview the documentation
@@ -226,7 +230,7 @@ Install the optional browser test tools and Chromium:
 ```sh
 uv sync --extra dev --extra browser --extra browser-test
 uv run playwright install chromium --only-shell
-uv run pytest tests/test_viewer_browser.py
+uv run pytest tests/browser/test_viewer_browser.py
 ```
 
 These headless tests use local fixture observations and no Yahoo traffic. They
@@ -242,7 +246,7 @@ checkout. To test the launcher in a disposable local Rex session, start
 the server and run the following command on macOS or Linux.
 
 ```sh
-TERMSERIES_TEST_REX=1 uv run --all-extras python -m pytest -q tests/test_floating_panes.py
+TERMSERIES_TEST_REX=1 uv run --all-extras python -m pytest -q tests/terminal/panes/test_floating_panes.py
 ```
 
 The live test checks tile geometry and focus, three toggle cycles with

@@ -185,3 +185,11 @@ def test_known_terminal_skips_probe(
     ):
         _output_png(small_png, ["A"], (4, 1), "7d")
     emit.assert_called_once_with(small_png)
+
+
+def test_auto_filename_preserves_stem_across_formats():
+    names = ["long:name" * 20]
+    png = _auto_output_filename(names, "7d", (4, 1))
+    html = _auto_output_filename(names, "7d", (4, 1), extension="html")
+    assert png.endswith(".png")
+    assert html == png.removesuffix(".png") + ".html"

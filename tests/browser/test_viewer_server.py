@@ -10,6 +10,7 @@ from typer.testing import CliRunner
 
 from termseries.browser.server import make_server
 from termseries.cli import app
+from tests.browser.support import needs_plotly
 
 
 def test_reload_symbols_and_bad_input():
@@ -41,11 +42,12 @@ def test_reload_symbols_and_bad_input():
             thread.join()
 
 
+@needs_plotly
 def test_server_cli_uses_requested_symbols(monkeypatch):
     import termseries.browser as browser
     import termseries.browser.server as server_module
     import termseries.cli as cli
-    from tests.test_aligned import DATA
+    from tests.chart.modes.test_aligned import DATA
 
     fetch = Mock(return_value=DATA)
     render = Mock(return_value="<html></html>")
@@ -162,13 +164,14 @@ def test_generic_source_inputs_preserved(source, inputs):
         ("polymarket", "fetch_polymarket_series", ["market-slug"]),
     ],
 )
+@needs_plotly
 def test_cli_generic_server_uses_source_adapter(
     monkeypatch, source, fetch_name, inputs
 ):
     import termseries.browser as browser
     import termseries.browser.server as server_module
     import termseries.cli as cli
-    from tests.test_aligned import DATA
+    from tests.chart.modes.test_aligned import DATA
 
     fetch = Mock(return_value=DATA)
     render = Mock(return_value="<html></html>")
@@ -192,6 +195,7 @@ def test_cli_generic_server_uses_source_adapter(
     assert render.call_args.kwargs["source"] == source
 
 
+@needs_plotly
 def test_live_snapshots_refresh_atomically_and_keep_old_views_consistent(monkeypatch):
     from datetime import datetime, timezone
 
@@ -233,6 +237,7 @@ def test_live_snapshots_refresh_atomically_and_keep_old_views_consistent(monkeyp
 
 
 @pytest.mark.parametrize("override", [False, True])
+@needs_plotly
 def test_live_hass_units_follow_selected_sensors(monkeypatch, override):
     from datetime import datetime, timezone
 
@@ -290,6 +295,7 @@ def test_cli_host_requires_serve():
 
 
 @pytest.mark.parametrize("host", [None, "0.0.0.0"])
+@needs_plotly
 def test_cli_passes_bind_host(monkeypatch, host):
     import termseries.browser.server as server_module
 
@@ -303,11 +309,12 @@ def test_cli_passes_bind_host(monkeypatch, host):
     assert serve.call_args.kwargs["host"] == (host or "127.0.0.1")
 
 
+@needs_plotly
 def test_live_viewer_reuses_tickers_but_refresh_fetches_full_set(monkeypatch):
     import termseries.browser as browser
     import termseries.browser.server as server_module
     import termseries.cli as cli
-    from tests.test_aligned import DATA
+    from tests.chart.modes.test_aligned import DATA
 
     fetch = Mock(
         side_effect=lambda names, period, **kwargs: dict.fromkeys(names, DATA["A"])

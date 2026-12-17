@@ -22,19 +22,20 @@ All paths below are relative to `src/termseries/`.
    and source commands. `cli/options.py` resolves preferences and validates
    option combinations before placing a frozen `CliConfig` on the context.
 2. **Bind the source.** `cli/commands/csv.py` binds source options to
-   `fetch_csv_series` in `csv_source.py`. The common pipeline receives a
+   `fetch_csv_series` in `sources/csv.py`. The common pipeline receives a
    callable that accepts items and a period. Each named series is a list of
    timestamp and float pairs, defined as `TimeSeries` in `types.py`.
 3. **Choose a destination.** `cli/pipeline.py` dispatches to the live viewer,
    interactive app or one-shot renderer. In this example it fetches once.
-   `window.filtered_data` applies inclusive bounds before inserting gaps.
+   `timeseries/windows.py` (`filtered_data`) applies inclusive bounds before inserting gaps.
    A provider can fetch a wider window than the chart displays.
 4. **Compute the chart.** Both `render/figure.py` and `browser/figure.py`
-   call `chart.prepare_chart`. For indexed data, `prepare_series` normalizes
-   each series against its own first observation. Check the specialized
-   modules for seasonal, rank, aligned and ridge behavior.
+   call `prepare_chart` from `chart/preparation.py`. For indexed data,
+   `prepare_series` in `chart/transforms.py` normalizes each series against
+   its own first observation. Check `chart/modes/` for seasonal, rank, aligned
+   and ridge behavior.
 5. **Draw and deliver.** Matplotlib produces PNG bytes. Output dispatch in
-   `render/__init__.py` handles files, stdout and inline graphics. This
+   `render/output.py` handles files, stdout and inline graphics. This
    example writes a named file and skips terminal probes. For HTML, add
    `--backend plotly` and change the output suffix to `.html`. Plotly and
    the viewer assets are embedded for offline viewing.
@@ -43,9 +44,9 @@ All paths below are relative to `src/termseries/`.
 
 | Path | State and lifetime | First place to investigate |
 | --- | --- | --- |
-| Textual | The app owns current selections and refreshes. The launch settings describe the initial view. | `tui/` for user actions, `cache.py` for observation reuse |
-| Offline HTML with controls | The exporter prepares views from fetched observations. The page must work without a running Python process. | `viewer.py` and `browser/assets/` |
-| Live HTML with `--serve` | Browser requests can change the selection. Callbacks fetch data and prepare updated views. | `cli/live.py`, `viewer_server.py` and `ViewerSnapshots` in `cache.py` |
+| Textual | The app owns current selections and refreshes. The launch settings describe the initial view. | `tui/` for user actions, `timeseries/cache.py` for observation reuse |
+| Offline HTML with controls | The exporter prepares views from fetched observations. The page must work without a running Python process. | `browser/viewer.py` and `browser/assets/` |
+| Live HTML with `--serve` | Browser requests can change the selection. Callbacks fetch data and prepare updated views. | `cli/live.py`, `browser/server.py` and `browser/snapshots.py` |
 
 ## Diagnose a mismatch
 

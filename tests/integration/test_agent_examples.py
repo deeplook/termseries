@@ -17,7 +17,7 @@ from termseries.cli import app
 from termseries.terminal.panes import session as panes
 from tests.cli.support import runner
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SKILL = ROOT / "skills/termseries"
 EXAMPLES = SKILL / "references/examples.md"
 

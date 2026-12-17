@@ -16,9 +16,9 @@ from pathlib import Path
 from plotly.offline import get_plotlyjs
 
 from termseries.browser import _TICKS, build_figure
-from termseries.timeseries.gaps import apply_gaps
-from termseries.render import _render_png
 from termseries.chart.modes.seasonal import count_cycles, wrap_series
+from termseries.render import _render_png
+from termseries.timeseries.gaps import apply_gaps
 
 UTC = timezone.utc
 start = datetime(2026, 1, 1, tzinfo=UTC)
