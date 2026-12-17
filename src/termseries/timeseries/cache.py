@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from threading import Lock
 from uuid import uuid4
 
-from termseries.period import filter_period, parse_period
+from termseries.timeseries.periods import filter_period, parse_period
 from termseries.types import TimeSeries
 
 

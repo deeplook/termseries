@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from termseries.period import filter_period, resolve_tz
+from termseries.timeseries.periods import filter_period, resolve_tz
 from termseries.types import TimeSeries
 
 # ---------------------------------------------------------------------------

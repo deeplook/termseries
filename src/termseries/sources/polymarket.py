@@ -5,13 +5,13 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import urlparse
 
 import requests
 
-from termseries.period import filter_period, polymarket_covering_range, resolve_tz
+from termseries.timeseries.periods import filter_period, parse_period, resolve_tz
 from termseries.types import TimeSeries
 
 _HISTORY_URL = "https://data-api.polymarket.com/v2/prices-history"
@@ -411,3 +411,35 @@ def fetch_polymarket_series(
             "No Polymarket price history returned for the requested input."
         )
     return result
+
+
+def polymarket_auto_interval(period: str) -> str:
+    """Pick a Polymarket aggregation interval based on period duration."""
+    delta = parse_period(period)
+    if delta is None:
+        return "max"
+    if delta <= timedelta(hours=6):
+        return "1m"
+    if delta <= timedelta(days=3):
+        return "1h"
+    if delta <= timedelta(days=30):
+        return "6h"
+    if delta <= timedelta(days=180):
+        return "1d"
+    return "1w"
+
+
+def polymarket_covering_range(period: str) -> str:
+    """Map any period to the smallest Polymarket-native window that covers it."""
+    delta = parse_period(period)
+    if delta is None:
+        return "max"
+    if delta <= timedelta(hours=1):
+        return "1h"
+    if delta <= timedelta(hours=6):
+        return "6h"
+    if delta <= timedelta(days=1):
+        return "1d"
+    if delta <= timedelta(weeks=1):
+        return "1w"
+    return "max"

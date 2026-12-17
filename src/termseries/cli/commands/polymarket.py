@@ -16,7 +16,10 @@ from termseries.cli.commands.ranges import (
 from termseries.cli.config import get_config
 from termseries.cli.pipeline import _run_source
 from termseries.cli.validation import _resolve_time_range
-from termseries.period import polymarket_auto_interval, polymarket_covering_range
+from termseries.sources.polymarket import (
+    polymarket_auto_interval,
+    polymarket_covering_range,
+)
 from termseries.types import PolymarketInterval
 
 

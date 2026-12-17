@@ -7,10 +7,10 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from termseries.trading_time import (
+from termseries.sources.yahoo import yahoo_session_intervals
+from termseries.timeseries.trading import (
     TradingClock,
     clock_for_series,
-    yahoo_session_intervals,
 )
 
 UTC = timezone.utc
@@ -249,7 +249,7 @@ def test_inverse_from_later_session() -> None:
     ],
 )
 def test_us_regular_sessions(day: str, hours: tuple[str, str] | None) -> None:
-    from termseries.trading_time import us_regular_sessions
+    from termseries.timeseries.trading import us_regular_sessions
 
     when = date.fromisoformat(day)
     expected = (
@@ -259,7 +259,7 @@ def test_us_regular_sessions(day: str, hours: tuple[str, str] | None) -> None:
 
 
 def test_calendar_catches_missing_historical_session_day() -> None:
-    from termseries.trading_time import validated_us_sessions
+    from termseries.timeseries.trading import validated_us_sessions
 
     partial = [
         (dt("2026-11-25T09:00"), dt("2026-11-26T01:00")),
@@ -270,7 +270,7 @@ def test_calendar_catches_missing_historical_session_day() -> None:
 
 
 def test_calendar_rejects_regular_early_close_mismatch() -> None:
-    from termseries.trading_time import validated_us_sessions
+    from termseries.timeseries.trading import validated_us_sessions
 
     wrong = [
         (dt("2026-11-25T09:00"), dt("2026-11-26T01:00")),
@@ -283,7 +283,7 @@ def test_calendar_rejects_regular_early_close_mismatch() -> None:
 
 
 def test_calendar_rejects_missing_first_or_last_day_with_observation_bounds() -> None:
-    from termseries.trading_time import validated_us_sessions
+    from termseries.timeseries.trading import validated_us_sessions
 
     only_friday = [(dt("2026-11-27T09:00"), dt("2026-11-28T01:00"))]
     with pytest.raises(ValueError, match="incomplete"):
@@ -293,7 +293,7 @@ def test_calendar_rejects_missing_first_or_last_day_with_observation_bounds() ->
 
 
 def test_calendar_rejects_regular_boundaries_not_just_missing_days() -> None:
-    from termseries.trading_time import validated_us_sessions
+    from termseries.timeseries.trading import validated_us_sessions
 
     with pytest.raises(ValueError, match="regular|mismatch"):
         validated_us_sessions(
@@ -305,7 +305,7 @@ def test_calendar_rejects_regular_boundaries_not_just_missing_days() -> None:
 
 
 def test_calendar_validates_regular_early_close() -> None:
-    from termseries.trading_time import validated_us_sessions
+    from termseries.timeseries.trading import validated_us_sessions
 
     friday = [(dt("2026-11-27T09:00"), dt("2026-11-28T01:00"))]
     with pytest.raises(ValueError, match="regular|mismatch"):
@@ -327,7 +327,7 @@ def test_missing_schedule_day_cannot_be_mistaken_for_closed_market() -> None:
 
 
 def test_clock_rejects_mismatched_validated_exchange_sessions() -> None:
-    from termseries.trading_time import common_sessions
+    from termseries.timeseries.trading import common_sessions
 
     first = yahoo_session_intervals(metadata(), extended=True)
     second = [(a, b) for a, b in first]
@@ -471,7 +471,7 @@ def test_ticker_without_todays_session_shares_the_others_schedule(
 
 
 def test_tickers_disagreeing_on_a_day_are_rejected() -> None:
-    from termseries.trading_time import combine_sessions
+    from termseries.timeseries.trading import combine_sessions
 
     first = yahoo_session_intervals(metadata(), extended=True)
     second = [first[0], (first[1][0], first[1][1] - timedelta(hours=1))]
@@ -547,7 +547,7 @@ def test_trading_axis_plots_a_past_date_range(
     "gaps,breaks", [("connect", 0), ("show", 1), ("30m", 1), ("2h", 0)]
 )
 def test_gaps_are_measured_in_trading_time(gaps: str, breaks: int) -> None:
-    from termseries.gaps import apply_gaps
+    from termseries.timeseries.gaps import apply_gaps
 
     clock = TradingClock(
         yahoo_session_intervals(metadata(), extended=True),

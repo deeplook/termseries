@@ -7,11 +7,15 @@ from datetime import datetime, timezone
 
 import typer
 
-from termseries.period import parse_time_bound, parse_user_period, resolve_tz
 from termseries.seasonal import parse_cycle
-from termseries.sources.csv import resample_series
 from termseries.terminal import _VALID_PROTOCOLS, _VALID_THEMES
-from termseries.window import fetch_window
+from termseries.timeseries.periods import (
+    parse_time_bound,
+    parse_user_period,
+    resolve_tz,
+)
+from termseries.timeseries.resampling import resample_series
+from termseries.timeseries.windows import fetch_window
 
 # Public APIs that rate-limit clients; local files and a user's own server do not.
 _REMOTE_SOURCES = ("yahoo", "polymarket")
@@ -84,7 +88,7 @@ def _validate_first(value: str | None) -> str | None:
 def _parse_time_bound(
     value: str, *, now: datetime, tz: str, round_up: bool = False
 ) -> datetime:
-    """Typer wrapper around :func:`termseries.period.parse_time_bound`."""
+    """Typer wrapper around :func:`termseries.timeseries.periods.parse_time_bound`."""
     try:
         return parse_time_bound(value, now=now, tz=resolve_tz(tz), round_up=round_up)
     except ValueError as exc:

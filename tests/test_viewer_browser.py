@@ -10,7 +10,7 @@ pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import Error, sync_playwright
 
 from termseries.browser import render_html
-from termseries.trading_time import TradingClock
+from termseries.timeseries.trading import TradingClock
 from termseries.viewer import prepare_view
 from termseries.viewer_server import make_server
 

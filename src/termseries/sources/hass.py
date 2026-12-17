@@ -16,8 +16,8 @@ from typing import Any
 
 import requests
 
-from termseries.period import filter_period, parse_period, resolve_tz
-from termseries.sources.csv import _parse_timestamp
+from termseries.timeseries.periods import filter_period, parse_period, resolve_tz
+from termseries.timeseries.timestamps import parse_timestamp
 from termseries.types import TimeSeries
 
 # ---------------------------------------------------------------------------
@@ -179,7 +179,7 @@ def _fetch_hass_entity(
             # Skip non-numeric states like "unavailable", "unknown", etc.
             continue
 
-        dt = _parse_timestamp(entry["last_changed"])
+        dt = parse_timestamp(entry["last_changed"])
         points.append((dt, value))
 
     if not points:

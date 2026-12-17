@@ -5,50 +5,13 @@ from __future__ import annotations
 import csv
 import math
 import re
-from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
-from statistics import median
 
-from termseries.period import filter_period, parse_period, parse_user_period, resolve_tz
+from termseries.timeseries.periods import filter_period, parse_period, resolve_tz
+from termseries.timeseries.resampling import resample_series
+from termseries.timeseries.timestamps import parse_timestamp
 from termseries.types import TimeSeries
-
-_AGGREGATES: dict[str, Callable[[list[float]], float]] = {
-    "mean": lambda values: sum(values) / len(values),
-    "median": median,
-    "min": min,
-    "max": max,
-    "sum": sum,
-    "count": lambda values: float(len(values)),
-    "first": lambda values: values[0],
-    "last": lambda values: values[-1],
-}
-
-# ---------------------------------------------------------------------------
-# Timestamp parsing
-# ---------------------------------------------------------------------------
-
-
-def _parse_timestamp(raw: str) -> datetime:
-    """Parse an ISO 8601 string or Unix epoch into a UTC-aware datetime."""
-    raw = raw.strip()
-
-    # Try Unix epoch (pure numeric, possibly with decimal)
-    try:
-        ts = float(raw)
-        return datetime.fromtimestamp(ts, tz=timezone.utc)
-    except ValueError:
-        pass
-
-    # Handle trailing Z for Python 3.10 compat (fromisoformat doesn't accept it)
-    if raw.endswith("Z"):
-        raw = raw[:-1] + "+00:00"
-
-    dt = datetime.fromisoformat(raw)
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt
-
 
 # ---------------------------------------------------------------------------
 # CSV reading
@@ -94,7 +57,7 @@ def _read_csv(path: str) -> TimeSeries:
             if not header_skipped and not rows:
                 ts_ok = True
                 try:
-                    _parse_timestamp(ts_raw)
+                    parse_timestamp(ts_raw)
                 except (ValueError, OSError):
                     ts_ok = False
                 val_ok = True
@@ -107,7 +70,7 @@ def _read_csv(path: str) -> TimeSeries:
                     continue
 
             try:
-                dt = _parse_timestamp(ts_raw)
+                dt = parse_timestamp(ts_raw)
             except (ValueError, OSError) as exc:
                 raise RuntimeError(
                     f"{path}:{lineno}: bad timestamp {ts_raw!r}"
@@ -179,7 +142,7 @@ def _read_csv_columns(path: str, columns: list[str]) -> dict[str, TimeSeries]:
                 )
 
             try:
-                dt = _parse_timestamp(row[0])
+                dt = parse_timestamp(row[0])
             except (ValueError, OSError) as exc:
                 raise RuntimeError(
                     f"{path}:{lineno}: bad timestamp {row[0]!r}"
@@ -232,7 +195,7 @@ def _sniff_header_columns(path: str) -> list[str] | None:
             ts_raw, val_raw = row[0], row[1]
             ts_ok = True
             try:
-                _parse_timestamp(ts_raw)
+                parse_timestamp(ts_raw)
             except (ValueError, OSError):
                 ts_ok = False
             val_ok = True
@@ -273,48 +236,6 @@ def _parse_csv_arg(raw: str) -> tuple[str, list[str] | None]:
 # ---------------------------------------------------------------------------
 # Public fetch function
 # ---------------------------------------------------------------------------
-
-
-def resample_series(
-    series: TimeSeries, interval: str, aggregate: str = "mean"
-) -> TimeSeries:
-    """Reduce a series into fixed UTC buckets.
-
-    *interval* uses duration syntax (for example ``"1m"`` or ``"1h"``).
-    Buckets are aligned to the Unix epoch and represented by their starting
-    timestamp. ``aggregate`` must be one of :data:`_AGGREGATES`.
-    """
-    try:
-        width = parse_user_period(interval)
-    except ValueError as exc:
-        raise ValueError(f"Invalid resample interval {interval!r}: {exc}") from exc
-    if interval in {"max", "auto", "ytd", "mtd", "wtd", "dtd", "htd"} or (
-        width is None or width.total_seconds() <= 0
-    ):
-        raise ValueError(
-            f"Resample interval must be a positive duration, got {interval!r}."
-        )
-    try:
-        reducer = _AGGREGATES[aggregate]
-    except KeyError as exc:
-        choices = ", ".join(_AGGREGATES)
-        raise ValueError(
-            f"Unknown aggregate {aggregate!r}; choose one of: {choices}."
-        ) from exc
-
-    width_seconds = width.total_seconds()
-    buckets: dict[int, list[float]] = {}
-    for timestamp, value in series:
-        bucket = math.floor(timestamp.timestamp() / width_seconds)
-        buckets.setdefault(bucket, []).append(value)
-
-    return [
-        (
-            datetime.fromtimestamp(bucket * width_seconds, tz=timezone.utc),
-            reducer(values),
-        )
-        for bucket, values in sorted(buckets.items())
-    ]
 
 
 def fetch_csv_series(

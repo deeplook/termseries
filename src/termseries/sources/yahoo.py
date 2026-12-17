@@ -8,25 +8,37 @@ import random
 import time
 from contextlib import nullcontext
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any
 
 import requests
 
-from termseries.period import (
+from termseries.timeseries.periods import (
     HISTORY_START,
     filter_period,
     open_window_start,
     parse_period,
     past_window_bounds,
     resolve_tz,
-    yahoo_auto_interval,
-    yahoo_covering_range,
 )
-from termseries.trading_time import Interval
+from termseries.timeseries.trading import UTC, Interval, merge_intervals
 from termseries.types import TimeSeries
 
+# Yahoo-native ranges in ascending order of duration.
+_YAHOO_NATIVE_RANGES: list[tuple[str, timedelta]] = [
+    ("1d", timedelta(days=1)),
+    ("5d", timedelta(days=5)),
+    ("1mo", timedelta(days=30)),
+    ("3mo", timedelta(days=90)),
+    ("6mo", timedelta(days=180)),
+    ("1y", timedelta(days=365)),
+    ("2y", timedelta(days=730)),
+    ("5y", timedelta(days=1825)),
+    ("10y", timedelta(days=3650)),
+]
+
+_SUPPORTED_EXCHANGES = {"NMS", "NYQ", "ASE", "PCX", "BTS", "NGM", "NCM"}
 _LOGGER = logging.getLogger(__name__)
 _RATE_LIMIT_RETRIES = 2
 _TICKER_PAUSE = 2
@@ -173,8 +185,6 @@ def _session_schedule(
     meta: dict[str, Any], extended: bool
 ) -> tuple[list[Interval], list[Interval]]:
     """Return (charted sessions, regular sessions) from Yahoo chart metadata."""
-    from termseries.trading_time import yahoo_session_intervals
-
     sessions = yahoo_session_intervals(meta, extended=extended)
     if not extended:
         return sessions, sessions
@@ -199,7 +209,7 @@ def _validate_schedules(
     some tickers have one day fewer. The days are therefore combined before the
     completeness check; tickers must still agree on every day they share.
     """
-    from termseries.trading_time import combine_sessions, validated_us_sessions
+    from termseries.timeseries.trading import combine_sessions, validated_us_sessions
 
     first = min(points[0][0] for points in series.values())
     last = max(points[-1][0] for points in series.values())
@@ -296,3 +306,85 @@ def fetch_yahoo_series(
     if trading_sessions is not None:
         trading_sessions.update(_validate_schedules(schedules, result))
     return result
+
+
+def yahoo_covering_range(period: str) -> str:
+    """Map any period to the smallest Yahoo-native range that covers it.
+
+    Returns ``"max"`` for ``"max"`` or periods exceeding 10 years.
+    """
+    delta = parse_period(period)
+    if delta is None:
+        return "max"
+    for native_str, native_td in _YAHOO_NATIVE_RANGES:
+        if delta <= native_td:
+            return native_str
+    return "max"
+
+
+def yahoo_auto_interval(period: str) -> str:
+    """Pick a Yahoo interval based on period duration.
+
+    Threshold-based: ``<=1d`` → ``"5m"``, ``<=7d`` → ``"15m"``, else ``"1d"``.
+    """
+    delta = parse_period(period)
+    if delta is None:
+        return "1d"
+    if open_window_start(period) is not None:
+        delta -= timedelta(days=1)
+    if delta <= timedelta(days=1):
+        return "5m"
+    if delta <= timedelta(days=7):
+        return "15m"
+    return "1d"
+
+
+def yahoo_session_intervals(
+    meta: dict[str, Any], *, extended: bool = False
+) -> list[Interval]:
+    """Use Yahoo's historical session schedule, not currentTradingPeriod.
+
+    Covers regular hours, or pre-market through after-hours when *extended*.
+    This is restricted to confirmed US stocks/ETFs in New York time. Yahoo's
+    per-response tradingPeriods is required; daily data and other assets are
+    refused rather than silently assigned an equity calendar.
+    """
+    if (
+        meta.get("instrumentType") not in {"EQUITY", "ETF"}
+        or meta.get("exchangeTimezoneName") != "America/New_York"
+        or meta.get("exchangeName") not in _SUPPORTED_EXCHANGES
+    ):
+        raise ValueError(
+            "Yahoo trading-time axis supports confirmed US equities/ETFs only."
+        )
+    periods = meta.get("tradingPeriods")
+    # Regular-only responses list the days; pre/post responses key them by kind.
+    if not extended and isinstance(periods, list):
+        periods = {"regular": periods}
+    if not isinstance(periods, dict) or not periods.get("regular"):
+        raise ValueError(
+            "Yahoo session schedule is missing; use intraday data or calendar time."
+        )
+    names = ("pre", "regular", "post") if extended else ("regular",)
+    if not all(isinstance(periods.get(name), list) for name in names):
+        raise ValueError("Yahoo trading-time pre/regular/post schedule is incomplete.")
+    if len({len(periods[name]) for name in names}) != 1:
+        raise ValueError("Yahoo trading-time session days are incomplete.")
+    try:
+        intervals = [
+            (
+                datetime.fromtimestamp(item["start"], UTC),
+                datetime.fromtimestamp(item["end"], UTC),
+            )
+            for name in names
+            for day in periods[name]
+            for item in day
+        ]
+        sessions = merge_intervals(intervals)
+        if len(sessions) != len(periods["regular"]):
+            raise ValueError(
+                "Yahoo trading-time session days are incomplete or overlapping."
+            )
+        return sessions
+    except (TypeError, KeyError, ValueError, OverflowError) as exc:
+        raise ValueError("Invalid Yahoo trading-time session schedule.") from exc

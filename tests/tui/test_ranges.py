@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from textual.widgets import Input, Select
 
-from termseries.period import parse_period, past_window_bounds
+from termseries.timeseries.periods import parse_period, past_window_bounds
 from termseries.tui.app import _CUSTOM, _FROM_TO
 from tests.conftest import make_series
 from tests.tui.support import (
@@ -106,7 +106,7 @@ class TestPeriodSelectWidth:
 
         from textual.widgets._select import SelectOverlay
 
-        from termseries.period import TUI_PERIOD_CHOICES
+        from termseries.timeseries.periods import TUI_PERIOD_CHOICES
 
         with patch("termseries.tui._render_png", return_value=_SMALL_PNG):
             async with _make_app(period_choices=TUI_PERIOD_CHOICES).run_test(

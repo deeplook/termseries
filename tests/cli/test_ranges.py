@@ -9,7 +9,7 @@ from unittest.mock import patch
 import pytest
 
 from termseries.cli import app
-from termseries.period import past_window_bounds
+from termseries.timeseries.periods import past_window_bounds
 from tests.cli.support import _FAKE_DATA, _FAKE_PNG, _plain, runner
 
 

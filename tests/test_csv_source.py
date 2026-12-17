@@ -8,53 +8,53 @@ from unittest.mock import patch
 
 import pytest
 
-from termseries.period import filter_period
 from termseries.sources.csv import (
     _parse_csv_arg,
-    _parse_timestamp,
     _read_csv,
     _read_csv_columns,
     _sniff_header_columns,
     fetch_csv_series,
-    resample_series,
 )
+from termseries.timeseries.periods import filter_period
+from termseries.timeseries.resampling import resample_series
+from termseries.timeseries.timestamps import parse_timestamp
 
 # ===================================================================
-# _parse_timestamp
+# parse_timestamp
 # ===================================================================
 
 
 class TestParseTimestamp:
     def test_iso8601_basic(self) -> None:
-        dt = _parse_timestamp("2024-01-15T10:30:00+00:00")
+        dt = parse_timestamp("2024-01-15T10:30:00+00:00")
         assert dt == datetime(2024, 1, 15, 10, 30, tzinfo=timezone.utc)
 
     def test_iso8601_z_suffix(self) -> None:
-        dt = _parse_timestamp("2024-01-15T10:30:00Z")
+        dt = parse_timestamp("2024-01-15T10:30:00Z")
         assert dt == datetime(2024, 1, 15, 10, 30, tzinfo=timezone.utc)
 
     def test_iso8601_date_only(self) -> None:
-        dt = _parse_timestamp("2024-01-15")
+        dt = parse_timestamp("2024-01-15")
         assert dt == datetime(2024, 1, 15, tzinfo=timezone.utc)
 
     def test_unix_epoch_integer(self) -> None:
-        dt = _parse_timestamp("1700000000")
+        dt = parse_timestamp("1700000000")
         assert dt == datetime.fromtimestamp(1700000000, tz=timezone.utc)
 
     def test_unix_epoch_float(self) -> None:
-        dt = _parse_timestamp("1700000000.5")
+        dt = parse_timestamp("1700000000.5")
         assert dt == datetime.fromtimestamp(1700000000.5, tz=timezone.utc)
 
     def test_whitespace_stripped(self) -> None:
-        dt = _parse_timestamp("  2024-01-15  ")
+        dt = parse_timestamp("  2024-01-15  ")
         assert dt == datetime(2024, 1, 15, tzinfo=timezone.utc)
 
     def test_invalid_raises(self) -> None:
         with pytest.raises(ValueError):
-            _parse_timestamp("not-a-date")
+            parse_timestamp("not-a-date")
 
     def test_naive_datetime_gets_utc(self) -> None:
-        dt = _parse_timestamp("2024-06-15T12:00:00")
+        dt = parse_timestamp("2024-06-15T12:00:00")
         assert dt.tzinfo == timezone.utc
 
 

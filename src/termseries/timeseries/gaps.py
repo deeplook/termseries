@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import timedelta
 from statistics import median
 
-from termseries.period import parse_period
-from termseries.trading_time import TradingClock
+from termseries.timeseries.periods import parse_period
+from termseries.timeseries.trading import TradingClock
 from termseries.types import TimeSeries
 
 

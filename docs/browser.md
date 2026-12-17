@@ -189,7 +189,7 @@ zoom and available width. Full hover timestamps retain the timezone and offset.
 The CLI prepares observations before rendering. Direct Python callers must do the
 same preparation when needed; `render_html` does not accept a `gaps` option.
 
-For missing timestamps, call `termseries.gaps.apply_gaps(series, "show")` before
+For missing timestamps, call `termseries.timeseries.gaps.apply_gaps(series, "show")` before
 rendering. It returns series with NaN sentinels that break lines. `"connect"` skips
 detection. A duration such as `"1h"` additionally requires the interval to exceed
 that duration, while retaining the normal cadence-based detection rule.
@@ -201,7 +201,7 @@ with `"connect"`. No policy fills with zero or removes time from the axis.
 
 For seasonal mode, use `termseries.seasonal.count_cycles` and `wrap_series` on the
 prepared input before rendering. Supply the same display timezone (resolved with
-`termseries.period.resolve_tz`) to both helpers, then pass the wrapped data with
+`termseries.timeseries.periods.resolve_tz`) to both helpers, then pass the wrapped data with
 `mode="seasonal"`, `cycle="year"` (or `"quarter"` / a duration), and `cycle_count`.
 Do not pass unwrapped observations and expect the renderer to split them into cycles.
 Seasonal hover shows projected cycle positions rather than original timestamps.

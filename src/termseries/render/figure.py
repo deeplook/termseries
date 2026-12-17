@@ -16,7 +16,6 @@ from matplotlib.figure import Figure
 
 from termseries.chart import prepare_chart, validate_data
 from termseries.labels import strip_common_prefix
-from termseries.period import resolve_tz
 from termseries.render.axes import _xtick_labels_fit_horizontally, format_time_axis
 from termseries.render.legend import (
     _display_series_name,
@@ -29,6 +28,7 @@ from termseries.terminal import (
     _detect_dark_terminal,
     _terminal_pixel_width,
 )
+from termseries.timeseries.periods import resolve_tz
 from termseries.types import TimeSeries
 
 

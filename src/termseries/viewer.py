@@ -9,8 +9,8 @@ from itertools import product
 from typing import Any
 
 from termseries.chart import mode_choice, mode_choices, split_mode_choice
-from termseries.period import resolve_tz
 from termseries.seasonal import prepare_seasonal
+from termseries.timeseries.periods import resolve_tz
 from termseries.types import ColorCycle, LineStyle, Mode, TimeSeries
 
 

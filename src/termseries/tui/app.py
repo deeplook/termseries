@@ -17,14 +17,18 @@ from textual.timer import Timer
 from textual.widgets import Input, Select
 from textual.widgets._select import SelectOverlay
 
-from termseries.cache import ObservationCache
 from termseries.chart import mode_choice, mode_choices
-from termseries.period import parse_time_bound, parse_user_period, resolve_tz
 from termseries.terminal import (
     _is_docker,
     _is_ssh_session,
     _parse_ratio,
     _png_dimensions,
+)
+from termseries.timeseries.cache import ObservationCache
+from termseries.timeseries.periods import (
+    parse_time_bound,
+    parse_user_period,
+    resolve_tz,
 )
 from termseries.tui import TuiConfig
 from termseries.tui.ghostty import GhosttyImage

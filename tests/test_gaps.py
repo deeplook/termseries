@@ -1,4 +1,4 @@
-"""Tests for termseries.gaps module."""
+"""Tests for termseries.timeseries.gaps module."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import pytest
 import typer
 
 from termseries.cli import _validate_gaps
-from termseries.gaps import apply_gaps, insert_gaps
+from termseries.timeseries.gaps import apply_gaps, insert_gaps
 from termseries.types import TimeSeries
 
 

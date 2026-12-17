@@ -12,8 +12,8 @@ from termseries.cli.commands.ranges import FirstOption, FromOption, LastOption, 
 from termseries.cli.config import CliConfig, get_config, validate_trading_axis
 from termseries.cli.pipeline import _run_source
 from termseries.cli.validation import _resolve_time_range, _validate_resample
-from termseries.period import resolve_tz, xlim_now
-from termseries.trading_time import us_clock
+from termseries.timeseries.periods import resolve_tz, xlim_now
+from termseries.timeseries.trading import us_clock
 from termseries.types import Market, TimeAxis, TimeSeries
 
 
@@ -76,9 +76,9 @@ def csv_cmd(
 ) -> None:
     """Plot time-series data from local CSV files."""
     from termseries.cli import fetch_csv_series
-    from termseries.sources.csv import _AGGREGATES
+    from termseries.timeseries.resampling import AGGREGATES
 
-    if aggregate not in _AGGREGATES:
+    if aggregate not in AGGREGATES:
         raise typer.BadParameter(f"Unknown aggregate {aggregate!r}.")
     opts = get_config(ctx)
     tz = opts.tz

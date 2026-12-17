@@ -10,8 +10,8 @@ import pytest
 
 from termseries.browser import build_figure
 from termseries.browser.figure import RIGHT_AXIS_MARGIN
-from termseries.gaps import apply_gaps
-from termseries.trading_time import TradingClock
+from termseries.timeseries.gaps import apply_gaps
+from termseries.timeseries.trading import TradingClock
 from tests.browser.support import DATA, START
 
 
@@ -20,7 +20,7 @@ def test_trading_html_uses_numeric_axis_tick_installer() -> None:
     from datetime import datetime, timezone
 
     from termseries.browser.html import render_html
-    from termseries.trading_time import TradingClock
+    from termseries.timeseries.trading import TradingClock
 
     utc = timezone.utc
     a = datetime(2026, 11, 25, 16, tzinfo=utc)

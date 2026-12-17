@@ -25,7 +25,7 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 def test_trading_axis_png_uses_compressed_coordinates_and_local_ticks(
     monkeypatch,
 ) -> None:
-    from termseries.trading_time import TradingClock
+    from termseries.timeseries.trading import TradingClock
 
     def t(s: str) -> datetime:
         return datetime.fromisoformat(s).replace(tzinfo=timezone.utc)

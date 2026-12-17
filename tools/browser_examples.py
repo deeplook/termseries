@@ -16,7 +16,7 @@ from pathlib import Path
 from plotly.offline import get_plotlyjs
 
 from termseries.browser import _TICKS, build_figure
-from termseries.gaps import apply_gaps
+from termseries.timeseries.gaps import apply_gaps
 from termseries.render import _render_png
 from termseries.seasonal import count_cycles, wrap_series
 

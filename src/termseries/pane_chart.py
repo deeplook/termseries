@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from termseries.trading_time import TradingClock
+from termseries.timeseries.trading import TradingClock
 from termseries.types import TimeSeries
 
 

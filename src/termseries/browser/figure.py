@@ -12,9 +12,9 @@ from termseries.browser.modes import aligned_figure, rank_figure, ridge_figure
 from termseries.chart import prepare_chart, validate_data
 from termseries.labels import strip_common_prefix
 from termseries.legend_fit import INSET, choose_spots, spots
-from termseries.period import resolve_tz
 from termseries.seasonal import SECONDS_PER_WEEK, parse_cycle
-from termseries.trading_time import TradingClock
+from termseries.timeseries.periods import resolve_tz
+from termseries.timeseries.trading import TradingClock
 from termseries.types import TimeSeries
 
 # Room right of the plot for the second axis's tick labels and title.

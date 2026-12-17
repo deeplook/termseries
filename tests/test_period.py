@@ -1,4 +1,4 @@
-"""Tests for termseries.period functions."""
+"""Tests for termseries.timeseries.periods functions."""
 
 from __future__ import annotations
 
@@ -6,7 +6,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from termseries.period import (
+from termseries.sources.yahoo import yahoo_auto_interval, yahoo_covering_range
+from termseries.timeseries.periods import (
     _to_date_cutoff,
     filter_period,
     pad_datetime_str,
@@ -14,8 +15,6 @@ from termseries.period import (
     parse_time_bound,
     resolve_tz,
     xlim_now,
-    yahoo_auto_interval,
-    yahoo_covering_range,
 )
 
 # ===================================================================

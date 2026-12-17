@@ -5,8 +5,9 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from termseries.period import past_window_bounds, yahoo_auto_interval
-from termseries.window import fetch_window, filtered_data
+from termseries.sources.yahoo import yahoo_auto_interval
+from termseries.timeseries.periods import past_window_bounds
+from termseries.timeseries.windows import fetch_window, filtered_data
 
 NOW = datetime(2026, 1, 7, tzinfo=timezone.utc)
 DAY = timedelta(days=1)

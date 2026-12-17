@@ -11,7 +11,7 @@ import pytest
 from typer.testing import CliRunner
 
 from termseries.cli.app import app
-from termseries.trading_time import (
+from termseries.timeseries.trading import (
     check_in_sessions,
     us_clock,
     us_extended_sessions,

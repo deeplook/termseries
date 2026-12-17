@@ -7,10 +7,10 @@ from typing import Any
 
 import typer
 
-from termseries.cache import ObservationCache
 from termseries.cli.config import CliConfig
 from termseries.cli.validation import _reload_minimum
-from termseries.window import TimeRange, filtered_data
+from termseries.timeseries.cache import ObservationCache
+from termseries.timeseries.windows import TimeRange, filtered_data
 
 
 def serve_source(
@@ -28,7 +28,7 @@ def serve_source(
     first_period: str | None,
 ) -> None:
     from termseries.browser import render_html
-    from termseries.cache import ViewerSnapshots
+    from termseries.timeseries.cache import ViewerSnapshots
     from termseries.viewer import prepare_view, select_view
     from termseries.viewer_server import serve_viewer
 

@@ -35,20 +35,11 @@ from termseries.detect import (
 )
 from termseries.detect import supports_kitty_graphics as supports_kitty_graphics
 from termseries.detect import supports_sixel as supports_sixel
-from termseries.period import TUI_PERIOD_CHOICES as TUI_PERIOD_CHOICES
-from termseries.period import parse_period as parse_period
-from termseries.period import parse_time_bound as parse_time_bound
-from termseries.period import polymarket_auto_interval as polymarket_auto_interval
-from termseries.period import polymarket_covering_range as polymarket_covering_range
-from termseries.period import resolve_tz as resolve_tz
-from termseries.period import xlim_now as xlim_now
-from termseries.period import yahoo_auto_interval as yahoo_auto_interval
 from termseries.render import _output_png as _output_png
 from termseries.render import _render_png as _render_png
 from termseries.seasonal import parse_cycle as parse_cycle
 from termseries.seasonal import prepare_seasonal as prepare_seasonal
 from termseries.sources.csv import fetch_csv_series as fetch_csv_series
-from termseries.sources.csv import resample_series as resample_series
 from termseries.sources.hass import _detect_unit as _detect_unit
 from termseries.sources.hass import expand_entities as expand_entities
 from termseries.sources.hass import fetch_hass_series as fetch_hass_series
@@ -56,7 +47,14 @@ from termseries.sources.obsidian import fetch_obsidian_series as fetch_obsidian_
 from termseries.sources.polymarket import (
     fetch_polymarket_series as fetch_polymarket_series,
 )
+from termseries.sources.polymarket import (
+    polymarket_auto_interval as polymarket_auto_interval,
+)
+from termseries.sources.polymarket import (
+    polymarket_covering_range as polymarket_covering_range,
+)
 from termseries.sources.yahoo import fetch_yahoo_series as fetch_yahoo_series
+from termseries.sources.yahoo import yahoo_auto_interval as yahoo_auto_interval
 from termseries.terminal import _VALID_PROTOCOLS as _VALID_PROTOCOLS
 from termseries.terminal import _VALID_THEMES as _VALID_THEMES
 from termseries.terminal import _is_docker as _is_docker
@@ -67,6 +65,14 @@ from termseries.terminal import _is_ssh_session as _is_ssh_session
 from termseries.terminal import _load_config as _load_config
 from termseries.terminal import _parse_ratio as _parse_ratio
 from termseries.terminal import _terminal_pixel_width as _terminal_pixel_width
+from termseries.timeseries.periods import TUI_PERIOD_CHOICES as TUI_PERIOD_CHOICES
+from termseries.timeseries.periods import parse_period as parse_period
+from termseries.timeseries.periods import parse_time_bound as parse_time_bound
+from termseries.timeseries.periods import resolve_tz as resolve_tz
+from termseries.timeseries.periods import xlim_now as xlim_now
+from termseries.timeseries.resampling import resample_series as resample_series
+from termseries.timeseries.windows import fetch_window as fetch_window
+from termseries.timeseries.windows import filtered_data as filtered_data
 from termseries.tui import _run_interactive as _run_interactive
 from termseries.types import Backend as Backend
 from termseries.types import ColorCycle as ColorCycle
@@ -75,5 +81,3 @@ from termseries.types import Mode as Mode
 from termseries.types import PolymarketInterval as PolymarketInterval
 from termseries.types import TimeSeries as TimeSeries
 from termseries.types import YahooInterval as YahooInterval
-from termseries.window import fetch_window as fetch_window
-from termseries.window import filtered_data as filtered_data

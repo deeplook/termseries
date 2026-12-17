@@ -14,13 +14,6 @@ __version__ = version("termseries")
 from termseries.cli import app, csv_cmd, demo, hass, main
 from termseries.cli import polymarket as polymarket_cmd
 from termseries.cli import yahoo as yahoo_cmd
-from termseries.gaps import insert_gaps
-from termseries.period import (
-    TUI_PERIOD_CHOICES,
-    _to_date_cutoff,
-    filter_period,
-    parse_period,
-)
 from termseries.render import (
     _output_png,
     _render_png,
@@ -30,12 +23,7 @@ from termseries.render import (
     _transform_indexed,
     _transform_returns,
 )
-from termseries.sources.csv import (
-    _parse_timestamp,
-    _read_csv,
-    fetch_csv_series,
-    resample_series,
-)
+from termseries.sources.csv import _read_csv, fetch_csv_series
 from termseries.sources.hass import (
     _detect_unit,
     _fetch_hass_entity,
@@ -62,6 +50,15 @@ from termseries.terminal import (
     _print_sixel_png,
     _terminal_pixel_width,
 )
+from termseries.timeseries.gaps import insert_gaps
+from termseries.timeseries.periods import (
+    TUI_PERIOD_CHOICES,
+    _to_date_cutoff,
+    filter_period,
+    parse_period,
+)
+from termseries.timeseries.resampling import resample_series
+from termseries.timeseries.timestamps import parse_timestamp as _parse_timestamp
 from termseries.tui import _run_interactive
 from termseries.types import ColorCycle, Mode, TimeSeries
 

@@ -2,8 +2,8 @@
 
 from datetime import datetime
 
-from termseries.gaps import apply_gaps
-from termseries.period import open_window, parse_period, past_window
+from termseries.timeseries.gaps import apply_gaps
+from termseries.timeseries.periods import open_window, parse_period, past_window
 from termseries.types import TimeSeries
 
 TimeRange = tuple[datetime | None, datetime | None]

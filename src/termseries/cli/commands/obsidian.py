@@ -11,7 +11,7 @@ from termseries.cli.commands.ranges import FirstOption, FromOption, LastOption, 
 from termseries.cli.config import get_config
 from termseries.cli.pipeline import _run_source
 from termseries.cli.validation import _resolve_time_range
-from termseries.period import resolve_tz, xlim_now
+from termseries.timeseries.periods import resolve_tz, xlim_now
 
 
 def obsidian(

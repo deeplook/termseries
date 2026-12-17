@@ -9,8 +9,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 
-from termseries.period import open_window, past_window
 from termseries.sources.yahoo import _fetch_closes, fetch_yahoo_series
+from termseries.timeseries.periods import open_window, past_window
 
 
 @pytest.fixture(autouse=True)

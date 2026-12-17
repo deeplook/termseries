@@ -13,12 +13,12 @@ import typer
 from termseries.cli.automation import check_paths, preview, write_metadata
 from termseries.cli.config import CliConfig, get_config
 from termseries.cli.diagnostics import _debug_echo
-from termseries.gaps import apply_gaps
-from termseries.period import TUI_PERIOD_CHOICES, resolve_tz
 from termseries.seasonal import prepare_seasonal
 from termseries.terminal import _png_dimensions
+from termseries.timeseries.gaps import apply_gaps
+from termseries.timeseries.periods import TUI_PERIOD_CHOICES, resolve_tz
+from termseries.timeseries.windows import filtered_data
 from termseries.types import Backend, Mode, TimeSeries
-from termseries.window import filtered_data
 
 
 def _run_source(
@@ -68,8 +68,8 @@ def _run_source(
             return
 
     if opts.browser.serve:
-        from termseries.cache import ObservationCache
         from termseries.cli.live import serve_source
+        from termseries.timeseries.cache import ObservationCache
 
         serve_source(
             opts,
@@ -139,7 +139,7 @@ def _run_source(
         data, limits = filtered_data(data, time_range, first_period, gaps)
         clock = None
         if trading:
-            from termseries.trading_time import clock_for_series, common_sessions
+            from termseries.timeseries.trading import clock_for_series, common_sessions
 
             # The axis spans the observations. Requested dates usually start and
             # end at midnight, which would leave blank space around the sessions.

@@ -213,19 +213,6 @@ def _to_date_cutoff(
     return now.replace(minute=0, second=0, microsecond=0)
 
 
-# Yahoo-native ranges in ascending order of duration.
-_YAHOO_NATIVE_RANGES: list[tuple[str, timedelta]] = [
-    ("1d", timedelta(days=1)),
-    ("5d", timedelta(days=5)),
-    ("1mo", timedelta(days=30)),
-    ("3mo", timedelta(days=90)),
-    ("6mo", timedelta(days=180)),
-    ("1y", timedelta(days=365)),
-    ("2y", timedelta(days=730)),
-    ("5y", timedelta(days=1825)),
-    ("10y", timedelta(days=3650)),
-]
-
 TUI_PERIOD_CHOICES: list[str] = [
     "30m",
     "1h",
@@ -338,66 +325,3 @@ def xlim_now(
         return (now - delta, now)
     all_ts = [dt for pts in data.values() for dt, _ in pts]
     return (min(all_ts), now) if all_ts else None
-
-
-def yahoo_covering_range(period: str) -> str:
-    """Map any period to the smallest Yahoo-native range that covers it.
-
-    Returns ``"max"`` for ``"max"`` or periods exceeding 10 years.
-    """
-    delta = parse_period(period)
-    if delta is None:
-        return "max"
-    for native_str, native_td in _YAHOO_NATIVE_RANGES:
-        if delta <= native_td:
-            return native_str
-    return "max"
-
-
-def yahoo_auto_interval(period: str) -> str:
-    """Pick a Yahoo interval based on period duration.
-
-    Threshold-based: ``<=1d`` → ``"5m"``, ``<=7d`` → ``"15m"``, else ``"1d"``.
-    """
-    delta = parse_period(period)
-    if delta is None:
-        return "1d"
-    if open_window_start(period) is not None:
-        delta -= timedelta(days=1)
-    if delta <= timedelta(days=1):
-        return "5m"
-    if delta <= timedelta(days=7):
-        return "15m"
-    return "1d"
-
-
-def polymarket_auto_interval(period: str) -> str:
-    """Pick a Polymarket aggregation interval based on period duration."""
-    delta = parse_period(period)
-    if delta is None:
-        return "max"
-    if delta <= timedelta(hours=6):
-        return "1m"
-    if delta <= timedelta(days=3):
-        return "1h"
-    if delta <= timedelta(days=30):
-        return "6h"
-    if delta <= timedelta(days=180):
-        return "1d"
-    return "1w"
-
-
-def polymarket_covering_range(period: str) -> str:
-    """Map any period to the smallest Polymarket-native window that covers it."""
-    delta = parse_period(period)
-    if delta is None:
-        return "max"
-    if delta <= timedelta(hours=1):
-        return "1h"
-    if delta <= timedelta(hours=6):
-        return "6h"
-    if delta <= timedelta(days=1):
-        return "1d"
-    if delta <= timedelta(weeks=1):
-        return "1w"
-    return "max"

@@ -89,7 +89,7 @@ From Python, build the clock yourself and hand it to `build_figure`:
 
 ```python
 from termseries.browser import build_figure
-from termseries.trading_time import us_clock
+from termseries.timeseries.trading import us_clock
 
 clock = us_clock(series, extended_hours=False, bounds=(first, last))
 fig = build_figure(series, (4, 1), "7d", time_axis="trading", trading_clock=clock)

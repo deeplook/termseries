@@ -25,7 +25,7 @@ from xml.etree import ElementTree as ET
 from PIL import Image
 from textual.widgets import Select
 
-from termseries.period import TUI_PERIOD_CHOICES
+from termseries.timeseries.periods import TUI_PERIOD_CHOICES
 from termseries.tui import _build_app
 from termseries.types import TimeSeries
 
