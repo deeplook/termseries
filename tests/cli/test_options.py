@@ -535,6 +535,22 @@ def test_reload_requires_live_output() -> None:
     assert "--reload requires" in result.output
 
 
+@pytest.mark.parametrize("source", ["yahoo", "polymarket"])
+def test_reload_minimum_for_remote_sources(source: str) -> None:
+    result = runner.invoke(app, ["-i", "--reload", "29", source, "AAPL"])
+    assert result.exit_code != 0
+    assert "at least 30s" in result.output
+
+
+def test_local_sources_have_no_reload_minimum(tmp_path) -> None:
+    path = tmp_path / "r.csv"
+    path.write_text("timestamp,v\n2026-01-01,1\n")
+    with patch("termseries.cli._run_interactive") as run:
+        result = runner.invoke(app, ["-i", "--reload", "1", "csv", str(path)])
+    assert result.exit_code == 0, result.output
+    assert run.call_args.kwargs["reload_interval"] == 1
+
+
 class TestRightAxis:
     TWO = {"price": _FAKE_DATA["FAKE"], "volume": _FAKE_DATA["FAKE"]}
 

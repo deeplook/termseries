@@ -54,7 +54,7 @@ support in the installed version. They do not probe the current terminal.
 | `--style PATH` | Extra `.mplstyle` file layered on top of the base theme (see [Custom Styles](styles.md)) |
 | `-c` / `--copy` | Copy plot to system clipboard |
 | `-i` / `--interactive` | Launch Textual TUI |
-| `--reload DURATION` | Auto-reload for `-i` or Plotly `--serve`: integer seconds or an integer with `s`, `m`, `h`, `d`; `0` disables it |
+| `--reload DURATION` | Auto-reload for `-i` or Plotly `--serve`: integer seconds or an integer with `s`, `m`, `h`, `d`; `0` disables it; Yahoo and Polymarket need at least `30s` |
 | `--protocol` | PNG inline protocol: `auto`, `kitty`, `iterm2`, or `sixel` |
 | `--version` | Print the installed version and exit |
 

@@ -530,6 +530,63 @@ def test_standalone_assets_and_auto_theme(page, tmp_path):
     assert not errors
 
 
+def test_reload_minimum_and_last_refresh_time():
+    stamp = {"at": "2026-01-02T03:04:05+00:00"}
+    failing = {"on": False}
+
+    def render(symbols):
+        if failing["on"]:
+            raise RuntimeError("source is down")
+        return render_html(
+            {"A": [(_utc(2, 9), 1.0), (_utc(3, 9), 2.0)]},
+            (4, 1),
+            "2d",
+            controls=True,
+            live=True,
+            reload_minimum=30,
+            fetched_at=stamp["at"],
+        )
+
+    with make_server(render, ["A"]) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with sync_playwright() as playwright:
+                try:
+                    browser = playwright.chromium.launch(headless=True)
+                except Error as exc:
+                    if "Executable doesn" in str(exc):
+                        pytest.skip("Run playwright install chromium --only-shell")
+                    raise
+                page = browser.new_page(locale="en-GB", timezone_id="UTC")
+                page.goto(f"http://127.0.0.1:{server.server_port}/chart")
+                updated = page.locator("#updated")
+                assert updated.inner_text() == "Updated 02/01/2026, 03:04:05"
+
+                stamp["at"] = "2026-01-02T03:05:00+00:00"
+                page.click("#refresh")
+                page.wait_for_function(
+                    "document.getElementById('updated')?.textContent.endsWith('05:00')"
+                )
+                failing["on"] = True
+                page.click("#refresh")
+                page.wait_for_selector("#error:has-text('source is down')")
+                assert updated.inner_text().endswith("03:05:00")
+
+                page.locator("#settings").evaluate("el => el.open = true")
+                interval = page.locator("#reload-interval")
+                interval.fill("29s")
+                interval.press("Enter")
+                assert "at least 30s" in page.locator("#reload-error").inner_text()
+                assert page.locator("#reload-status").inner_text() == "Reload off"
+                interval.fill("30s")
+                interval.press("Enter")
+                assert page.locator("#reload-status").inner_text() == "Every 30s"
+                browser.close()
+        finally:
+            server.shutdown()
+
+
 def _utc(day: int, hour: int, minute: int = 0, month: int = 11) -> datetime:
     return datetime(2026, month, day, hour, minute, tzinfo=timezone.utc)
 

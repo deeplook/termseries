@@ -274,6 +274,16 @@
     if (fig.layout.meta?.timezone) cleanupTicks = installTicks(chart);
   }
   $('refresh').hidden = !live;
+  if (live && initial.fetched_at) {
+    // A failed refresh leaves this page, so the time stays that of the data shown.
+    const fetched = new Date(initial.fetched_at);
+    $('updated').textContent =
+      'Updated ' +
+      (fetched.toDateString() === new Date().toDateString()
+        ? fetched.toLocaleTimeString()
+        : fetched.toLocaleString());
+    $('updated').hidden = false;
+  }
   if (live) {
     $('source-label').hidden = false;
     $('calculation-label').hidden = false;
@@ -341,12 +351,18 @@
     }
   }
   $('refresh').onclick = () => reloadData(true);
+  const reloadMinimum = initial.reload_minimum || 0,
+    validInterval = (seconds) => seconds === 0 || seconds >= reloadMinimum;
   let reloadTimer = null,
     reloadInterval = initial.reload_interval || 0,
     reloadPaused = false;
   try {
     const saved = JSON.parse(new URLSearchParams(location.search).get('state') || '{}');
-    if (Number.isSafeInteger(saved.reloadInterval) && saved.reloadInterval >= 0)
+    if (
+      Number.isSafeInteger(saved.reloadInterval) &&
+      saved.reloadInterval >= 0 &&
+      validInterval(saved.reloadInterval)
+    )
       reloadInterval = saved.reloadInterval;
     if (typeof saved.reloadPaused === 'boolean') reloadPaused = saved.reloadPaused;
   } catch {}
@@ -394,6 +410,11 @@
       : NaN;
     if (!Number.isSafeInteger(seconds) || seconds < 0 || (seconds === 0 && value !== '0')) {
       $('reload-error').textContent = 'Use 0, positive integer seconds, or 30s, 5m, 1h, 1d.';
+      return;
+    }
+    if (!validInterval(seconds)) {
+      $('reload-error').textContent =
+        'Use 0 or at least ' + reloadMinimum + 's for this source.';
       return;
     }
     $('reload-error').textContent = '';

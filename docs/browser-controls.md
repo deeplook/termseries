@@ -170,6 +170,12 @@ termseries --backend plotly --serve --open --reload 1m yahoo AAPL
 Values are positive integer seconds (`30`) or integers with lowercase `s`, `m`,
 `h`, or `d` suffixes. `0` disables scheduled reloads. Fractions, compound durations,
 spaces, and calendar units are rejected. Standalone HTML cannot reload sources.
+Yahoo and Polymarket are public APIs that limit how often clients may ask, so
+their shortest interval is `30s`, at launch and in the viewer. CSV, Home
+Assistant and Obsidian accept any positive interval.
+
+The toolbar shows **Updated** with the time the displayed data was fetched, in
+the browser's local time. A failed reload leaves that time unchanged.
 
 Scheduled reloads use the same action as **Refresh data**, preserving applied
 controls and ignoring unsubmitted source-input edits. Requests do not overlap;

@@ -17,6 +17,8 @@ class ObservationCache:
     ) -> None:
         self.fetch = fetch
         self.resolution = resolution
+        # When the data returned by the last load() was fetched.
+        self.fetched_at: datetime | None = None
         self.records: list[
             tuple[tuple[str, ...], str, dict[str, TimeSeries], datetime]
         ] = []
@@ -51,6 +53,7 @@ class ObservationCache:
                         continue
                     narrower = True
                 if names == tuple(inputs) or (set(names) == set(inputs) == set(data)):
+                    self.fetched_at = fetched_at
                     result = {name: list(points) for name, points in data.items()}
                     if set(data) == set(inputs):
                         result = {name: result[name] for name in inputs}
@@ -70,6 +73,7 @@ class ObservationCache:
                         )
         missing = [name for name in inputs if name not in found]
         if not missing:
+            self.fetched_at = min(reused_at)
             return {name: found[name] for name in inputs}
         fetched_at = datetime.now(timezone.utc)
         fetched = self.fetch(missing, period)
@@ -81,9 +85,8 @@ class ObservationCache:
         result = {**found, **fetched}
         # Keep the whole applied set so eviction cannot discard part of a redraw.
         retained = {name: list(points) for name, points in result.items()}
-        self.records.append(
-            (tuple(inputs), period, retained, min([fetched_at, *reused_at]))
-        )
+        self.fetched_at = min([fetched_at, *reused_at])
+        self.records.append((tuple(inputs), period, retained, self.fetched_at))
         self.records = self.records[-8:]
         if set(result) == set(inputs):
             result = {name: result[name] for name in inputs}
@@ -117,6 +120,7 @@ class ViewerSnapshots:
             str, tuple[tuple[str, ...], dict[str, TimeSeries], dict[str, str]]
         ] = {}
         self.latest: dict[tuple[str, ...], str] = {}
+        self.fetched_at: dict[str, datetime] = {}
         self.fetch_lock = Lock()
 
     def load(
@@ -147,9 +151,12 @@ class ViewerSnapshots:
             if len(self.snapshots) >= 8:
                 expired = next(iter(self.snapshots))
                 old_key = self.snapshots.pop(expired)[0]
+                self.fetched_at.pop(expired, None)
                 if self.latest.get(old_key) == expired:
                     self.latest.pop(old_key)
             token = uuid4().hex
             self.snapshots[token] = (key, fetched, units)
+            assert self.observation_cache.fetched_at is not None
+            self.fetched_at[token] = self.observation_cache.fetched_at
             self.latest[key] = token
             return token, fetched, units

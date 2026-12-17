@@ -25,6 +25,7 @@ Source inputs accept quoted items containing spaces. Chart resizing is debounced
 and uses cached observations. Reloading fetches new observations using the current UI selections and launch
 settings. `--reload` accepts positive integer seconds (`30`) or an integer with
 a lowercase suffix: `30s`, `5m`, `1h`, or `1d`. `0` disables it (the default).
+Yahoo and Polymarket need at least `30s`.
 Fractions, compound durations, spaces, and calendar units are not accepted. The seasonal cycle is set at launch with `--cycle`,
 not changed through a cycle dropdown.
 

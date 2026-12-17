@@ -96,6 +96,8 @@ def _offline_views(
             "source_inputs",
             "snapshot",
             "reload_interval",
+            "reload_minimum",
+            "fetched_at",
         )
     }
     for mode in Mode:
@@ -158,6 +160,8 @@ def render_viewer(
     source_inputs = options.get("source_inputs", list(series))
     initial = {
         "reload_interval": options.get("reload_interval", 0),
+        "reload_minimum": options.get("reload_minimum", 0),
+        "fetched_at": options.get("fetched_at"),
         "snapshot": options.get("snapshot"),
         "inputs": ", ".join(source_inputs)
         if source == "yahoo"

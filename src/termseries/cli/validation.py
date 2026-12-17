@@ -13,6 +13,15 @@ from termseries.seasonal import parse_cycle
 from termseries.terminal import _VALID_PROTOCOLS, _VALID_THEMES
 from termseries.window import fetch_window
 
+# Public APIs that rate-limit clients; local files and a user's own server do not.
+_REMOTE_SOURCES = ("yahoo", "polymarket")
+_MIN_REMOTE_RELOAD = 30
+
+
+def _reload_minimum(source: str | None) -> int:
+    """Return the shortest auto-reload interval for a source, or 0 for any."""
+    return _MIN_REMOTE_RELOAD if source in _REMOTE_SOURCES else 0
+
 
 def _parse_reload(value: str) -> int:
     """Accept integer seconds or a positive integer with s/m/h/d suffix."""

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The `--serve` viewer shows when the displayed data was last fetched.
 - `termseries demo` draws a fourth chart with extended hours on the trading-time axis.
 - Added `yahoo --extended-hours` to include pre-market and after-hours prices in intraday charts, on either time axis.
 - Plotly charts now mark single points between two gaps in series with more than 100 points; they were previously invisible.
@@ -28,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added dotenv settings for backend, ratio, color cycle, line style, legend and timezone.
 
 ### Changed
+- `--reload` now needs at least 30 seconds for Yahoo and Polymarket, to avoid rate limits.
 - `make check-all` now runs `make verify`. Formatting, cleanup and Docker integration are separate targets.
 - Grouped global help by chart size, mode, appearance, output, browser and interactive options.
 - Styled the examples in every CLI help screen and moved the CSV explanation off the command line for easier copying.

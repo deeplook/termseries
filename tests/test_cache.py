@@ -111,3 +111,18 @@ def test_window_with_exact_start_is_not_narrowed() -> None:
     cache.load(["A"], "9d@2000")
 
     assert fetched == ["9d@1000", "9d@2000"]
+
+
+def test_snapshot_keeps_the_time_its_data_was_fetched() -> None:
+    def fetch(names: list[str], period: str) -> dict:
+        return {name: [(datetime.now(timezone.utc), 1.0)] for name in names}
+
+    snapshots = ViewerSnapshots(ObservationCache(fetch), "1d", None, None)
+    first, _, _ = snapshots.load(["A"])
+    fetched = snapshots.fetched_at[first]
+    # Reusing cached data, alone or beside new data, must not look newer.
+    assert snapshots.fetched_at[snapshots.load(["A"])[0]] == fetched
+    both, _, _ = snapshots.load(["A", "B"])
+    assert snapshots.fetched_at[both] == fetched
+    again, _, _ = snapshots.load(["A"], refresh=True)
+    assert snapshots.fetched_at[again] > fetched

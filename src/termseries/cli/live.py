@@ -9,6 +9,7 @@ import typer
 
 from termseries.cache import ObservationCache
 from termseries.cli.config import CliConfig
+from termseries.cli.validation import _reload_minimum
 from termseries.window import TimeRange, filtered_data
 
 
@@ -56,6 +57,8 @@ def serve_source(
             live=True,
             xlim=limits,
             reload_interval=opts.reload_seconds,
+            reload_minimum=_reload_minimum(source),
+            fetched_at=snapshots.fetched_at[snapshot].isoformat(),
             source=source,
             source_inputs=symbols,
             snapshot=snapshot,

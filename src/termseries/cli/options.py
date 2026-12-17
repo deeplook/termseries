@@ -21,6 +21,7 @@ from termseries.cli.preferences import Preferences, parse_bool, parse_ratio
 from termseries.cli.reports import SOURCES
 from termseries.cli.validation import (
     _parse_reload,
+    _reload_minimum,
     _validate_cycle,
     _validate_gaps,
     _validate_output,
@@ -279,7 +280,8 @@ def main(
     reload: Annotated[
         str,
         typer.Option(
-            help="Auto-reload: seconds or integer + s/m/h/d (0=off; TUI or --serve)",
+            help="Auto-reload: seconds or integer + s/m/h/d (0=off; TUI or --serve; "
+            "at least 30s for yahoo and polymarket)",
             rich_help_panel="Interactive",
         ),
     ] = "0",
@@ -533,6 +535,12 @@ def main(
     reload_seconds = _parse_reload(reload)
     if reload_seconds and not (interactive or serve):
         raise typer.BadParameter("--reload requires --interactive or --serve.")
+    minimum = _reload_minimum(ctx.invoked_subcommand)
+    if 0 < reload_seconds < minimum:
+        raise typer.BadParameter(
+            f"--reload must be at least {minimum}s for "
+            f"{ctx.invoked_subcommand} (0 turns it off)."
+        )
 
     if html_fragment and backend != Backend.plotly:
         raise typer.BadParameter("--html-fragment requires --backend plotly.")
