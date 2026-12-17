@@ -723,3 +723,24 @@ def test_saved_reload_interval_respects_browser_timer_limit(page):
         page.goto(f'{chart}?state={{"reloadInterval":{seconds}}}')
         page.wait_for_function("document.getElementById('chart').data?.length===3")
         assert page.locator("#reload-status").inner_text() == expected
+
+
+def test_indexed_baselines_live_and_offline(page, tmp_path):
+    page.select_option("#mode", label="Indexed (end)")
+    page.wait_for_function("document.getElementById('chart').data[0].y.at(-1) === 100")
+    page.select_option("#mode", label="Indexed (start)")
+    page.wait_for_function("document.getElementById('chart').data[0].y[0] === 100")
+    data = {"A": [(_utc(day, 9), float(day)) for day in (1, 2, 4)]}
+    date = data["A"][1][0].date().isoformat()
+    path = tmp_path / "dated.html"
+    path.write_text(
+        render_html(data, (4, 1), "4d", controls=True, mode="indexed", baseline=date),
+        encoding="utf-8",
+    )
+    page.goto(path.as_uri())
+    page.wait_for_function("document.getElementById('chart').data?.[0].y[1] === 100")
+    for key, first in [("indexed-end", 25), ("indexed", 100), ("indexed-" + date, 50)]:
+        page.select_option("#mode", key)
+        page.wait_for_function(
+            "v => document.getElementById('chart').data[0].y[0] === v", arg=first
+        )

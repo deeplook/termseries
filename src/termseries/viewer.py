@@ -8,6 +8,7 @@ from html import escape
 from itertools import product
 from typing import Any
 
+from termseries.chart import mode_choice, mode_choices, split_mode_choice
 from termseries.period import resolve_tz
 from termseries.seasonal import prepare_seasonal
 from termseries.types import ColorCycle, LineStyle, Mode, TimeSeries
@@ -23,7 +24,10 @@ def prepare_view(
     from termseries.browser import build_figure
 
     settings = dict(settings)
-    mode = settings.get("mode", "absolute")
+    mode, baseline = split_mode_choice(settings.get("mode", "absolute"))
+    if mode == "indexed":
+        settings["mode"] = mode
+        settings.setdefault("baseline", baseline)
     data = series
     if mode == "seasonal":
         cycle = settings.get("cycle") or "year"
@@ -89,6 +93,7 @@ def _offline_views(
         if k
         not in (
             "cycle",
+            "baseline",
             "cycle_count",
             "xlim",
             "live",
@@ -100,18 +105,18 @@ def _offline_views(
             "fetched_at",
         )
     }
-    for mode in Mode:
+    for choice in mode_choices(options.get("baseline", "start")):
         configurations: list[dict[str, Any]] = [{}]
-        if mode.value == "ridge":
+        if choice == "ridge":
             configurations = [
                 {"cycle": c, "ridge_values": v, "ridge_layout": layout}
                 for c, v, layout in product(
                     cycles, ("raw", "returns", "delta"), ("stacked", "overlay")
                 )
             ]
-        elif mode.value == "seasonal":
+        elif choice == "seasonal":
             configurations = [{"cycle": c} for c in cycles]
-        elif mode.value == "rank":
+        elif choice == "rank":
             configurations = [
                 {"rank_ties": t, "line_style": s}
                 for t, s in product(
@@ -119,14 +124,14 @@ def _offline_views(
                     ("linear", "step-pre", "step-post", "step-mid"),
                 )
             ]
-        elif mode.value == "aligned":
+        elif choice == "aligned":
             configurations = [{"aligned_values": v} for v in ("raw", "indexed")]
         for config in configurations:
             key = json.dumps(
-                [mode.value, *(config.get(k, "") for k in _VIEW_FIELDS)],
+                [choice, *(config.get(k, "") for k in _VIEW_FIELDS)],
                 separators=(",", ":"),
             )
-            settings = {**base, **config, "mode": mode.value}
+            settings = {**base, **config, "mode": choice}
             try:
                 views[key] = prepare_view(series, ratio, period, settings)
             except (ValueError, RuntimeError) as exc:
@@ -166,7 +171,9 @@ def render_viewer(
         "inputs": ", ".join(source_inputs)
         if source == "yahoo"
         else shlex.join(source_inputs),
-        "mode": options.get("mode", "absolute"),
+        "mode": mode_choice(
+            options.get("mode", "absolute"), options.get("baseline", "start")
+        ),
         "colors": options.get("color_cycle", "tab10"),
         "series": ", ".join(series),
         "cycle": options.get("cycle") or "year",
@@ -191,7 +198,8 @@ def render_viewer(
         )
 
     controls = "".join(
-        f'<option value="{m.value}">{m.value.title()}</option>' for m in Mode
+        f'<option value="{key}">{label}</option>'
+        for key, label in mode_choices(options.get("baseline", "start")).items()
     )
     from matplotlib import colormaps
     from matplotlib.colors import to_hex
@@ -236,7 +244,8 @@ def select_view(
     settings = {key: value for key, value in state.items() if key in allowed}
     if any(not isinstance(value, str) for value in settings.values()):
         raise ValueError("View settings must be strings.")
-    if settings.get("mode", "absolute") not in {mode.value for mode in Mode}:
+    mode, _ = split_mode_choice(settings.get("mode", "absolute"))
+    if mode not in {item.value for item in Mode}:
         raise ValueError("Unknown chart mode.")
     if settings.get("line_style", "linear") not in {style.value for style in LineStyle}:
         raise ValueError("Unknown line style.")

@@ -189,9 +189,11 @@ def build_figure(
     right_unit: str | None = None,
     time_axis: str = "calendar",
     trading_clock: Any | None = None,
+    baseline: str = "start",
 ) -> Any:
     """Build a figure without network I/O; inputs already have gap/cycle processing.
 
+    With indexed mode, *baseline* accepts start, end or a YYYY-MM-DD date.
     *right* names series drawn against a second y-axis on the right, labelled
     with *right_unit* (default: *value_unit*); see :func:`prepare_chart`.
     """
@@ -256,6 +258,7 @@ def build_figure(
         cycle_count,
         right=right,
         right_unit=right_unit,
+        baseline=baseline,
     )
     # Legends drop the prefix all series share; hover text keeps the full name.
     labels, shared_prefix = strip_common_prefix(list(spec.series))

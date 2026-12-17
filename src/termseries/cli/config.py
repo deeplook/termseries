@@ -10,7 +10,7 @@ from types import MappingProxyType
 
 import typer
 
-from termseries.chart import RIGHT_AXIS_MODES
+from termseries.chart import RIGHT_AXIS_MODES, baseline_date
 from termseries.cli.preferences import PreferenceReport
 from termseries.cli.validation import _resolve_pixel_size
 from termseries.panes import PaneOptions
@@ -41,6 +41,7 @@ class ChartOptions:
     aligned_values: str
     ridge_values: str
     ridge_layout: str
+    baseline: str = "start"
     right: tuple[str, ...] = ()
     right_unit: str | None = None
 
@@ -163,9 +164,17 @@ def _configure_mode(
     ridge_values: str | None,
     ridge_layout: str | None,
     tz: str,
+    baseline: str | None = None,
     right: list[str] | None = None,
     right_unit: str | None = None,
 ) -> ChartOptions:
+    if baseline is not None:
+        if mode != Mode.indexed:
+            raise typer.BadParameter("--baseline requires --mode indexed.")
+        try:
+            baseline_date(baseline)
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc)) from exc
     if rank_ties is not None and (
         mode != Mode.rank or rank_ties not in ("dashed", "curved")
     ):
@@ -221,6 +230,7 @@ def _configure_mode(
 
     return ChartOptions(
         mode=mode,
+        baseline=baseline or "start",
         cycle=cycle,
         rank_ties=rank_ties or "dashed",
         rank_one=rank_one or "top",

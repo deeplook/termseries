@@ -67,3 +67,16 @@ def test_quick_start_offline(
     else:
         assert "Plotly.newPlot" in output.read_text(encoding="utf-8")
         opened.assert_called_once_with(output.resolve().as_uri())
+
+
+def test_indexed_guide_commands(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    shutil.copy(ROOT / "docs/assets/baselines.csv", tmp_path)
+    guide = (ROOT / "docs/choosing-a-mode.md").read_text(encoding="utf-8")
+    commands = re.findall(r"^termseries .*csv baselines\.csv.*$", guide, re.MULTILINE)
+    assert len(commands) == 3
+    for command in commands:
+        result = CliRunner().invoke(app, shlex.split(command)[1:])
+        assert result.exit_code == 0, result.output
+    for name in ("start", "end", "tuesday"):
+        assert Path(f"{name}.png").read_bytes().startswith(b"\x89PNG")

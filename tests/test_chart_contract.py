@@ -179,3 +179,55 @@ def test_dst_coordinates(start: datetime, hours: list[str]) -> None:
         hover = browser.data[0].customdata
         assert "02:30" in hover[2] and "+0200" in hover[2]
         assert "02:30" in hover[3] and "+0100" in hover[3]
+
+
+@pytest.mark.parametrize("backend", ["png", "plotly"])
+@pytest.mark.parametrize(
+    ("baseline", "expected"),
+    [
+        ("start", [100, 200, 400]),
+        ("end", [25, 50, 100]),
+        ("2026-01-03", [50, 100, 200]),
+    ],
+)
+def test_indexed_baselines(backend, baseline, expected):
+    data = {"A": [(START + timedelta(days=i), 2**i) for i in range(3)]}
+    if backend == "png":
+        with patch.object(Axes, "plot", autospec=True, side_effect=Axes.plot) as plot:
+            _render_png(
+                data,
+                (4, 1),
+                "3d",
+                mode="indexed",
+                baseline=baseline,
+                tz="Europe/Berlin",
+            )
+            axis, _, values = plot.call_args.args
+            label = axis.get_ylabel()
+    else:
+        pytest.importorskip("plotly")
+        fig = build_figure(
+            data, (4, 1), "3d", mode="indexed", baseline=baseline, tz="Europe/Berlin"
+        )
+        values = fig.data[0].y
+        label = fig.layout.yaxis.title.text
+    assert list(values) == expected
+    assert label == f"% of {baseline}"
+
+
+def test_independent_baselines_and_gaps():
+    from termseries.chart import prepare_series
+
+    later = START + timedelta(days=4)
+    data = {"A": [(START, 2), (later, 8)], "B": [(START, 3)]}
+    end = prepare_series(data, "indexed", timezone.utc, baseline="end")
+    assert end == {"A": [(START, 25), (later, 100)], "B": [(START, 100)]}
+    data["B"].extend([(START + timedelta(days=1), float("nan")), (later, 6)])
+    dated = prepare_series(data, "indexed", timezone.utc, baseline="2026-01-02")
+    assert dated["B"][0][1] == 50
+    assert dated["A"] == end["A"]
+    with pytest.raises(ValueError, match="A:.*baseline"):
+        prepare_series(data, "indexed", timezone.utc, baseline="2027-01-01")
+    data["B"].append((later + timedelta(days=1), 0))
+    with pytest.raises(ValueError, match="B:.*baseline"):
+        prepare_series(data, "indexed", timezone.utc, baseline="end")

@@ -120,6 +120,14 @@ def main(
     mode: Annotated[
         Mode, typer.Option(help="Chart mode", rich_help_panel="Chart mode")
     ] = Mode.absolute,
+    baseline: Annotated[
+        str | None,
+        typer.Option(
+            rich_help_panel="Mode-specific options",
+            help="Indexed reference: start (default), end, or first "
+            "finite observation on or after YYYY-MM-DD in --tz",
+        ),
+    ] = None,
     align: Annotated[
         list[str] | None,
         typer.Option(
@@ -516,6 +524,7 @@ def main(
     size = _configure_size(ratio, width, height, backend, controls, interactive)
     chart = _configure_mode(
         mode,
+        baseline=baseline,
         rank_ties=rank_ties,
         rank_one=rank_one,
         align=align,

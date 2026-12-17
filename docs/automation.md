@@ -52,6 +52,8 @@ termseries --no-config --quiet --error-format json --mode indexed --width 800 --
 Read the UTF-8 metadata file only after exit code 0. Check `status` for
 `success`. The report includes `schema_version`, `backend`, `mode`, `period`,
 `series` labels, `output`, `width`, `height` and chart preparation `warnings`.
+For indexed charts, dry runs and metadata include `baseline` when it differs
+from the default `start`.
 PNG dimensions come from the encoded image. HTML dimensions are CSS pixels
 when explicitly sized and null for responsive layouts. The output value is
 the actual path, `inline`, or `-` for stdout.

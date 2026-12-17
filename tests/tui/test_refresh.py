@@ -228,3 +228,27 @@ async def test_redraw_reuses_applied_inputs_and_reload_fetches_fresh():
             pilot.app._reload_tick()
             assert fetch.call_count == count + 1
             fetch.assert_called_with(["TSLA"], "7d")
+
+
+async def test_indexed_baseline_choices_reuse_observations():
+    from unittest.mock import Mock
+
+    fetch = Mock(side_effect=_fake_fetch)
+    with patch("termseries.tui._render_png", return_value=_SMALL_PNG) as render:
+        async with _make_app(
+            fetch_fn=fetch, mode="indexed", baseline="2026-01-02"
+        ).run_test() as pilot:
+            await pilot.pause()
+            select = pilot.app.query(Select)[2]
+            assert select.value == "indexed-2026-01-02"
+            count = fetch.call_count
+            for key, baseline in [
+                ("indexed-end", "end"),
+                ("indexed", "start"),
+                ("indexed-2026-01-02", "2026-01-02"),
+            ]:
+                select.value = key
+                await pilot.pause()
+                assert render.call_args.kwargs["mode"] == "indexed"
+                assert render.call_args.kwargs["baseline"] == baseline
+            assert fetch.call_count == count

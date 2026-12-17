@@ -139,7 +139,9 @@ def check_paths(opts: CliConfig, source: str, items: list[str]) -> None:
 
 
 def preview(opts: CliConfig, source: str, items: list[str], period: str) -> None:
-    extra = {}
+    extra: dict[str, Any] = {}
+    if opts.chart.baseline != "start":
+        extra["baseline"] = opts.chart.baseline
     if opts.output == "pane":
         placement: dict[str, Any] = {"host": opts.pane.host, "new": opts.pane.new}
         if opts.pane.floating:
@@ -187,6 +189,8 @@ def write_metadata(
         "series": series,
         "warnings": warnings,
     }
+    if opts.chart.baseline != "start":
+        payload["baseline"] = opts.chart.baseline
     path.write_text(
         json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8"
     )

@@ -77,7 +77,9 @@
       ' · ' +
       subject +
       ' · ' +
-      notes[mode] +
+      (notes[mode] || (mode === 'indexed-end'
+        ? 'Rebase each series to 100 at its last observation.'
+        : 'Rebase at the first finite observation on or after the selected date.')) +
       (live
         ? ' Calculation selection uses the current snapshot.'
         : ' Calculation inputs are fixed in this offline export.');

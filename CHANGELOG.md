@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Indexed charts accept `--baseline start|end|YYYY-MM-DD`. Choose Indexed (start) or Indexed (end) in the TUI and Plotly controls, or return to a date supplied at launch.
 - Added `csv --time-axis trading --market us` (with `--extended-hours`) to remove closed US market hours from CSV series, indices included, in PNG and Plotly output. Sessions come from the NYSE calendar; a value outside them stops the chart with a message naming the series and time. `termseries.trading_time.us_clock` builds the clock for Python callers of `build_figure`, and `TradingClock.positions` maps timestamps to axis positions.
 
 ### Changed

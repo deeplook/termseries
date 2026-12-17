@@ -6,7 +6,7 @@ source command. Data must have a meaningful baseline and unit for the chosen mod
 | Mode | What it shows |
 | --- | --- |
 | `absolute` | Original values (default) |
-| `indexed` | Values rebased to 100 at each series' first observation |
+| `indexed` | Values rebased to 100 at the start (default), end or a reference date |
 | `log` | Original values on a logarithmic y-axis |
 | `drawdown` | Percentage change from the running peak |
 | `returns` | Percentage change from the preceding observation |
@@ -27,16 +27,19 @@ termseries --mode cumulative csv sensors.csv:temp --last auto
 termseries --mode relative yahoo --last 1y AAPL MSFT
 ```
 
-Indexed series use their own first returned observations; these may not share the
-same timestamp. A zero or missing indexed baseline cannot produce meaningful
-indexed values. Returns and delta require at least two observations in a series. A zero
+Indexed series default to their own first observations. Use `--baseline end`
+for each last observation or `--baseline YYYY-MM-DD` for the first finite
+observation on or after that calendar date in `--tz`. See
+[Choosing a chart mode](choosing-a-mode.md) for examples and baseline errors.
+
+Returns and delta require at least two observations in a series. A zero
 previous value leaves a gap in returns. Relative mode takes the last observation
 of each shared calendar day in the display timezone, even for intraday input.
 A zero denominator leaves a gap. Log charts require positive values.
 Both renderers report an error if no finite values remain after transforming
 the entire chart. A series with no usable values can still appear alongside
 a valid series.
- See [Seasonal overlays](seasonal.md) for cycle
+See [Seasonal overlays](seasonal.md) for cycle
 selection and [Browser charts](browser.md) for renderer details.
 
 ## Two y-axes

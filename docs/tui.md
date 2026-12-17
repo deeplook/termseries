@@ -21,6 +21,10 @@ The TUI uses Matplotlib PNGs. It has controls for source items, period, aspect
 ratio, chart mode and color cycle. The period menu includes custom durations and
 fixed from/to bounds. Initial `--from`/`--to` values seed a selected range.
 
+Choose **Indexed (start)** or **Indexed (end)** in the mode menu. Launch with
+`--mode indexed --baseline 2026-01-06` to add that date as a third choice.
+See [Choosing a chart mode](choosing-a-mode.md) for the calculation.
+
 Source inputs accept quoted items containing spaces. Chart resizing is debounced
 and uses cached observations. Reloading fetches new observations using the current UI selections and launch
 settings. `--reload` accepts positive integer seconds (`30`) or an integer with

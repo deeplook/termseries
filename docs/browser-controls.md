@@ -37,6 +37,10 @@ columns, Home Assistant sensors, Polymarket series, or Obsidian fields). Modes
 work across all sources; source input syntax and launch settings remain specific
 to the subcommand. Offline exports keep calculation inputs fixed.
 
+Choose **Indexed (start)** or **Indexed (end)** in the mode menu. Launch with
+`--mode indexed --baseline 2026-01-06` to add that date as a third choice.
+See [Choosing a chart mode](choosing-a-mode.md) for the calculation.
+
 The panels overlay the chart instead of permanently consuming chart space.
 Opening one closes the other. Press Escape or click outside to close a panel.
 Offline exports omit the source-loading controls.

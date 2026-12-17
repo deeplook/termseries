@@ -144,6 +144,7 @@ repository itself, start with [AGENTS.md](AGENTS.md).
 
 - Five sources: Yahoo Finance, Polymarket, Home Assistant, Obsidian and CSV.
 - Absolute, indexed, log, drawdown, returns, relative, cumulative, delta, seasonal, ridge, event-aligned and rank charts.
+- [Choose an indexed baseline](docs/choosing-a-mode.md) with `--mode indexed --baseline end` to finish every series at 100, or use a date such as `--baseline 2026-01-06`.
 - Missing-interval line breaks, step styles, timezone display and flexible time ranges.
 - Yahoo US stock intraday charts with pre-market and after-hours prices, and a
   [trading-time axis](docs/sources/yahoo.md#trading-time-axis-one-shot-intraday-charts) that skips closed hours.

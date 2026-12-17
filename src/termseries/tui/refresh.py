@@ -6,6 +6,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 
 from termseries.cache import ObservationCache
+from termseries.chart import split_mode_choice
 from termseries.period import resolve_tz, xlim_now
 from termseries.seasonal import prepare_seasonal
 from termseries.tui import TuiConfig
@@ -54,12 +55,14 @@ def refresh_chart(
             )
         all_ts = [dt for series in render_data.values() for dt, _ in series]
         xlim = (min(all_ts), max(all_ts)) if len(all_ts) >= 2 else None
+    mode, baseline = split_mode_choice(mode)
     png_bytes = _render_png(
         render_data,
         ratio_tuple,
         period,
         color_cycle=color_cycle,
         mode=mode or "absolute",
+        baseline=baseline,
         value_unit=config.value_unit,
         style_override=config.style_override,
         tz=config.tz,

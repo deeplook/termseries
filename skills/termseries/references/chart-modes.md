@@ -3,7 +3,7 @@
 | Question | Mode | Check |
 | --- | --- | --- |
 | What values were measured? | `absolute` | Confirm the units. A label does not convert values. |
-| Which series grew faster? | `indexed` | Each series starts at 100. A zero baseline is undefined. |
+| Which series grew faster? | `indexed` | Each series starts at 100. Use `--baseline end` to end at 100 or `--baseline YYYY-MM-DD` for the first finite value on or after that date in `--tz`. A zero baseline is undefined. |
 | How far below the peak? | `drawdown` | The peak depends on the selected history. |
 | How much changed since the preceding sample? | `delta` or `returns` | Delta is a difference, returns are percentages. Both need two observations. |
 | How does A compare with B? | `relative` | Supply exactly two series in the intended order. Check overlapping calendar dates and the display timezone. |

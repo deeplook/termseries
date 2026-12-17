@@ -145,6 +145,7 @@ Arguments and keyword options for `render_html`:
 | `pixel_size=None` | Optional `(width, height)` pair of explicit CSS pixel dimensions; overrides responsive sizing |
 | `mode="absolute"` | `absolute`, `indexed`, `log`, `drawdown`, `returns`, `relative`, `cumulative`, `delta`, `seasonal`, `ridge`, `aligned`, or `rank` |
 | `theme="auto"` | `light`, `dark`, or the browser's color preference when loaded |
+| `baseline="start"` | With `mode="indexed"`, choose `"start"`, `"end"` or a date such as `"2026-01-06"` |
 | `tz="UTC"` | `UTC`, `local`, or an IANA zone such as `America/New_York` |
 | `value_unit="USD"` | Unit label for values; percentage modes and relative mode supply their own unit |
 | `interval_label="Daily"` | Sampling description used for returns/delta titles |

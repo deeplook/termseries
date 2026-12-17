@@ -5,25 +5,82 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime, tzinfo
+from datetime import date, datetime, tzinfo
 from typing import Any
 
 from termseries.seasonal import SECONDS_PER_WEEK, parse_cycle
-from termseries.types import TimeSeries
+from termseries.types import Mode, TimeSeries
 
 _Transform = Callable[[Sequence[Any], Sequence[float]], tuple[list[Any], list[float]]]
 
 
+def baseline_date(baseline: str) -> date | None:
+    """Parse an indexed reference day without accepting partial dates or times."""
+    if baseline in ("start", "end"):
+        return None
+    try:
+        day = date.fromisoformat(baseline)
+        if day.isoformat() == baseline:
+            return day
+    except ValueError:
+        pass
+    raise ValueError("--baseline expects start, end or YYYY-MM-DD.")
+
+
+def mode_choices(baseline: str) -> dict[str, str]:
+    """Selectable mode identifiers and labels shared by both interactive UIs."""
+    choices = {}
+    for mode in Mode:
+        if mode == Mode.indexed:
+            choices["indexed"] = "Indexed (start)"
+            choices["indexed-end"] = "Indexed (end)"
+            if baseline_date(baseline):
+                choices[f"indexed-{baseline}"] = f"Indexed ({baseline})"
+        else:
+            choices[mode.value] = mode.value.title()
+    return choices
+
+
+def mode_choice(mode: str, baseline: str) -> str:
+    if mode == "indexed" and baseline != "start":
+        return f"indexed-{baseline}"
+    return mode
+
+
+def split_mode_choice(choice: str) -> tuple[str, str]:
+    if choice.startswith("indexed-"):
+        baseline = choice.removeprefix("indexed-")
+        baseline_date(baseline)
+        return "indexed", baseline
+    return choice, "start"
+
+
+def _baseline_index(
+    name: str, xs: list[datetime], ys: list[float], baseline: str, day: date | None
+) -> int:
+    if baseline == "start":
+        # Preserve the original blank-series behavior for an invalid start.
+        return 0
+    index = len(ys) - 1
+    if day is not None:
+        index = next(
+            (i for i, dt in enumerate(xs) if dt.date() >= day and math.isfinite(ys[i])),
+            -1,
+        )
+    if index < 0 or not math.isfinite(ys[index]) or ys[index] == 0:
+        raise ValueError(f"{name}: no nonzero, finite baseline for {baseline}.")
+    return index
+
+
 def _transform_indexed(
-    xs: Sequence[Any], ys: Sequence[float]
+    xs: Sequence[Any], ys: Sequence[float], *, index: int = 0
 ) -> tuple[list[Any], list[float]]:
     if not ys:
         return list(xs), list(ys)
-    base = ys[0]
-    if base == 0 or math.isnan(base):
-        # No meaningful "% of start" when the baseline is 0 or missing.
+    base = ys[index]
+    if base == 0 or not math.isfinite(base):
         return list(xs), [float("nan")] * len(ys)
-    return list(xs), [100.0 * y / base for y in ys]
+    return list(xs), [y / base * 100.0 for y in ys]
 
 
 def _transform_drawdown(
@@ -82,7 +139,6 @@ def _transform_delta(
 
 
 _TRANSFORMS: dict[str, _Transform] = {
-    "indexed": _transform_indexed,
     "drawdown": _transform_drawdown,
     "returns": _transform_returns,
     "cumulative": _transform_cumulative,
@@ -91,7 +147,11 @@ _TRANSFORMS: dict[str, _Transform] = {
 
 
 def prepare_series(
-    series: dict[str, TimeSeries], mode: str, target_tz: tzinfo | None
+    series: dict[str, TimeSeries],
+    mode: str,
+    target_tz: tzinfo | None,
+    *,
+    baseline: str = "start",
 ) -> dict[str, TimeSeries]:
     """Prepare ordinary time-axis charts, preserving undefined samples as gaps."""
     if mode == "relative":
@@ -114,12 +174,16 @@ def prepare_series(
                 for day in common
             ]
         }
+    day = baseline_date(baseline)
     transform = _TRANSFORMS.get(mode)
     prepared: dict[str, TimeSeries] = {}
     for name, points in series.items():
         xs = [dt.astimezone(target_tz) for dt, _ in points]
         ys = [v for _, v in points]
-        if transform:
+        if mode == "indexed":
+            index = _baseline_index(name, xs, ys, baseline, day)
+            xs, ys = _transform_indexed(xs, ys, index=index)
+        elif transform:
             xs, ys = transform(xs, ys)
         prepared[name] = [
             (dt, v if math.isfinite(v) and (mode != "log" or v > 0) else math.nan)
@@ -183,7 +247,6 @@ def _ylabel(mode: str, value_unit: str, names: Sequence[str], interval: str) -> 
     is_stock = value_unit == "USD"
     labels = {
         "absolute": f"Close ({value_unit})" if is_stock else value_unit,
-        "indexed": "% of start",
         "log": f"Close ({value_unit}, log)" if is_stock else f"{value_unit} (log)",
         "drawdown": "% from peak",
         "returns": f"{interval} change (%)",
@@ -222,6 +285,7 @@ def prepare_chart(
     cycle: str | None,
     cycle_count: int | None,
     *,
+    baseline: str = "start",
     right: Sequence[str] = (),
     right_unit: str | None = None,
 ) -> ChartSpec:
@@ -235,7 +299,7 @@ def prepare_chart(
     right_names = split_right_axis(names, right, mode)
     if right_unit is not None and not right_names:
         raise ValueError("A right-axis unit requires right-axis series.")
-    data = prepare_series(series, mode, target_tz)
+    data = prepare_series(series, mode, target_tz, baseline=baseline)
     tz_label = tz
     if mode == "seasonal":
         xlabel_spec = parse_cycle(cycle) if cycle else None
@@ -264,7 +328,11 @@ def prepare_chart(
         xlabel = f"{position} ({tz_part}{count_str}{cycle_unit} overlaid)"
     else:
         xlabel = f"Date ({tz_label})"
-    ylabel = _ylabel(mode, value_unit, names, interval_label)
+    ylabel = (
+        f"% of {baseline}"
+        if mode == "indexed"
+        else _ylabel(mode, value_unit, names, interval_label)
+    )
     right_ylabel = (
         _ylabel(mode, right_unit or value_unit, names, interval_label)
         if right_names

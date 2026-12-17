@@ -72,6 +72,7 @@ def _render_png(
     time_axis: str = "calendar",
     trading_clock: Any | None = None,
     legends_below: bool | None = None,
+    baseline: str = "start",
 ) -> bytes:
     """Render a time-series chart and return PNG bytes.
 
@@ -90,6 +91,8 @@ def _render_png(
         Explicit figure size in inches; overrides *ratio* when set.
     color_cycle : str | None
         Matplotlib colormap name for the line color cycle.
+    baseline : str
+        Indexed reference: start, end or YYYY-MM-DD in the display timezone.
     mode : str
         Chart mode (absolute, indexed, log, drawdown, returns, relative,
         cumulative, delta).
@@ -211,6 +214,7 @@ def _render_png(
             cycle_count,
             right=right,
             right_unit=right_unit,
+            baseline=baseline,
         )
         # The right axis gets its own Axes; colors continue the shared cycle so
         # that no two series look alike, whichever axis they belong to.

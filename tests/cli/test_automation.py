@@ -8,6 +8,7 @@ import pytest
 from PIL import Image
 
 from termseries.cli import app
+from termseries.render import _render_png
 from tests.cli.support import runner
 
 
@@ -162,3 +163,58 @@ def test_quiet_binary_stdout(local):
     assert result.stdout_bytes.startswith(b"\x89PNG")
     assert result.stderr == ""
     assert json.loads(Path("meta.json").read_text(encoding="utf-8"))["output"] == "-"
+
+
+@pytest.mark.parametrize("baseline", ["end", "2026-01-02"])
+def test_baseline_preview_and_receipt(local, baseline):
+    args = [
+        "--no-config",
+        "--mode",
+        "indexed",
+        "--baseline",
+        baseline,
+        "--output",
+        "plot.png",
+        "--metadata",
+        "plot.json",
+        "csv",
+        "input.csv",
+    ]
+    preview = runner.invoke(app, ["--dry-run", *args])
+    assert preview.exit_code == 0, preview.output
+    assert json.loads(preview.stdout)["baseline"] == baseline
+    with patch("termseries.cli._render_png", wraps=_render_png) as render:
+        result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    assert render.call_args.kwargs["baseline"] == baseline
+    assert (
+        json.loads(Path("plot.json").read_text(encoding="utf-8"))["baseline"]
+        == baseline
+    )
+
+
+@pytest.mark.parametrize(
+    ("mode", "baseline"),
+    [
+        ("absolute", "end"),
+        ("indexed", "2026-02-29"),
+        ("indexed", "last"),
+        ("indexed", "20260102"),
+    ],
+)
+def test_baseline_checked_before_fetch(mode, baseline):
+    result = runner.invoke(
+        app,
+        [
+            "--no-config",
+            "--mode",
+            mode,
+            "--baseline",
+            baseline,
+            "--dry-run",
+            "yahoo",
+            "AAPL",
+        ],
+    )
+    assert result.exit_code == 2, result.output
+    assert "--baseline" in result.output

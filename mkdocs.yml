@@ -48,6 +48,7 @@ nav:
       - Obsidian: sources/obsidian.md
       - Fitbit conversion: tools/fitbit.md
   - Guides:
+      - Choosing a chart mode: choosing-a-mode.md
       - Chart modes and gaps: modes.md
       - Seasonal overlays: seasonal.md
       - Interactive terminal UI: tui.md

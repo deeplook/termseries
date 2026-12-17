@@ -63,6 +63,7 @@ def serve_source(
             source_inputs=symbols,
             snapshot=snapshot,
             mode=opts.chart.mode.value,
+            baseline=opts.chart.baseline,
             cycle=opts.chart.cycle,
             color_cycle=opts.colors.value,
             tz=opts.tz,

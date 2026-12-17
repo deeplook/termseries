@@ -24,6 +24,7 @@ class TuiConfig:
     period: str | None = None
     ratio: tuple[int, int] | None = None
     mode: str | None = None
+    baseline: str = "start"
     cycle: str | None = None
     align: dict[str, datetime] | None = None
     aligned_values: str = "indexed"

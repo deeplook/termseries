@@ -105,6 +105,7 @@ def _run_source(
             period=period,
             ratio=opts.size.ratio,
             mode=opts.chart.mode.value,
+            baseline=opts.chart.baseline,
             cycle=opts.chart.cycle,
             align=dict(opts.chart.align),
             aligned_values=opts.chart.aligned_values,
@@ -205,6 +206,8 @@ def _render_once(
         "theme": opts.theme,
         "show_legend": opts.legend,
     }
+    if opts.chart.baseline != "start":
+        render_kwargs["baseline"] = opts.chart.baseline
     if trading_clock is not None:
         render_kwargs["time_axis"] = "trading"
         render_kwargs["trading_clock"] = trading_clock

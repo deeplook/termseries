@@ -18,6 +18,7 @@ from textual.widgets import Input, Select
 from textual.widgets._select import SelectOverlay
 
 from termseries.cache import ObservationCache
+from termseries.chart import mode_choice, mode_choices
 from termseries.period import parse_time_bound, parse_user_period, resolve_tz
 from termseries.terminal import (
     _is_docker,
@@ -29,7 +30,7 @@ from termseries.tui import TuiConfig
 from termseries.tui.ghostty import GhosttyImage
 from termseries.tui.refresh import refresh_chart
 from termseries.tui.screens import FromToScreen, HelpScreen
-from termseries.types import ColorCycle, Mode, TimeSeries
+from termseries.types import ColorCycle, TimeSeries
 
 _CUSTOM = "__custom__"
 _FROM_TO = "__from_to__"
@@ -176,10 +177,18 @@ class TermSeriesApp(App[None]):
             s2.styles.width = max_len2 + 6
             yield s2
 
-            modes = [item.value for item in Mode]
-            s_mode = Select.from_values(modes, prompt="Mode", allow_blank=True)
+            modes = mode_choices(self.settings.baseline)
+            mode = mode_choice(mode or "absolute", self.settings.baseline)
+            s_mode = Select(
+                [
+                    (label if key.startswith("indexed") else key, key)
+                    for key, label in modes.items()
+                ],
+                prompt="Mode",
+                allow_blank=True,
+            )
             s_mode.value = mode if mode and mode in modes else "absolute"
-            max_len_mode = max(len(v) for v in [*modes, "Mode"])
+            max_len_mode = max(len(v) for v in [*modes.values(), "Mode"])
             s_mode.styles.width = max_len_mode + 6
             yield s_mode
 
