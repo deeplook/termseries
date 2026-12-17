@@ -136,7 +136,7 @@ def test_seasonal_palette_uses_distinct_curve_colors(viewer):
 
 
 def test_live_export_prepares_no_views(series, monkeypatch):
-    import termseries.viewer as module
+    import termseries.browser.viewer as module
 
     prepare = Mock(side_effect=AssertionError("Live views must be on demand"))
     monkeypatch.setattr(module, "prepare_view", prepare)

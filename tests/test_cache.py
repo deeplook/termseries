@@ -5,8 +5,9 @@ from unittest.mock import Mock
 
 import pytest
 
+from termseries.browser.snapshots import ViewerSnapshots
 from termseries.sources.yahoo import yahoo_auto_interval
-from termseries.timeseries.cache import ObservationCache, ViewerSnapshots
+from termseries.timeseries.cache import ObservationCache
 
 
 def test_reorder_add_subset_and_refresh():

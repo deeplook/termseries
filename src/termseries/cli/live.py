@@ -28,9 +28,9 @@ def serve_source(
     first_period: str | None,
 ) -> None:
     from termseries.browser import render_html
-    from termseries.timeseries.cache import ViewerSnapshots
-    from termseries.viewer import prepare_view, select_view
-    from termseries.viewer_server import serve_viewer
+    from termseries.browser.server import serve_viewer
+    from termseries.browser.snapshots import ViewerSnapshots
+    from termseries.browser.viewer import prepare_view, select_view
 
     snapshots = ViewerSnapshots(observation_cache, period, unit_resolver, value_unit)
 

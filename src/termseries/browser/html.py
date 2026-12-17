@@ -64,7 +64,7 @@ def render_html(
             raise ValueError("Controls require a full HTML document.")
         if options.get("fill"):
             raise ValueError("Controls cannot be combined with fill.")
-        from termseries.viewer import render_viewer
+        from termseries.browser.viewer import render_viewer
 
         settings = {
             k: v

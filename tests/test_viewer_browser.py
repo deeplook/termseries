@@ -10,9 +10,9 @@ pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import Error, sync_playwright
 
 from termseries.browser import render_html
+from termseries.browser.server import make_server
+from termseries.browser.viewer import prepare_view
 from termseries.timeseries.trading import TradingClock
-from termseries.viewer import prepare_view
-from termseries.viewer_server import make_server
 
 pytestmark = pytest.mark.browser
 
@@ -167,7 +167,7 @@ def test_csv_live_reload_with_quoted_paths_and_multiple_columns(tmp_path, monkey
 
     from typer.testing import CliRunner
 
-    import termseries.viewer_server as server_module
+    import termseries.browser.server as server_module
     from termseries.cli import app
 
     first = tmp_path / "First Readings.csv"

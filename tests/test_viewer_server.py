@@ -8,8 +8,8 @@ from urllib.request import urlopen
 import pytest
 from typer.testing import CliRunner
 
+from termseries.browser.server import make_server
 from termseries.cli import app
-from termseries.viewer_server import make_server
 
 
 def test_reload_symbols_and_bad_input():
@@ -43,8 +43,8 @@ def test_reload_symbols_and_bad_input():
 
 def test_server_cli_uses_requested_symbols(monkeypatch):
     import termseries.browser as browser
+    import termseries.browser.server as server_module
     import termseries.cli as cli
-    import termseries.viewer_server as server_module
     from tests.test_aligned import DATA
 
     fetch = Mock(return_value=DATA)
@@ -166,8 +166,8 @@ def test_cli_generic_server_uses_source_adapter(
     monkeypatch, source, fetch_name, inputs
 ):
     import termseries.browser as browser
+    import termseries.browser.server as server_module
     import termseries.cli as cli
-    import termseries.viewer_server as server_module
     from tests.test_aligned import DATA
 
     fetch = Mock(return_value=DATA)
@@ -196,8 +196,8 @@ def test_live_snapshots_refresh_atomically_and_keep_old_views_consistent(monkeyp
     from datetime import datetime, timezone
 
     import termseries.browser as browser
+    import termseries.browser.server as server_module
     import termseries.cli as cli
-    import termseries.viewer_server as server_module
 
     fetch = Mock(
         side_effect=lambda names, *a, **kw: {
@@ -237,8 +237,8 @@ def test_live_hass_units_follow_selected_sensors(monkeypatch, override):
     from datetime import datetime, timezone
 
     import termseries.browser as browser
+    import termseries.browser.server as server_module
     import termseries.cli as cli
-    import termseries.viewer_server as server_module
 
     units = {"sensor.temperature": "°C", "sensor.power": "W"}
     monkeypatch.setattr(cli, "expand_entities", lambda names: names)
@@ -291,7 +291,7 @@ def test_cli_host_requires_serve():
 
 @pytest.mark.parametrize("host", [None, "0.0.0.0"])
 def test_cli_passes_bind_host(monkeypatch, host):
-    import termseries.viewer_server as server_module
+    import termseries.browser.server as server_module
 
     serve = Mock()
     monkeypatch.setattr(server_module, "serve_viewer", serve)
@@ -305,8 +305,8 @@ def test_cli_passes_bind_host(monkeypatch, host):
 
 def test_live_viewer_reuses_tickers_but_refresh_fetches_full_set(monkeypatch):
     import termseries.browser as browser
+    import termseries.browser.server as server_module
     import termseries.cli as cli
-    import termseries.viewer_server as server_module
     from tests.test_aligned import DATA
 
     fetch = Mock(
