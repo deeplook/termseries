@@ -21,6 +21,12 @@ Preserve the user's selected backend, time zone and settings. For repeatable
 exports independent of saved preferences, use `--no-config`.
 
 - Pick the source syntax and period in [Sources](references/sources.md).
+  Use `--extended-hours` for pre-market and after-hours prices and
+  `--time-axis trading` to skip closed hours on one-shot US market charts.
+  CSV requires `--market us` with trading time. Yahoo requires intraday bars.
+- For different units on one chart, put `--right SERIES --right-unit UNIT`
+  before the source. Use the full series name even when legends shorten it.
+  Check both legends against the requested axes.
 - Choose a transformation and dimensions in [Chart modes](references/chart-modes.md).
 - Adapt [offline chart examples](references/examples.md) for PNG, HTML or Rex windows.
 

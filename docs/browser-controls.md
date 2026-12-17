@@ -181,7 +181,8 @@ Scheduled reloads use the same action as **Refresh data**, preserving applied
 controls and ignoring unsubmitted source-input edits. Requests do not overlap;
 failures retain the previous chart and retry on the next interval. Use
 **Chart settings → Auto-reload interval** to edit the duration and press Enter
-to apply it. Invalid values show an inline error. **Pause auto-reload** /
+to apply it. Browser timers accept at most 2,147,483 seconds (just under 25 days).
+Longer intervals in saved URLs are ignored. Invalid values show an inline error. **Pause auto-reload** /
 **Resume auto-reload** controls the timer. The toolbar shows the current status.
 The interval and paused state survive refreshes and source loads. Set the
 interval to `0` to disable it; these controls are available even without a

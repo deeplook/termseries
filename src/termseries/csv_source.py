@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from statistics import median
 
-from termseries.period import filter_period, parse_period, resolve_tz
+from termseries.period import filter_period, parse_period, parse_user_period, resolve_tz
 from termseries.types import TimeSeries
 
 _AGGREGATES: dict[str, Callable[[list[float]], float]] = {
@@ -285,7 +285,7 @@ def resample_series(
     timestamp. ``aggregate`` must be one of :data:`_AGGREGATES`.
     """
     try:
-        width = parse_period(interval)
+        width = parse_user_period(interval)
     except ValueError as exc:
         raise ValueError(f"Invalid resample interval {interval!r}: {exc}") from exc
     if interval in {"max", "auto", "ytd", "mtd", "wtd", "dtd", "htd"} or (

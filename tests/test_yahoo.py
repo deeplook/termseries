@@ -398,6 +398,8 @@ def test_yahoo_range_limit_is_reported() -> None:
     ("period", "interval", "by_date"),
     [
         ("40d", "15m", True),
+        ("45d", "90m", True),
+        ("14d", "90m", False),
         ("8d", "1m", True),
         ("14d", "15m", False),
         ("3d", "1m", False),

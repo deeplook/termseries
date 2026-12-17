@@ -6,7 +6,7 @@ import calendar
 from datetime import datetime, timedelta, tzinfo
 from typing import NamedTuple
 
-from termseries.period import parse_period
+from termseries.period import parse_user_period
 from termseries.types import TimeSeries
 
 # Chosen because it's a leap year: every Feb 29 in the input data has a valid
@@ -43,7 +43,7 @@ def parse_cycle(value: str) -> CycleSpec:
     if value == "quarter":
         return CycleSpec("quarter", None)
     try:
-        duration = parse_period(value)
+        duration = parse_user_period(value)
     except ValueError as exc:
         raise ValueError(
             f"Invalid cycle {value!r}. Use 'year', 'quarter', or a positive "

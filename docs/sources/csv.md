@@ -82,7 +82,8 @@ termseries --tz America/New_York csv indices.csv:SPX,NDX,DJI \
   `--height`, `--theme`, `--title` and `--unit` work as usual, in PNG and Plotly
   HTML output.
 - Limits: one-shot charts only (no `--interactive`, `--serve` or `--controls`),
-  and only the absolute, log, cumulative and delta modes.
+  in absolute, indexed, log, drawdown, returns, cumulative and delta modes.
+  Adding `--right` limits the choice to absolute, log, cumulative and delta.
 
 From Python, build the clock yourself and hand it to `build_figure`:
 

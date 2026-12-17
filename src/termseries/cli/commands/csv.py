@@ -9,12 +9,12 @@ from typing import Annotated, Any
 import typer
 
 from termseries.cli.commands.ranges import FirstOption, FromOption, LastOption, ToOption
-from termseries.cli.config import get_config
+from termseries.cli.config import CliConfig, get_config, validate_trading_axis
 from termseries.cli.pipeline import _run_source
 from termseries.cli.validation import _resolve_time_range, _validate_resample
 from termseries.period import resolve_tz, xlim_now
 from termseries.trading_time import us_clock
-from termseries.types import Market, Mode, TimeAxis, TimeSeries
+from termseries.types import Market, TimeAxis, TimeSeries
 
 
 def csv_cmd(
@@ -109,7 +109,7 @@ def csv_cmd(
 
 
 def _trading_clock_fn(
-    opts: Any, time_axis: TimeAxis, market: Market | None, extended_hours: bool
+    opts: CliConfig, time_axis: TimeAxis, market: Market | None, extended_hours: bool
 ) -> Callable[[dict[str, TimeSeries]], Any] | None:
     """The clock builder for ``--time-axis trading``, after checking the options."""
     if time_axis != TimeAxis.trading:
@@ -123,19 +123,5 @@ def _trading_clock_fn(
             "--time-axis trading needs --market (a CSV does not say which "
             "market it belongs to); use --market us for US stocks, ETFs and indices."
         )
-    if opts.interactive or opts.browser.serve or opts.browser.controls:
-        raise typer.BadParameter(
-            "--time-axis trading supports one-shot charts only; "
-            "--interactive, --serve, and --controls are not supported."
-        )
-    if opts.chart.mode in (
-        Mode.relative,
-        Mode.seasonal,
-        Mode.ridge,
-        Mode.rank,
-        Mode.aligned,
-    ):
-        raise typer.BadParameter(
-            "This chart mode does not support --time-axis trading."
-        )
+    validate_trading_axis(opts)
     return partial(us_clock, extended_hours=extended_hours)

@@ -104,7 +104,7 @@ def parse_time_bound(
     if value == "now":
         return now
     try:
-        delta = parse_period(value, tz=tz)
+        delta = parse_user_period(value, tz=tz)
     except ValueError:
         delta = None
     else:
@@ -157,7 +157,10 @@ def open_window(start: datetime, now: datetime) -> str:
     fetch it. The suffix keeps the exact start for sources that request dates,
     where the spare days could exceed a history limit.
     """
-    return f"{max((now - start).days + 2, 1)}d@{int(start.timestamp())}"
+    # Round up before adding one spare day. Yahoo removes that day when
+    # choosing the sampling interval, including at exact 1d and 7d boundaries.
+    days = max(0, -((start - now) // timedelta(days=1)))
+    return f"{days + 1}d@{int(start.timestamp())}"
 
 
 def open_window_start(period: str) -> datetime | None:
@@ -249,6 +252,15 @@ TUI_PERIOD_CHOICES: list[str] = [
     "max",
     "auto",
 ]
+
+
+def parse_user_period(
+    value: str, *, tz: tzinfo | None = timezone.utc
+) -> timedelta | None:
+    """Parse user input without accepting internal fetch-window identifiers."""
+    if "@" in value:
+        raise ValueError(f"Invalid period {value!r}. Use a duration such as 7d.")
+    return parse_period(value, tz=tz)
 
 
 def parse_period(value: str, *, tz: tzinfo | None = timezone.utc) -> timedelta | None:
@@ -350,6 +362,8 @@ def yahoo_auto_interval(period: str) -> str:
     delta = parse_period(period)
     if delta is None:
         return "1d"
+    if open_window_start(period) is not None:
+        delta -= timedelta(days=1)
     if delta <= timedelta(days=1):
         return "5m"
     if delta <= timedelta(days=7):

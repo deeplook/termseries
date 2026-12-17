@@ -32,7 +32,12 @@ on the period duration:
 tens of thousands of points for an old stock. With an intraday `--interval`,
 they exceed the limits below.
 
-Yahoo limits intraday history. It serves 1m data 8 days at a time, 5m to 30m
+For an open-ended range, `--from 6d` selects the same 15m interval as
+`--last 6d`. With `--extended-hours`, switching to a period that selects
+daily bars in the TUI raises an error. Choose an explicit intraday interval
+to keep the same sampling rate across periods.
+
+Yahoo limits intraday history. It serves 1m data 8 days at a time, 5m to 30m and 90m
 data for the last 60 days, and 60m data for the last 730 days. Outside those
 limits termseries reports Yahoo's error. When `--to` is in the past, `auto`
 picks daily data, so pass `--interval` for intraday bars:

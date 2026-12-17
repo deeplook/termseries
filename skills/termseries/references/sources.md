@@ -27,7 +27,7 @@ token into the command line or treat a successful preview as a live check.
 
 ## Yahoo intraday limits
 
-Yahoo serves 1m data 8 days at a time, 5m to 30m data for the last 60 days and
+Yahoo serves 1m data 8 days at a time, 5m to 30m and 90m data for the last 60 days and
 60m data for the last 730 days. A `--to` in the past makes `auto` pick daily
 bars, so pass `--interval` when the user wants intraday data. If the requested
 dates exceed a limit, say so and ask before choosing a coarser interval or
@@ -37,7 +37,7 @@ different dates.
 termseries --no-config --dry-run yahoo --from 7d --to 2d --interval 15m AAPL
 ```
 
-## Yahoo extended hours and trading time
+## Extended hours and trading time for Yahoo and CSV
 
 Yahoo charts show regular-session prices and calendar time by default. Both
 options below go after `yahoo`. If `termseries yahoo -h` does not list them,
@@ -58,6 +58,7 @@ the installed version is too old.
   offending series and time. Same limits as the Yahoo mode (one-shot only).
 
 ```sh
+termseries --no-config --dry-run yahoo --from 6d --time-axis trading --extended-hours AAPL
 termseries --no-config --dry-run yahoo --extended-hours --last 2d --interval 5m AAPL
 termseries --no-config --dry-run --tz America/New_York yahoo --time-axis trading --last 5d --interval 15m AAPL
 ```

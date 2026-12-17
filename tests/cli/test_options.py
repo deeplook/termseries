@@ -617,3 +617,26 @@ class TestRightAxis:
             )
         assert result.exit_code == 1
         assert "Right-axis series not found: nope" in result.output
+
+
+@pytest.mark.parametrize(
+    ("duration", "code"), [("2147483", 0), ("2147484", 2), ("30d", 2)]
+)
+def test_browser_timer_limit(duration, code):
+    result = runner.invoke(
+        app,
+        [
+            "--no-config",
+            "--dry-run",
+            "--backend",
+            "plotly",
+            "--serve",
+            "--reload",
+            duration,
+            "yahoo",
+            "AAPL",
+        ],
+    )
+    assert result.exit_code == code, result.output
+    if code:
+        assert "2147483s" in result.output

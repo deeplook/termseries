@@ -14,11 +14,11 @@ from termseries.cli.commands.ranges import (
     MarketLastOption,
     ToOption,
 )
-from termseries.cli.config import get_config
+from termseries.cli.config import get_config, validate_trading_axis
 from termseries.cli.pipeline import _run_source
 from termseries.cli.validation import _resolve_time_range
 from termseries.period import yahoo_auto_interval
-from termseries.types import Mode, TimeAxis, YahooInterval
+from termseries.types import TimeAxis, YahooInterval
 
 
 def yahoo(
@@ -64,21 +64,8 @@ def yahoo(
         resolved = interval.value
     interval_label = "Daily" if resolved == "1d" else resolved
     trading = time_axis == TimeAxis.trading
-    if trading and (opts.interactive or opts.browser.serve or opts.browser.controls):
-        raise typer.BadParameter(
-            "--time-axis trading supports one-shot charts only; "
-            "--interactive, --serve, and --controls are not supported."
-        )
-    if trading and opts.chart.mode in (
-        Mode.relative,
-        Mode.seasonal,
-        Mode.ridge,
-        Mode.rank,
-        Mode.aligned,
-    ):
-        raise typer.BadParameter(
-            "This chart mode does not support --time-axis trading."
-        )
+    if trading:
+        validate_trading_axis(opts)
     if trading and first:
         raise typer.BadParameter(
             "--time-axis trading does not support --first: Yahoo has no intraday "

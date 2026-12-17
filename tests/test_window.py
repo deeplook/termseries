@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from termseries.period import past_window_bounds
+from termseries.period import past_window_bounds, yahoo_auto_interval
 from termseries.window import fetch_window, filtered_data
 
 NOW = datetime(2026, 1, 7, tzinfo=timezone.utc)
@@ -14,8 +14,8 @@ DAY = timedelta(days=1)
 
 def test_fetch_window_recomputed_on_reload():
     bounds = (NOW - DAY, None)
-    assert fetch_window(bounds, NOW) == f"3d@{int((NOW - DAY).timestamp())}"
-    assert fetch_window(bounds, NOW + DAY) == f"4d@{int((NOW - DAY).timestamp())}"
+    assert fetch_window(bounds, NOW) == f"2d@{int((NOW - DAY).timestamp())}"
+    assert fetch_window(bounds, NOW + DAY) == f"3d@{int((NOW - DAY).timestamp())}"
     window = fetch_window((NOW - DAY, NOW), NOW + DAY)
     assert past_window_bounds(window) == (NOW - DAY, NOW)
     open_start = fetch_window((None, NOW), NOW + DAY)
@@ -52,3 +52,17 @@ def test_window_empty_series_names():
         filtered_data(
             {"A": [(NOW, 1.0)], "B": [(NOW - DAY, 2.0)]}, (NOW, None), None, "connect"
         )
+
+
+@pytest.mark.parametrize(
+    ("duration", "expected"),
+    [
+        (DAY, "5m"),
+        (DAY + timedelta(microseconds=1), "15m"),
+        (6 * DAY, "15m"),
+        (7 * DAY, "15m"),
+        (7 * DAY + timedelta(seconds=1), "1d"),
+    ],
+)
+def test_auto_interval_excludes_fetch_padding(duration, expected):
+    assert yahoo_auto_interval(fetch_window((NOW - duration, None), NOW)) == expected

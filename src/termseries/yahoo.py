@@ -34,7 +34,7 @@ _TICKER_PAUSE = 2
 # when the period itself is within Yahoo's limit, so it is requested by date.
 _SHORT_RANGES = (
     {"1m": {"1d", "5d"}}
-    | dict.fromkeys(("5m", "15m", "30m"), {"1d", "5d", "1mo"})
+    | dict.fromkeys(("5m", "15m", "30m", "90m"), {"1d", "5d", "1mo"})
     | {"60m": {"1d", "5d", "1mo", "3mo", "6mo", "1y", "2y"}}
 )
 
@@ -234,6 +234,10 @@ def fetch_yahoo_series(
     boundary in.
     """
     resolved = yahoo_auto_interval(period) if interval == "auto" else interval
+    if include_pre_post and resolved == "1d":
+        raise ValueError(
+            "--extended-hours needs an intraday --interval, such as 5m or 60m."
+        )
     covering = yahoo_covering_range(period)
     span = past_window_bounds(period)
     too_long = covering != period and covering not in _SHORT_RANGES.get(

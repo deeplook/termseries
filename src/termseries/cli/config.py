@@ -89,6 +89,25 @@ class CliConfig:
     pane: PaneOptions = PaneOptions()
 
 
+def validate_trading_axis(opts: CliConfig) -> None:
+    """Check the one-shot and mode restrictions shared by CSV and Yahoo."""
+    if opts.interactive or opts.browser.serve or opts.browser.controls:
+        raise typer.BadParameter(
+            "--time-axis trading supports one-shot charts only; "
+            "--interactive, --serve, and --controls are not supported."
+        )
+    if opts.chart.mode in (
+        Mode.relative,
+        Mode.seasonal,
+        Mode.ridge,
+        Mode.rank,
+        Mode.aligned,
+    ):
+        raise typer.BadParameter(
+            "This chart mode does not support --time-axis trading."
+        )
+
+
 def get_config(ctx: typer.Context) -> CliConfig:
     """Check the untyped Typer boundary before accessing command settings."""
     if not isinstance(ctx.obj, CliConfig):

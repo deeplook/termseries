@@ -315,3 +315,26 @@ def test_cli_extended_hours(tmp_path: Path) -> None:
         "--extended-hours",
     )
     assert ok.exit_code == 0, ok.output
+
+
+@pytest.mark.parametrize("mode", ["indexed", "returns", "drawdown"])
+def test_trading_axis_with_transformed_values(indices_csv, tmp_path, mode):
+    out = tmp_path / "chart.png"
+    result = run(
+        "--mode", mode, "--output", str(out), "csv", str(indices_csv), *TRADING
+    )
+    assert result.exit_code == 0, result.output
+    assert out.read_bytes().startswith(b"\x89PNG")
+
+
+@pytest.mark.parametrize("source", ["csv", "yahoo"])
+@pytest.mark.parametrize("options", [("-i",), ("--mode", "rank")])
+def test_shared_trading_restrictions(indices_csv, source, options):
+    args = (
+        ("csv", str(indices_csv), *TRADING)
+        if source == "csv"
+        else ("yahoo", "AAPL", "--time-axis", "trading")
+    )
+    result = run(*options, *args)
+    assert result.exit_code == 2, result.output
+    assert "--time-axis trading" in result.output

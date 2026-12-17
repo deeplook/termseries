@@ -352,9 +352,11 @@
   }
   $('refresh').onclick = () => reloadData(true);
   const reloadMinimum = initial.reload_minimum || 0,
-    validInterval = (seconds) => seconds === 0 || seconds >= reloadMinimum;
+    reloadMaximum = Math.floor(0x7fffffff / 1000),
+    validInterval = (seconds) =>
+      seconds === 0 || (seconds >= reloadMinimum && seconds <= reloadMaximum);
   let reloadTimer = null,
-    reloadInterval = initial.reload_interval || 0,
+    reloadInterval = validInterval(initial.reload_interval) ? initial.reload_interval : 0,
     reloadPaused = false;
   try {
     const saved = JSON.parse(new URLSearchParams(location.search).get('state') || '{}');
@@ -414,7 +416,9 @@
     }
     if (!validInterval(seconds)) {
       $('reload-error').textContent =
-        'Use 0 or at least ' + reloadMinimum + 's for this source.';
+        seconds > reloadMaximum
+          ? 'Use at most ' + reloadMaximum + 's.'
+          : 'Use 0 or at least ' + reloadMinimum + 's for this source.';
       return;
     }
     $('reload-error').textContent = '';

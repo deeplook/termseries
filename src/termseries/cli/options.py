@@ -281,7 +281,7 @@ def main(
         str,
         typer.Option(
             help="Auto-reload: seconds or integer + s/m/h/d (0=off; TUI or --serve; "
-            "at least 30s for yahoo and polymarket)",
+            "at least 30s for yahoo and polymarket, maximum 2147483s for --serve)",
             rich_help_panel="Interactive",
         ),
     ] = "0",
@@ -535,6 +535,9 @@ def main(
     reload_seconds = _parse_reload(reload)
     if reload_seconds and not (interactive or serve):
         raise typer.BadParameter("--reload requires --interactive or --serve.")
+    # Browser timers use signed 32-bit milliseconds.
+    if serve and reload_seconds > 2_147_483:
+        raise typer.BadParameter("--reload must be at most 2147483s for --serve.")
     minimum = _reload_minimum(ctx.invoked_subcommand)
     if 0 < reload_seconds < minimum:
         raise typer.BadParameter(

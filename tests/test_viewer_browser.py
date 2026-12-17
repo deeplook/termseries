@@ -418,6 +418,9 @@ def test_chart_and_mode_settings_are_separate_and_contextual(page):
 def test_reload_settings_preserve_interval_and_pause(page):
     page.locator("#settings-toggle").click()
     field = page.locator("#reload-interval")
+    field.fill("30d")
+    field.press("Enter")
+    assert "at most 2147483s" in page.locator("#reload-error").inner_text()
     field.fill("0.5m")
     field.press("Enter")
     assert "Use 0" in page.locator("#reload-error").inner_text()
@@ -712,3 +715,11 @@ def test_trading_ticks_follow_zoom_reset_and_resize():
         check_ticks(page, 0, extent)
         assert errors == []
         browser.close()
+
+
+def test_saved_reload_interval_respects_browser_timer_limit(page):
+    chart = page.url.split("?")[0]
+    for seconds, expected in [(2147483, "Every 2147483s"), (2147484, "Reload off")]:
+        page.goto(f'{chart}?state={{"reloadInterval":{seconds}}}')
+        page.wait_for_function("document.getElementById('chart').data?.length===3")
+        assert page.locator("#reload-status").inner_text() == expected

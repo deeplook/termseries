@@ -18,7 +18,7 @@ from textual.widgets import Input, Select
 from textual.widgets._select import SelectOverlay
 
 from termseries.cache import ObservationCache
-from termseries.period import parse_period, parse_time_bound, resolve_tz
+from termseries.period import parse_time_bound, parse_user_period, resolve_tz
 from termseries.terminal import (
     _is_docker,
     _is_ssh_session,
@@ -406,7 +406,7 @@ class TermSeriesApp(App[None]):
             )
             return
         try:
-            parse_period(value)
+            parse_user_period(value)
         except ValueError as e:
             self.notify(str(e), severity="warning")
             self._reverting = True

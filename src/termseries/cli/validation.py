@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 import typer
 
 from termseries.csv_source import resample_series
-from termseries.period import parse_period, parse_time_bound, resolve_tz
+from termseries.period import parse_time_bound, parse_user_period, resolve_tz
 from termseries.seasonal import parse_cycle
 from termseries.terminal import _VALID_PROTOCOLS, _VALID_THEMES
 from termseries.window import fetch_window
@@ -40,7 +40,7 @@ def _validate_period(value: str | None) -> str | None:
     if value is None:
         return None
     try:
-        parse_period(value)
+        parse_user_period(value)
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from exc
     return value
@@ -73,7 +73,7 @@ def _validate_first(value: str | None) -> str | None:
     if value is None:
         return None
     try:
-        duration = parse_period(value)
+        duration = parse_user_period(value)
     except ValueError as exc:
         raise typer.BadParameter("Use a duration such as 7d, 2w, or 3mo.") from exc
     if value in {"max", "auto", "ytd", "mtd", "wtd", "dtd", "htd"} or duration is None:
@@ -189,7 +189,7 @@ def _validate_gaps(value: str) -> str:
     if value in ("connect", "show"):
         return value
     try:
-        td = parse_period(value)
+        td = parse_user_period(value)
         if td is None:
             msg = "Invalid gaps value. Use 'connect', 'show', or a duration."
             raise typer.BadParameter(msg)

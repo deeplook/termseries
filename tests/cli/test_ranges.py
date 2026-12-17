@@ -6,6 +6,8 @@ import re
 from datetime import datetime, timezone
 from unittest.mock import patch
 
+import pytest
+
 from termseries.cli import app
 from termseries.period import past_window_bounds
 from tests.cli.support import _FAKE_DATA, _FAKE_PNG, _plain, runner
@@ -178,3 +180,26 @@ class TestTimeRangeOptions:
         )
         assert result.exit_code != 0
         assert "Use --first by itself" in _plain(result.output)
+
+
+@pytest.mark.parametrize("flag", ["--last", "--first", "--from", "--to"])
+@pytest.mark.parametrize("value", ["@window:oops", "@window:1:2", "3d@123"])
+def test_internal_window_is_not_a_user_range(flag, value):
+    result = runner.invoke(
+        app, ["--no-config", "--dry-run", "yahoo", "AAPL", flag, value]
+    )
+    assert result.exit_code == 2, result.output
+
+
+def test_interactive_extended_hours_rechecks_changed_period():
+    with patch("termseries.cli._run_interactive") as run:
+        result = runner.invoke(
+            app,
+            ["--no-config", "-i", "yahoo", "AAPL", "--extended-hours", "--from", "6d"],
+        )
+    assert result.exit_code == 0, result.output
+    fetch = run.call_args.kwargs["fetch_fn"]
+    with patch("termseries.yahoo._fetch_chart") as chart:
+        with pytest.raises(ValueError, match="intraday"):
+            fetch(["AAPL"], "1mo")
+        chart.assert_not_called()
