@@ -6,6 +6,7 @@ import json
 import re
 from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
+from enum import Enum
 from typing import Any
 from urllib.parse import urlparse
 
@@ -13,6 +14,18 @@ import requests
 
 from termseries.timeseries.periods import filter_period, parse_period, resolve_tz
 from termseries.types import TimeSeries
+
+
+class PolymarketInterval(str, Enum):
+    auto = "auto"
+    max = "max"
+    all = "all"
+    m1 = "1m"
+    h1 = "1h"
+    h6 = "6h"
+    d1 = "1d"
+    w1 = "1w"
+
 
 _HISTORY_URL = "https://data-api.polymarket.com/v2/prices-history"
 _GAMMA_URL = "https://gamma-api.polymarket.com"

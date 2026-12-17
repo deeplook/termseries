@@ -45,7 +45,7 @@ def info(as_json: JsonOption = False) -> None:
     """Show terminal environment and inline image protocol support."""
     import os
 
-    from termseries.render import _inline_protocol
+    from termseries.render.output import _inline_protocol
     from termseries.terminal.detect import detect_supported_image_protocols
 
     if as_json:

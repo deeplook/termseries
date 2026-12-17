@@ -135,7 +135,9 @@ def _render_png(
         legend_placement = "outside" if legends_below else "inside-top-left"
 
     dark = _detect_dark_terminal(theme)
-    base_style = "termseries.dark" if dark else "termseries.light"
+    base_style = (
+        "termseries.render.styles.dark" if dark else "termseries.render.styles.light"
+    )
     if style_override:
         plt.style.use([base_style, style_override])
     else:

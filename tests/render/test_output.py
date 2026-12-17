@@ -4,10 +4,8 @@ from unittest.mock import patch
 
 import pytest
 
-from termseries.render import (
-    _auto_output_filename,
-    _output_png,
-)
+from termseries.output import auto_output_filename as _auto_output_filename
+from termseries.render.output import _output_png
 
 
 @pytest.mark.usefixtures("_clean_env")
@@ -18,7 +16,7 @@ class TestOutputPng:
         monkeypatch.setenv("TERM", "xterm-kitty")
         with (
             patch("sys.stdout.isatty", return_value=True),
-            patch("termseries.render._print_kitty_png") as mock,
+            patch("termseries.render.output._print_kitty_png") as mock,
         ):
             _output_png(small_png, ["A"], (4, 1), "7d")
         mock.assert_called_once_with(small_png)
@@ -29,7 +27,7 @@ class TestOutputPng:
         monkeypatch.setenv("TERM_PROGRAM", "iTerm.app")
         with (
             patch("sys.stdout.isatty", return_value=True),
-            patch("termseries.render._print_iterm2_png") as mock,
+            patch("termseries.render.output._print_iterm2_png") as mock,
         ):
             _output_png(small_png, ["A"], (4, 1), "7d")
         mock.assert_called_once_with(small_png)
@@ -40,7 +38,7 @@ class TestOutputPng:
         monkeypatch.setenv("TERM_PROGRAM", "WezTerm")
         with (
             patch("sys.stdout.isatty", return_value=True),
-            patch("termseries.render._print_sixel_png") as mock,
+            patch("termseries.render.output._print_sixel_png") as mock,
         ):
             _output_png(small_png, ["A"], (4, 1), "7d")
         mock.assert_called_once_with(small_png)
@@ -55,7 +53,7 @@ class TestOutputPng:
         monkeypatch.setenv("TERM", "xterm")  # auto-detection alone says False
         with (
             patch("sys.stdout.isatty", return_value=True),
-            patch("termseries.render._print_sixel_png") as mock,
+            patch("termseries.render.output._print_sixel_png") as mock,
         ):
             _output_png(
                 small_png, ["A"], (4, 1), "7d", output="inline", protocol="sixel"
@@ -88,8 +86,8 @@ class TestOutputPng:
         monkeypatch.setenv("TERM_PROGRAM", "iTerm.app")
         with (
             patch("sys.stdout.isatty", return_value=True),
-            patch("termseries.render._print_kitty_png") as kitty_mock,
-            patch("termseries.render._print_iterm2_png") as iterm_mock,
+            patch("termseries.render.output._print_kitty_png") as kitty_mock,
+            patch("termseries.render.output._print_iterm2_png") as iterm_mock,
         ):
             _output_png(small_png, ["A"], (4, 1), "7d")
         kitty_mock.assert_called_once()
@@ -103,8 +101,8 @@ class TestOutputPng:
         monkeypatch.setenv("TERM", "foot")
         with (
             patch("sys.stdout.isatty", return_value=True),
-            patch("termseries.render._print_iterm2_png") as iterm_mock,
-            patch("termseries.render._print_sixel_png") as sixel_mock,
+            patch("termseries.render.output._print_iterm2_png") as iterm_mock,
+            patch("termseries.render.output._print_sixel_png") as sixel_mock,
         ):
             _output_png(small_png, ["A"], (4, 1), "7d")
         iterm_mock.assert_called_once()
@@ -160,9 +158,10 @@ def test_unknown_terminal_uses_probe(small_png: bytes, protocol: str) -> None:
     with (
         patch("sys.stdout.isatty", return_value=True),
         patch(
-            "termseries.render.detect_supported_image_protocols", return_value=replies
+            "termseries.render.output.detect_supported_image_protocols",
+            return_value=replies,
         ),
-        patch(f"termseries.render._print_{protocol}_png") as emit,
+        patch(f"termseries.render.output._print_{protocol}_png") as emit,
     ):
         _output_png(small_png, ["A"], (4, 1), "7d")
     emit.assert_called_once_with(small_png)
@@ -179,10 +178,10 @@ def test_known_terminal_skips_probe(
     with (
         patch("sys.stdout.isatty", return_value=True),
         patch(
-            "termseries.render.detect_supported_image_protocols",
+            "termseries.render.output.detect_supported_image_protocols",
             side_effect=AssertionError,
         ),
-        patch("termseries.render._print_kitty_png") as emit,
+        patch("termseries.render.output._print_kitty_png") as emit,
     ):
         _output_png(small_png, ["A"], (4, 1), "7d")
     emit.assert_called_once_with(small_png)

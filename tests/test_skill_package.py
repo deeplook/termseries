@@ -40,6 +40,17 @@ def test_bundled_skill(tmp_path: Path) -> None:
         package.extractall(installed)
         names = {path.split("/", 1)[1] for path in sdist.getnames() if "/" in path}
         assert "src/termseries/terminal/panes/layer.lua" in names
+        # Resources next to the modules that read them.
+        for resource in (
+            "render/styles/dark.mplstyle",
+            "render/styles/light.mplstyle",
+            "browser/assets/viewer.html",
+            "browser/assets/viewer.js",
+            "browser/assets/viewer.css",
+            "browser/assets/ticks.js",
+        ):
+            assert f"src/termseries/{resource}" in names
+            assert (installed / "termseries" / resource).is_file()
         assert (installed / "termseries/terminal/panes/layer.lua").read_bytes() == (
             ROOT / "src/termseries/terminal/panes/layer.lua"
         ).read_bytes()

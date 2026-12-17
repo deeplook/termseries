@@ -10,6 +10,7 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
+from enum import Enum
 from typing import Any
 
 import requests
@@ -39,6 +40,19 @@ _YAHOO_NATIVE_RANGES: list[tuple[str, timedelta]] = [
 ]
 
 _SUPPORTED_EXCHANGES = {"NMS", "NYQ", "ASE", "PCX", "BTS", "NGM", "NCM"}
+
+
+class YahooInterval(str, Enum):
+    auto = "auto"
+    m1 = "1m"
+    m5 = "5m"
+    m15 = "15m"
+    m30 = "30m"
+    m60 = "60m"
+    m90 = "90m"
+    d1 = "1d"
+
+
 _LOGGER = logging.getLogger(__name__)
 _RATE_LIMIT_RETRIES = 2
 _TICKER_PAUSE = 2

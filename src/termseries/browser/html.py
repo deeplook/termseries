@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from termseries.browser.figure import build_figure
+from termseries.output import auto_output_filename
 from termseries.types import TimeSeries
 
 # Date-axis tick strings are formatted explicitly: Plotly's native ticks do not
@@ -162,10 +163,8 @@ def output_html(
     if output == "-":
         sys.stdout.write(html)
         return "-"
-    from termseries.render import _auto_output_filename
-
     path = (
-        Path(_auto_output_filename(names, period, ratio)).with_suffix(".html")
+        Path(auto_output_filename(names, period, ratio, extension="html"))
         if output == "auto"
         else Path(output)
     )

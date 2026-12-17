@@ -1,14 +1,14 @@
-# termseries dark theme
-# Load with:  plt.style.use("termseries.dark")
+# termseries light theme
+# Load with:  plt.style.use("termseries.render.styles.light")
 
-# --- Dark background colors ------------------------------------------------
-figure.facecolor: black
-axes.facecolor:   black
-text.color:       white
-axes.labelcolor:  white
-axes.edgecolor:   white
-xtick.color:      white
-ytick.color:      white
+# --- Light background colors -----------------------------------------------
+figure.facecolor: white
+axes.facecolor:   white
+text.color:       black
+axes.labelcolor:  black
+axes.edgecolor:   black
+xtick.color:      black
+ytick.color:      black
 
 # --- Lines -----------------------------------------------------------------
 lines.linewidth:  2

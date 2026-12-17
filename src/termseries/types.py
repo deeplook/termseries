@@ -38,17 +38,6 @@ class ColorCycle(str, Enum):
     tab20 = "tab20"
 
 
-class YahooInterval(str, Enum):
-    auto = "auto"
-    m1 = "1m"
-    m5 = "5m"
-    m15 = "15m"
-    m30 = "30m"
-    m60 = "60m"
-    m90 = "90m"
-    d1 = "1d"
-
-
 class TimeAxis(str, Enum):
     calendar = "calendar"
     trading = "trading"
@@ -58,17 +47,6 @@ class Market(str, Enum):
     """The trading calendar a CSV declares for ``--time-axis trading``."""
 
     us = "us"
-
-
-class PolymarketInterval(str, Enum):
-    auto = "auto"
-    max = "max"
-    all = "all"
-    m1 = "1m"
-    h1 = "1h"
-    h6 = "6h"
-    d1 = "1d"
-    w1 = "1w"
 
 
 class LineStyle(str, Enum):

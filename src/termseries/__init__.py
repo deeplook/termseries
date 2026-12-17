@@ -21,7 +21,6 @@ from termseries.cli.validation import (
     _parse_ratio,
 )
 from termseries.render import (
-    _output_png,
     _render_png,
     _transform_cumulative,
     _transform_delta,
@@ -29,6 +28,7 @@ from termseries.render import (
     _transform_indexed,
     _transform_returns,
 )
+from termseries.render.output import _output_png
 from termseries.sources.csv import _read_csv, fetch_csv_series
 from termseries.sources.hass import (
     _detect_unit,

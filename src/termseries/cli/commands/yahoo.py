@@ -17,8 +17,8 @@ from termseries.cli.commands.ranges import (
 from termseries.cli.config import get_config, validate_trading_axis
 from termseries.cli.pipeline import _run_source
 from termseries.cli.validation import _resolve_time_range
-from termseries.sources.yahoo import yahoo_auto_interval
-from termseries.types import TimeAxis, YahooInterval
+from termseries.sources.yahoo import YahooInterval, yahoo_auto_interval
+from termseries.types import TimeAxis
 
 
 def yahoo(

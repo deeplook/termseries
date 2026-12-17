@@ -36,13 +36,14 @@ from termseries.cli.validation import _validate_protocol as _validate_protocol
 from termseries.cli.validation import _validate_resample as _validate_resample
 from termseries.cli.validation import _validate_theme as _validate_theme
 from termseries.cli.validation import _validate_tz as _validate_tz
-from termseries.render import _output_png as _output_png
 from termseries.render import _render_png as _render_png
+from termseries.render.output import _output_png as _output_png
 from termseries.sources.csv import fetch_csv_series as fetch_csv_series
 from termseries.sources.hass import _detect_unit as _detect_unit
 from termseries.sources.hass import expand_entities as expand_entities
 from termseries.sources.hass import fetch_hass_series as fetch_hass_series
 from termseries.sources.obsidian import fetch_obsidian_series as fetch_obsidian_series
+from termseries.sources.polymarket import PolymarketInterval as PolymarketInterval
 from termseries.sources.polymarket import (
     fetch_polymarket_series as fetch_polymarket_series,
 )
@@ -52,6 +53,7 @@ from termseries.sources.polymarket import (
 from termseries.sources.polymarket import (
     polymarket_covering_range as polymarket_covering_range,
 )
+from termseries.sources.yahoo import YahooInterval as YahooInterval
 from termseries.sources.yahoo import fetch_yahoo_series as fetch_yahoo_series
 from termseries.sources.yahoo import yahoo_auto_interval as yahoo_auto_interval
 from termseries.terminal.detect import (
@@ -80,6 +82,4 @@ from termseries.types import Backend as Backend
 from termseries.types import ColorCycle as ColorCycle
 from termseries.types import LineStyle as LineStyle
 from termseries.types import Mode as Mode
-from termseries.types import PolymarketInterval as PolymarketInterval
 from termseries.types import TimeSeries as TimeSeries
-from termseries.types import YahooInterval as YahooInterval

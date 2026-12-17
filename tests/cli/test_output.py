@@ -11,7 +11,7 @@ import pytest
 from click.testing import Result
 
 from termseries.cli import app
-from termseries.render import _output_png
+from termseries.render.output import _output_png
 from tests.cli.support import _FAKE_DATA, _FAKE_PNG, runner
 
 _REAL_PNG = (
@@ -59,9 +59,9 @@ class TestOutputOption:
         fake_buf = io.BytesIO()
 
         with (
-            patch("termseries.render._is_kitty", return_value=False),
-            patch("termseries.render._is_iterm2", return_value=False),
-            patch("termseries.render._is_sixel_terminal", return_value=False),
+            patch("termseries.render.output._is_kitty", return_value=False),
+            patch("termseries.render.output._is_iterm2", return_value=False),
+            patch("termseries.render.output._is_sixel_terminal", return_value=False),
             patch("sys.stdout") as mock_stdout,
         ):
             mock_stdout.buffer = fake_buf
@@ -85,9 +85,9 @@ class TestOutputOption:
         """--output inline with no detectable protocol warns and falls back to file."""
         monkeypatch.chdir(tmp_path)
         with (
-            patch("termseries.render._is_kitty", return_value=False),
-            patch("termseries.render._is_iterm2", return_value=False),
-            patch("termseries.render._is_sixel_terminal", return_value=False),
+            patch("termseries.render.output._is_kitty", return_value=False),
+            patch("termseries.render.output._is_iterm2", return_value=False),
+            patch("termseries.render.output._is_sixel_terminal", return_value=False),
             warnings.catch_warnings(record=True) as w,
         ):
             warnings.simplefilter("always")
@@ -103,9 +103,9 @@ class TestOutputOption:
         """Default output=auto with no detected terminal writes auto-named file."""
         monkeypatch.chdir(tmp_path)
         with (
-            patch("termseries.render._is_kitty", return_value=False),
-            patch("termseries.render._is_iterm2", return_value=False),
-            patch("termseries.render._is_sixel_terminal", return_value=False),
+            patch("termseries.render.output._is_kitty", return_value=False),
+            patch("termseries.render.output._is_iterm2", return_value=False),
+            patch("termseries.render.output._is_sixel_terminal", return_value=False),
         ):
             _output_png(_FAKE_PNG, ["AAPL"], (4, 1), "30d")
         written = tmp_path / "termseries_AAPL_30d_4x1.png"
@@ -139,10 +139,10 @@ class TestProtocolOption:
         monkeypatch.chdir(tmp_path)
         with (
             patch("sys.stdout.isatty", return_value=True),
-            patch("termseries.render._is_kitty", return_value=False),
-            patch("termseries.render._is_iterm2", return_value=True),
-            patch("termseries.render._print_kitty_png") as kitty_mock,
-            patch("termseries.render._print_iterm2_png") as iterm_mock,
+            patch("termseries.render.output._is_kitty", return_value=False),
+            patch("termseries.render.output._is_iterm2", return_value=True),
+            patch("termseries.render.output._print_kitty_png") as kitty_mock,
+            patch("termseries.render.output._print_iterm2_png") as iterm_mock,
         ):
             _output_png(
                 _FAKE_PNG, ["A"], (4, 1), "7d", output="inline", protocol="kitty"
@@ -157,9 +157,9 @@ class TestProtocolOption:
         monkeypatch.chdir(tmp_path)
         with (
             patch("sys.stdout.isatty", return_value=True),
-            patch("termseries.render._is_kitty", return_value=True),
-            patch("termseries.render._print_kitty_png") as kitty_mock,
-            patch("termseries.render._print_iterm2_png") as iterm_mock,
+            patch("termseries.render.output._is_kitty", return_value=True),
+            patch("termseries.render.output._print_kitty_png") as kitty_mock,
+            patch("termseries.render.output._print_iterm2_png") as iterm_mock,
         ):
             _output_png(
                 _FAKE_PNG, ["A"], (4, 1), "7d", output="inline", protocol="iterm2"
@@ -174,9 +174,9 @@ class TestProtocolOption:
         monkeypatch.chdir(tmp_path)
         with (
             patch("sys.stdout.isatty", return_value=True),
-            patch("termseries.render._is_kitty", return_value=True),
-            patch("termseries.render._print_kitty_png") as kitty_mock,
-            patch("termseries.render._print_sixel_png") as sixel_mock,
+            patch("termseries.render.output._is_kitty", return_value=True),
+            patch("termseries.render.output._print_kitty_png") as kitty_mock,
+            patch("termseries.render.output._print_sixel_png") as sixel_mock,
         ):
             _output_png(
                 _FAKE_PNG, ["A"], (4, 1), "7d", output="inline", protocol="sixel"
@@ -190,7 +190,7 @@ class TestProtocolOption:
         """--protocol has no effect when --output is a file path."""
         monkeypatch.chdir(tmp_path)
         out = tmp_path / "out.png"
-        with patch("termseries.render._print_kitty_png") as kitty_mock:
+        with patch("termseries.render.output._print_kitty_png") as kitty_mock:
             _output_png(
                 _FAKE_PNG, ["A"], (4, 1), "7d", output=str(out), protocol="kitty"
             )
@@ -223,10 +223,10 @@ class TestProtocolOption:
         monkeypatch.chdir(tmp_path)
         with (
             patch("sys.stdout.isatty", return_value=True),
-            patch("termseries.render._is_kitty", return_value=False),
-            patch("termseries.render._is_iterm2", return_value=True),
-            patch("termseries.render._is_sixel_terminal", return_value=False),
-            patch("termseries.render._print_kitty_png") as kitty_mock,
+            patch("termseries.render.output._is_kitty", return_value=False),
+            patch("termseries.render.output._is_iterm2", return_value=True),
+            patch("termseries.render.output._is_sixel_terminal", return_value=False),
+            patch("termseries.render.output._print_kitty_png") as kitty_mock,
         ):
             _output_png(_FAKE_PNG, ["A"], (4, 1), "7d", output="auto", protocol="kitty")
         kitty_mock.assert_called_once_with(_FAKE_PNG)
@@ -237,10 +237,10 @@ class TestProtocolOption:
         """output=auto + protocol=kitty falls back to file when no terminal detected."""
         monkeypatch.chdir(tmp_path)
         with (
-            patch("termseries.render._is_kitty", return_value=False),
-            patch("termseries.render._is_iterm2", return_value=False),
-            patch("termseries.render._is_sixel_terminal", return_value=False),
-            patch("termseries.render._print_kitty_png") as kitty_mock,
+            patch("termseries.render.output._is_kitty", return_value=False),
+            patch("termseries.render.output._is_iterm2", return_value=False),
+            patch("termseries.render.output._is_sixel_terminal", return_value=False),
+            patch("termseries.render.output._print_kitty_png") as kitty_mock,
         ):
             _output_png(_FAKE_PNG, ["A"], (4, 1), "7d", output="auto", protocol="kitty")
         kitty_mock.assert_not_called()
