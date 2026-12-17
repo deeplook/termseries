@@ -30,17 +30,11 @@ from termseries.cli.validation import _validate_protocol as _validate_protocol
 from termseries.cli.validation import _validate_resample as _validate_resample
 from termseries.cli.validation import _validate_theme as _validate_theme
 from termseries.cli.validation import _validate_tz as _validate_tz
-from termseries.csv_source import fetch_csv_series as fetch_csv_series
-from termseries.csv_source import resample_series as resample_series
 from termseries.detect import (
     supports_iterm2_inline_images as supports_iterm2_inline_images,
 )
 from termseries.detect import supports_kitty_graphics as supports_kitty_graphics
 from termseries.detect import supports_sixel as supports_sixel
-from termseries.hass_source import _detect_unit as _detect_unit
-from termseries.hass_source import expand_entities as expand_entities
-from termseries.hass_source import fetch_hass_series as fetch_hass_series
-from termseries.obsidian_source import fetch_obsidian_series as fetch_obsidian_series
 from termseries.period import TUI_PERIOD_CHOICES as TUI_PERIOD_CHOICES
 from termseries.period import parse_period as parse_period
 from termseries.period import parse_time_bound as parse_time_bound
@@ -49,11 +43,20 @@ from termseries.period import polymarket_covering_range as polymarket_covering_r
 from termseries.period import resolve_tz as resolve_tz
 from termseries.period import xlim_now as xlim_now
 from termseries.period import yahoo_auto_interval as yahoo_auto_interval
-from termseries.polymarket import fetch_polymarket_series as fetch_polymarket_series
 from termseries.render import _output_png as _output_png
 from termseries.render import _render_png as _render_png
 from termseries.seasonal import parse_cycle as parse_cycle
 from termseries.seasonal import prepare_seasonal as prepare_seasonal
+from termseries.sources.csv import fetch_csv_series as fetch_csv_series
+from termseries.sources.csv import resample_series as resample_series
+from termseries.sources.hass import _detect_unit as _detect_unit
+from termseries.sources.hass import expand_entities as expand_entities
+from termseries.sources.hass import fetch_hass_series as fetch_hass_series
+from termseries.sources.obsidian import fetch_obsidian_series as fetch_obsidian_series
+from termseries.sources.polymarket import (
+    fetch_polymarket_series as fetch_polymarket_series,
+)
+from termseries.sources.yahoo import fetch_yahoo_series as fetch_yahoo_series
 from termseries.terminal import _VALID_PROTOCOLS as _VALID_PROTOCOLS
 from termseries.terminal import _VALID_THEMES as _VALID_THEMES
 from termseries.terminal import _is_docker as _is_docker
@@ -74,4 +77,3 @@ from termseries.types import TimeSeries as TimeSeries
 from termseries.types import YahooInterval as YahooInterval
 from termseries.window import fetch_window as fetch_window
 from termseries.window import filtered_data as filtered_data
-from termseries.yahoo import fetch_yahoo_series as fetch_yahoo_series

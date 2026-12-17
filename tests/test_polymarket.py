@@ -1,4 +1,4 @@
-"""Tests for termseries.polymarket module."""
+"""Tests for termseries.sources.polymarket module."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from termseries.polymarket import (
+from termseries.sources.polymarket import (
     _display_market_name,
     _fetch_price_history,
     _normalize_market_ref,
@@ -55,7 +55,8 @@ class TestResolveMarketToken:
             "outcomes": '["Yes", "No"]',
         }
         with patch(
-            "termseries.polymarket.requests.get", return_value=_mock_resp(payload)
+            "requests.get",
+            return_value=_mock_resp(payload),
         ):
             label, token_id = _resolve_market_token("some-market", "yes")
         assert label == "Yes"
@@ -67,7 +68,8 @@ class TestResolveMarketToken:
             "shortOutcomes": '["Trump", "Other"]',
         }
         with patch(
-            "termseries.polymarket.requests.get", return_value=_mock_resp(payload)
+            "requests.get",
+            return_value=_mock_resp(payload),
         ):
             label, token_id = _resolve_market_token("election-market", "trump")
         assert label == "Trump"
@@ -80,7 +82,8 @@ class TestResolveMarketToken:
         }
         with (
             patch(
-                "termseries.polymarket.requests.get", return_value=_mock_resp(payload)
+                "requests.get",
+                return_value=_mock_resp(payload),
             ),
             pytest.raises(ValueError, match="unknown outcome"),
         ):
@@ -96,7 +99,7 @@ class TestResolveMarketToken:
             ]
         }
         with patch(
-            "termseries.polymarket._get_json",
+            "termseries.sources.polymarket._get_json",
             side_effect=[RuntimeError("404 Client Error"), event_payload],
         ):
             label, token_id = _resolve_market_token("event-slug", "yes")
@@ -132,7 +135,7 @@ class TestSearchMarketPayload:
                 }
             ]
         }
-        with patch("termseries.polymarket._get_json", return_value=payload):
+        with patch("termseries.sources.polymarket._get_json", return_value=payload):
             market = _search_market_payload("will-bitcoin-hit-150k-in-2026")
         assert market["slug"] == "will-bitcoin-hit-150k-by-december-31-2026"
 
@@ -155,7 +158,7 @@ class TestSearchMarketPayload:
             ]
         }
         with patch(
-            "termseries.polymarket._get_json",
+            "termseries.sources.polymarket._get_json",
             side_effect=[
                 RuntimeError("404 Client Error"),
                 RuntimeError("404 Client Error"),
@@ -177,7 +180,7 @@ class TestFetchPriceHistory:
         }
         last = {"data": [{"timestamp": 1300, "price": 0.5}]}
         with patch(
-            "termseries.polymarket.requests.get",
+            "requests.get",
             side_effect=[_mock_resp(first), _mock_resp(last)],
         ) as get:
             points = _fetch_price_history("1001", interval="1w", fidelity=1)
@@ -189,7 +192,8 @@ class TestFetchPriceHistory:
     def test_parses_history_points_as_utc(self) -> None:
         payload = {"data": [{"timestamp": 1_700_000_000, "price": 0.44}]}
         with patch(
-            "termseries.polymarket.requests.get", return_value=_mock_resp(payload)
+            "requests.get",
+            return_value=_mock_resp(payload),
         ):
             pts = _fetch_price_history("1001", interval="1h", fidelity=5)
         assert pts == [(datetime(2023, 11, 14, 22, 13, 20, tzinfo=timezone.utc), 0.44)]
@@ -197,7 +201,7 @@ class TestFetchPriceHistory:
     def test_empty_history_raises(self) -> None:
         with (
             patch(
-                "termseries.polymarket.requests.get",
+                "requests.get",
                 return_value=_mock_resp({"data": []}),
             ),
             pytest.raises(RuntimeError, match="no price history"),
@@ -214,7 +218,7 @@ class TestFetchPolymarketSeries:
         history_payload = {"data": [{"timestamp": _recent_ts(1), "price": 0.61}]}
 
         with patch(
-            "termseries.polymarket.requests.get",
+            "requests.get",
             side_effect=[_mock_resp(market_payload), _mock_resp(history_payload)],
         ) as mock_get:
             data = fetch_polymarket_series(
@@ -246,7 +250,7 @@ class TestFetchPolymarketSeries:
         history_payload = {"data": [{"timestamp": 1_700_000_000, "price": 0.61}]}
 
         with patch(
-            "termseries.polymarket.requests.get",
+            "requests.get",
             side_effect=[_mock_resp(market_payload), _mock_resp(history_payload)],
         ) as mock_get:
             fetch_polymarket_series(["btc-150k"], "max")
@@ -270,7 +274,7 @@ class TestFetchPolymarketSeries:
         }
 
         with patch(
-            "termseries.polymarket.requests.get",
+            "requests.get",
             side_effect=[_mock_resp(market_payload), _mock_resp(history_payload)],
         ) as mock_get:
             data = fetch_polymarket_series(["btc-150k"], "30d")
@@ -301,7 +305,7 @@ class TestFetchPolymarketSeries:
         history_b = {"data": [{"timestamp": _recent_ts(1), "price": 0.24}]}
 
         with patch(
-            "termseries.polymarket._get_json",
+            "termseries.sources.polymarket._get_json",
             side_effect=[
                 RuntimeError("404 Client Error"),
                 event_payload,
@@ -335,7 +339,7 @@ class TestFetchPolymarketSeries:
 
         with (
             patch(
-                "termseries.polymarket._get_json",
+                "termseries.sources.polymarket._get_json",
                 side_effect=[
                     RuntimeError("404 Client Error"),
                     event_payload,
@@ -344,7 +348,7 @@ class TestFetchPolymarketSeries:
                 ],
             ),
             patch(
-                "termseries.polymarket.filter_period",
+                "termseries.sources.polymarket.filter_period",
                 wraps=lambda pts, *a, **kw: pts,
             ) as mock_filter,
         ):
@@ -364,11 +368,11 @@ class TestFetchPolymarketSeries:
 
         with (
             patch(
-                "termseries.polymarket.requests.get",
+                "requests.get",
                 side_effect=[_mock_resp(market_payload), _mock_resp(history_payload)],
             ),
             patch(
-                "termseries.polymarket.filter_period",
+                "termseries.sources.polymarket.filter_period",
                 wraps=lambda pts, *a, **kw: pts,
             ) as mock_filter,
         ):
@@ -395,7 +399,7 @@ class TestFetchPolymarketSeries:
         empty_history: dict[str, list[object]] = {"data": []}
 
         with patch(
-            "termseries.polymarket._get_json",
+            "termseries.sources.polymarket._get_json",
             side_effect=[
                 RuntimeError("404 Client Error"),
                 event_payload,

@@ -7,9 +7,9 @@ from datetime import datetime, timezone
 
 import typer
 
-from termseries.csv_source import resample_series
 from termseries.period import parse_time_bound, parse_user_period, resolve_tz
 from termseries.seasonal import parse_cycle
+from termseries.sources.csv import resample_series
 from termseries.terminal import _VALID_PROTOCOLS, _VALID_THEMES
 from termseries.window import fetch_window
 

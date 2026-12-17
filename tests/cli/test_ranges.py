@@ -199,7 +199,7 @@ def test_interactive_extended_hours_rechecks_changed_period():
         )
     assert result.exit_code == 0, result.output
     fetch = run.call_args.kwargs["fetch_fn"]
-    with patch("termseries.yahoo._fetch_chart") as chart:
+    with patch("termseries.sources.yahoo._fetch_chart") as chart:
         with pytest.raises(ValueError, match="intraday"):
             fetch(["AAPL"], "1mo")
         chart.assert_not_called()

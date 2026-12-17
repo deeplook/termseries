@@ -1,4 +1,4 @@
-"""Tests for termseries.yahoo module."""
+"""Tests for termseries.sources.yahoo module."""
 
 from __future__ import annotations
 
@@ -10,13 +10,13 @@ import pytest
 import requests
 
 from termseries.period import open_window, past_window
-from termseries.yahoo import _fetch_closes, fetch_yahoo_series
+from termseries.sources.yahoo import _fetch_closes, fetch_yahoo_series
 
 
 @pytest.fixture(autouse=True)
 def mock_sleep() -> Iterator[MagicMock]:
     """Exercise pacing and retries without wall-clock delays."""
-    with patch("termseries.yahoo.time.sleep") as sleep:
+    with patch("termseries.sources.yahoo.time.sleep") as sleep:
         yield sleep
 
 
@@ -48,7 +48,7 @@ def _payload(timestamps: list[int], closes: list[float | None]) -> dict[str, obj
 class TestFetchCloses:
     def test_happy_path(self) -> None:
         p = _payload([1_700_000_000, 1_700_086_400], [150.0, 155.0])
-        with patch("termseries.yahoo.requests.Session.get", return_value=_mock_resp(p)):
+        with patch("requests.Session.get", return_value=_mock_resp(p)):
             pts = _fetch_closes("TSLA", "1d")
         assert len(pts) == 2
         assert pts[0][1] == 150.0
@@ -56,7 +56,7 @@ class TestFetchCloses:
 
     def test_timestamps_are_utc(self) -> None:
         p = _payload([0], [100.0])
-        with patch("termseries.yahoo.requests.Session.get", return_value=_mock_resp(p)):
+        with patch("requests.Session.get", return_value=_mock_resp(p)):
             pts = _fetch_closes("TSLA", "1d")
         assert pts[0][0].tzinfo == timezone.utc
 
@@ -64,7 +64,7 @@ class TestFetchCloses:
         p = _payload(
             [1_700_000_000, 1_700_086_400, 1_700_172_800], [150.0, None, 155.0]
         )
-        with patch("termseries.yahoo.requests.Session.get", return_value=_mock_resp(p)):
+        with patch("requests.Session.get", return_value=_mock_resp(p)):
             pts = _fetch_closes("TSLA", "1d")
         assert len(pts) == 2
         assert pts[0][1] == 150.0
@@ -73,7 +73,10 @@ class TestFetchCloses:
     def test_empty_result_raises(self) -> None:
         p: dict[str, object] = {"chart": {"result": []}}
         with (
-            patch("termseries.yahoo.requests.Session.get", return_value=_mock_resp(p)),
+            patch(
+                "requests.Session.get",
+                return_value=_mock_resp(p),
+            ),
             pytest.raises(RuntimeError, match="unexpected Yahoo response"),
         ):
             _fetch_closes("BADTICKER", "1d")
@@ -81,7 +84,10 @@ class TestFetchCloses:
     def test_all_none_closes_raises(self) -> None:
         p = _payload([1_700_000_000], [None])
         with (
-            patch("termseries.yahoo.requests.Session.get", return_value=_mock_resp(p)),
+            patch(
+                "requests.Session.get",
+                return_value=_mock_resp(p),
+            ),
             pytest.raises(RuntimeError, match="no close data"),
         ):
             _fetch_closes("TSLA", "1d")
@@ -90,7 +96,7 @@ class TestFetchCloses:
         """A network failure must surface as RuntimeError, not a raw traceback."""
         with (
             patch(
-                "termseries.yahoo.requests.Session.get",
+                "requests.Session.get",
                 side_effect=requests.ConnectionError("offline"),
             ),
             pytest.raises(RuntimeError, match="Yahoo Finance request failed"),
@@ -101,16 +107,14 @@ class TestFetchCloses:
         resp = MagicMock()
         resp.raise_for_status.side_effect = requests.HTTPError("500 Server Error")
         with (
-            patch("termseries.yahoo.requests.Session.get", return_value=resp),
+            patch("requests.Session.get", return_value=resp),
             pytest.raises(RuntimeError, match="Yahoo Finance request failed"),
         ):
             _fetch_closes("TSLA", "1d")
 
     def test_interval_included_in_url(self) -> None:
         p = _payload([1_700_000_000], [100.0])
-        with patch(
-            "termseries.yahoo.requests.Session.get", return_value=_mock_resp(p)
-        ) as mock:
+        with patch("requests.Session.get", return_value=_mock_resp(p)) as mock:
             _fetch_closes("TSLA", "1mo", interval="1d")
         url = mock.call_args[0][0]
         assert "interval=1d" in url
@@ -128,7 +132,7 @@ class TestFetchYahooSeries:
 
     def test_single_ticker(self) -> None:
         with patch(
-            "termseries.yahoo.requests.Session.get",
+            "requests.Session.get",
             return_value=_mock_resp(self._simple_payload()),
         ):
             result = fetch_yahoo_series(["TSLA"], "1d")
@@ -137,7 +141,7 @@ class TestFetchYahooSeries:
 
     def test_uppercases_tickers(self) -> None:
         with patch(
-            "termseries.yahoo.requests.Session.get",
+            "requests.Session.get",
             return_value=_mock_resp(self._simple_payload()),
         ):
             result = fetch_yahoo_series(["tsla"], "1d")
@@ -145,7 +149,7 @@ class TestFetchYahooSeries:
 
     def test_deduplicates_tickers(self) -> None:
         with patch(
-            "termseries.yahoo.requests.Session.get",
+            "requests.Session.get",
             return_value=_mock_resp(self._simple_payload()),
         ):
             result = fetch_yahoo_series(["TSLA", "tsla", "TSLA"], "1d")
@@ -161,7 +165,7 @@ class TestFetchYahooSeries:
 
     def test_explicit_interval_bypasses_auto(self) -> None:
         with patch(
-            "termseries.yahoo.requests.Session.get",
+            "requests.Session.get",
             return_value=_mock_resp(self._simple_payload()),
         ) as mock:
             fetch_yahoo_series(["TSLA"], "1d", interval="1h")
@@ -179,7 +183,7 @@ class TestFetchYahooSeries:
         ]
         closes: list[float | None] = [100.0 + i for i in range(36)]
         p = _payload(timestamps, closes)
-        with patch("termseries.yahoo.requests.Session.get", return_value=_mock_resp(p)):
+        with patch("requests.Session.get", return_value=_mock_resp(p)):
             result = fetch_yahoo_series(["TSLA"], "14d")
         # After trimming to 14 days we should have fewer than all 36 points
         assert len(result["TSLA"]) < 36
@@ -195,7 +199,10 @@ class TestFetchYahooSeries:
         timestamps = [int((now - _dt.timedelta(days=1)).timestamp())]
         p = _payload(timestamps, [100.0])
         with (
-            patch("termseries.yahoo.requests.Session.get", return_value=_mock_resp(p)),
+            patch(
+                "requests.Session.get",
+                return_value=_mock_resp(p),
+            ),
             pytest.raises(RuntimeError, match="no data left after trimming"),
         ):
             fetch_yahoo_series(["TSLA"], "0d")
@@ -205,9 +212,13 @@ class TestFetchYahooSeries:
         not each anchor to their own last data point (which could differ)."""
         p = self._simple_payload()
         with (
-            patch("termseries.yahoo.requests.Session.get", return_value=_mock_resp(p)),
             patch(
-                "termseries.yahoo.filter_period", wraps=lambda pts, *a, **kw: pts
+                "requests.Session.get",
+                return_value=_mock_resp(p),
+            ),
+            patch(
+                "termseries.sources.yahoo.filter_period",
+                wraps=lambda pts, *a, **kw: pts,
             ) as mock_filter,
         ):
             fetch_yahoo_series(["TSLA", "AAPL"], "14d")
@@ -219,9 +230,13 @@ class TestFetchYahooSeries:
     def test_tz_is_resolved_and_threaded_to_filter_period(self) -> None:
         p = self._simple_payload()
         with (
-            patch("termseries.yahoo.requests.Session.get", return_value=_mock_resp(p)),
             patch(
-                "termseries.yahoo.filter_period", wraps=lambda pts, *a, **kw: pts
+                "requests.Session.get",
+                return_value=_mock_resp(p),
+            ),
+            patch(
+                "termseries.sources.yahoo.filter_period",
+                wraps=lambda pts, *a, **kw: pts,
             ) as mock_filter,
         ):
             fetch_yahoo_series(["TSLA"], "14d", tz="America/Los_Angeles")
@@ -234,7 +249,7 @@ class TestRateLimits:
         limited.status_code = 429
         limited.headers = {}
         with patch(
-            "termseries.yahoo.requests.Session.get",
+            "requests.Session.get",
             side_effect=[limited, _mock_resp(_payload([0], [100.0]))],
         ) as get:
             assert _fetch_closes("NVDA", "1d") == [
@@ -251,9 +266,9 @@ class TestRateLimits:
         limited.status_code = 429
         limited.headers = {"Retry-After": retry_after}
         with (
-            patch("termseries.yahoo.time.time", return_value=1767225600),
+            patch("termseries.sources.yahoo.time.time", return_value=1767225600),
             patch(
-                "termseries.yahoo.requests.Session.get",
+                "requests.Session.get",
                 side_effect=[limited, _mock_resp(_payload([0], [100.0]))],
             ),
         ):
@@ -270,9 +285,9 @@ class TestRateLimits:
         limited.status_code = 429
         limited.headers = {"Retry-After": retry_after}
         with (
-            patch("termseries.yahoo.time.time", return_value=1767225600),
+            patch("termseries.sources.yahoo.time.time", return_value=1767225600),
             patch(
-                "termseries.yahoo.requests.Session.get",
+                "requests.Session.get",
                 side_effect=[limited, _mock_resp(_payload([0], [100.0]))],
             ),
         ):
@@ -286,7 +301,7 @@ class TestRateLimits:
         limited.status_code = 429
         limited.headers = {}
         with (
-            patch("termseries.yahoo.requests.Session.get", return_value=limited) as get,
+            patch("requests.Session.get", return_value=limited) as get,
             pytest.raises(RuntimeError, match="NVDA.*HTTP 429.*retry later"),
         ):
             fetch_yahoo_series(["NVDA", "AAPL"], "1d")
@@ -299,7 +314,7 @@ class TestRateLimits:
         self, mock_sleep: MagicMock
     ) -> None:
         with patch(
-            "termseries.yahoo.requests.Session.get",
+            "requests.Session.get",
             return_value=_mock_resp(_payload([0], [100.0])),
         ) as get:
             _fetch_closes("NVDA", "1d")
@@ -310,7 +325,7 @@ class TestRateLimits:
         self, mock_sleep: MagicMock
     ) -> None:
         with patch(
-            "termseries.yahoo.requests.Session.get",
+            "requests.Session.get",
             autospec=True,
             return_value=_mock_resp(_payload([0], [100.0])),
         ) as get:

@@ -104,8 +104,8 @@ def _same_path(left: Path, right: Path) -> bool:
 
 def check_paths(opts: CliConfig, source: str, items: list[str]) -> None:
     """Check local paths before fetching data or writing any artifacts."""
-    from termseries.csv_source import _parse_csv_arg, _sniff_header_columns
-    from termseries.obsidian_source import _parse_obsidian_arg
+    from termseries.sources.csv import _parse_csv_arg, _sniff_header_columns
+    from termseries.sources.obsidian import _parse_obsidian_arg
 
     if opts.style is not None and not opts.style.is_file():
         raise typer.BadParameter(f"Style file not found: {opts.style}")

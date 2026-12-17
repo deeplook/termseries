@@ -1,4 +1,4 @@
-"""Tests for termseries.hass_source functions."""
+"""Tests for termseries.sources.hass functions."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 
-from termseries.hass_source import (
+from termseries.sources.hass import (
     _detect_unit,
     _fetch_hass_entity,
     _hass_request,
@@ -61,7 +61,7 @@ class TestHaRequest:
         monkeypatch.setenv("HASS_TOKEN", "test-token")
 
         resp = _mock_response({"key": "value"})
-        with patch("termseries.hass_source.requests.get", return_value=resp):
+        with patch("requests.get", return_value=resp):
             result = _hass_request("/api/states")
         assert result == {"key": "value"}
 
@@ -70,9 +70,7 @@ class TestHaRequest:
         monkeypatch.setenv("HASS_TOKEN", "test-token")
 
         resp = _mock_response([])
-        with patch(
-            "termseries.hass_source.requests.get", return_value=resp
-        ) as mock_get:
+        with patch("requests.get", return_value=resp) as mock_get:
             _hass_request("/api/states")
         # Check that the URL was built correctly (no double slash)
         assert mock_get.call_args[0][0] == "http://ha.local:8123/api/states"
@@ -83,7 +81,7 @@ class TestHaRequest:
 
         with (
             patch(
-                "termseries.hass_source.requests.get",
+                "requests.get",
                 side_effect=requests.ConnectionError("Connection refused"),
             ),
             pytest.raises(RuntimeError, match="Failed to connect"),
@@ -109,7 +107,7 @@ class TestFetchHaEntity:
             ]
         ]
         resp = _mock_response(history)
-        with patch("termseries.hass_source.requests.get", return_value=resp):
+        with patch("requests.get", return_value=resp):
             series = _fetch_hass_entity("sensor.temp", "7d")
 
         assert len(series) == 3
@@ -135,7 +133,7 @@ class TestFetchHaEntity:
             ]
         ]
         resp = _mock_response(history)
-        with patch("termseries.hass_source.requests.get", return_value=resp):
+        with patch("requests.get", return_value=resp):
             series = _fetch_hass_entity("sensor.temp", "7d")
 
         assert len(series) == 2
@@ -154,7 +152,7 @@ class TestFetchHaEntity:
             ]
         ]
         resp = _mock_response(history)
-        with patch("termseries.hass_source.requests.get", return_value=resp):
+        with patch("requests.get", return_value=resp):
             series = _fetch_hass_entity("sensor.temp", "max")
 
         assert len(series) == 2
@@ -176,7 +174,7 @@ class TestFetchHaEntity:
         ]
         resp = _mock_response(history)
         with (
-            patch("termseries.hass_source.requests.get", return_value=resp),
+            patch("requests.get", return_value=resp),
             pytest.raises(RuntimeError, match="left after trimming"),
         ):
             _fetch_hass_entity("sensor.temp", "0d")
@@ -187,7 +185,7 @@ class TestFetchHaEntity:
 
         resp = _mock_response([[]])
         with (
-            patch("termseries.hass_source.requests.get", return_value=resp),
+            patch("requests.get", return_value=resp),
             pytest.raises(RuntimeError, match="No history data"),
         ):
             _fetch_hass_entity("sensor.temp", "7d")
@@ -204,7 +202,7 @@ class TestFetchHaEntity:
         ]
         resp = _mock_response(history)
         with (
-            patch("termseries.hass_source.requests.get", return_value=resp),
+            patch("requests.get", return_value=resp),
             pytest.raises(RuntimeError, match="No numeric states"),
         ):
             _fetch_hass_entity("sensor.temp", "7d")
@@ -215,7 +213,7 @@ class TestFetchHaEntity:
 
         resp = _mock_response([])
         with (
-            patch("termseries.hass_source.requests.get", return_value=resp),
+            patch("requests.get", return_value=resp),
             pytest.raises(RuntimeError, match="No history data"),
         ):
             _fetch_hass_entity("sensor.temp", "7d")
@@ -232,7 +230,7 @@ class TestFetchHaEntity:
             ]
         ]
         resp = _mock_response(history)
-        with patch("termseries.hass_source.requests.get", return_value=resp):
+        with patch("requests.get", return_value=resp):
             series = _fetch_hass_entity("sensor.temp", "max")
 
         timestamps = [dt for dt, _ in series]
@@ -258,7 +256,7 @@ class TestDetectUnit:
             "attributes": {"unit_of_measurement": "\u00b0C", "friendly_name": "Temp"},
         }
         resp = _mock_response(state)
-        with patch("termseries.hass_source.requests.get", return_value=resp):
+        with patch("requests.get", return_value=resp):
             assert _detect_unit("sensor.temp") == "\u00b0C"
 
     def test_fallback_to_value(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -271,7 +269,7 @@ class TestDetectUnit:
             "attributes": {"friendly_name": "Custom Sensor"},
         }
         resp = _mock_response(state)
-        with patch("termseries.hass_source.requests.get", return_value=resp):
+        with patch("requests.get", return_value=resp):
             assert _detect_unit("sensor.custom") == "value"
 
     def test_empty_attributes_fallback(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -280,7 +278,7 @@ class TestDetectUnit:
 
         state = {"entity_id": "sensor.bare", "state": "1", "attributes": {}}
         resp = _mock_response(state)
-        with patch("termseries.hass_source.requests.get", return_value=resp):
+        with patch("requests.get", return_value=resp):
             assert _detect_unit("sensor.bare") == "value"
 
 
@@ -302,7 +300,7 @@ class TestExpandEntities:
     ) -> None:
         """No wildcard chars -> no /api/states request is made."""
         with patch(
-            "termseries.hass_source.requests.get",
+            "requests.get",
             side_effect=AssertionError("should not hit the network"),
         ):
             result = expand_entities(["sensor.temp", " sensor.humid "])
@@ -319,7 +317,7 @@ class TestExpandEntities:
         monkeypatch.setenv("HASS_TOKEN", "tok")
         resp = _mock_response(self._ALL_STATES)
 
-        with patch("termseries.hass_source.requests.get", return_value=resp):
+        with patch("requests.get", return_value=resp):
             result = expand_entities(["sensor.*battery_level"])
 
         assert result == [
@@ -333,7 +331,7 @@ class TestExpandEntities:
         monkeypatch.setenv("HASS_TOKEN", "tok")
         resp = _mock_response(self._ALL_STATES)
 
-        with patch("termseries.hass_source.requests.get", return_value=resp):
+        with patch("requests.get", return_value=resp):
             result = expand_entities(
                 ["sensor.living_room_temperature", "sensor.*battery_level"]
             )
@@ -351,7 +349,7 @@ class TestExpandEntities:
         resp = _mock_response(self._ALL_STATES)
 
         with (
-            patch("termseries.hass_source.requests.get", return_value=resp),
+            patch("requests.get", return_value=resp),
             pytest.raises(RuntimeError, match="No entities matched"),
         ):
             expand_entities(["sensor.nonexistent_*"])
@@ -363,7 +361,7 @@ class TestExpandEntities:
         monkeypatch.setenv("HASS_TOKEN", "tok")
         resp = _mock_response(self._ALL_STATES)
 
-        with patch("termseries.hass_source.requests.get", return_value=resp):
+        with patch("requests.get", return_value=resp):
             result = expand_entities(["sensor.sciphone_battery_level_?"])
 
         assert result == ["sensor.sciphone_battery_level_2"]
@@ -434,7 +432,7 @@ class TestFetchHaSeries:
         mocks = self._make_mocks()
 
         with patch(
-            "termseries.hass_source.requests.get",
+            "requests.get",
             side_effect=self._side_effect(mocks),
         ):
             result = fetch_hass_series(["sensor.temp"], "max")
@@ -448,7 +446,7 @@ class TestFetchHaSeries:
         mocks = self._make_mocks()
 
         with patch(
-            "termseries.hass_source.requests.get",
+            "requests.get",
             side_effect=self._side_effect(mocks),
         ):
             result = fetch_hass_series(["sensor.temp", "sensor.humid"], "max")
@@ -467,11 +465,11 @@ class TestFetchHaSeries:
 
         with (
             patch(
-                "termseries.hass_source.requests.get",
+                "requests.get",
                 side_effect=self._side_effect(mocks),
             ),
             patch(
-                "termseries.hass_source._fetch_hass_entity",
+                "termseries.sources.hass._fetch_hass_entity",
                 wraps=_fetch_hass_entity,
             ) as spy,
         ):
@@ -493,11 +491,11 @@ class TestFetchHaSeries:
 
         with (
             patch(
-                "termseries.hass_source.requests.get",
+                "requests.get",
                 side_effect=self._side_effect(mocks),
             ),
             patch(
-                "termseries.hass_source._fetch_hass_entity",
+                "termseries.sources.hass._fetch_hass_entity",
                 wraps=_fetch_hass_entity,
             ) as spy,
         ):
@@ -511,7 +509,7 @@ class TestFetchHaSeries:
         mocks = self._make_mocks()
 
         with patch(
-            "termseries.hass_source.requests.get",
+            "requests.get",
             side_effect=self._side_effect(mocks),
         ):
             result = fetch_hass_series(
@@ -542,7 +540,7 @@ class TestFetchHaSeries:
                 return _mock_response(state)
             raise ValueError(f"Unexpected URL: {url}")
 
-        with patch("termseries.hass_source.requests.get", side_effect=get):
+        with patch("requests.get", side_effect=get):
             result = fetch_hass_series(["sensor.no_name"], "max")
 
         assert "sensor.no_name" in result

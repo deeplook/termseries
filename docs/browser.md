@@ -96,7 +96,7 @@ a report with an embedded chart:
 from pathlib import Path
 
 from termseries.browser import render_html
-from termseries.yahoo import fetch_yahoo_series
+from termseries.sources.yahoo import fetch_yahoo_series
 
 series = fetch_yahoo_series(["TSLA", "NVDA"], period="1y", interval="1d")
 

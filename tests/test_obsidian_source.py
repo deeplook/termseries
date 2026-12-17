@@ -1,4 +1,4 @@
-"""Tests for termseries.obsidian_source functions."""
+"""Tests for termseries.sources.obsidian functions."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import pytest
 
-from termseries.obsidian_source import (
+from termseries.sources.obsidian import (
     _extract_frontmatter,
     _extract_numeric_field,
     _parse_obsidian_arg,
@@ -325,7 +325,7 @@ class TestFetchObsidianSeries:
     def test_tz_is_resolved_and_threaded_to_filter_period(self, tmp_path: Path) -> None:
         _write_note(tmp_path, "2024-01-01.md", ["mood: 6"])
         with patch(
-            "termseries.obsidian_source.filter_period",
+            "termseries.sources.obsidian.filter_period",
             wraps=lambda pts, *a, **kw: pts,
         ) as mock_filter:
             fetch_obsidian_series([f"{tmp_path}:mood"], "ytd", tz="America/Los_Angeles")

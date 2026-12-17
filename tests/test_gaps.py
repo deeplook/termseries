@@ -163,8 +163,8 @@ class TestEndToEnd:
     def test_csv_with_gaps_show(self, tmp_path: pytest.TempPathFactory) -> None:
         """CSV with temporal gap + --gaps show produces NaN in render data."""
 
-        from termseries.csv_source import fetch_csv_series
         from termseries.render import _render_png
+        from termseries.sources.csv import fetch_csv_series
 
         # Create CSV with a gap: 5 points at 1-min intervals, then a 10-min gap
         csv_file = tmp_path / "gapped.csv"
@@ -194,8 +194,8 @@ class TestEndToEnd:
         self, tmp_path: pytest.TempPathFactory
     ) -> None:
         """--gaps DURATION: small gap connected, large gap broken."""
-        from termseries.csv_source import fetch_csv_series
         from termseries.render import _render_png
+        from termseries.sources.csv import fetch_csv_series
 
         csv_file = tmp_path / "mixed_gaps.csv"
         lines = []

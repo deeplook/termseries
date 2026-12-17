@@ -350,7 +350,7 @@ def test_same_instant_across_sparse_series_and_nan_sentinel() -> None:
 
 
 def _chart(meta: dict, *stamps: str):
-    from termseries.yahoo import YahooChart
+    from termseries.sources.yahoo import YahooChart
 
     return YahooChart([(dt(stamp), 1.0) for stamp in stamps], meta)
 
@@ -365,7 +365,7 @@ def _chart(meta: dict, *stamps: str):
     ],
 )
 def test_fetch_validates_only_the_observed_days(monkeypatch, stamps) -> None:
-    import termseries.yahoo as yahoo_module
+    import termseries.sources.yahoo as yahoo_module
 
     monkeypatch.setattr(
         yahoo_module, "_fetch_chart", lambda *a, **k: _chart(metadata(), *stamps)
@@ -378,7 +378,7 @@ def test_fetch_validates_only_the_observed_days(monkeypatch, stamps) -> None:
 
 
 def test_tickers_with_different_observed_days_share_one_schedule(monkeypatch) -> None:
-    import termseries.yahoo as yahoo_module
+    import termseries.sources.yahoo as yahoo_module
 
     charts = {
         "A": _chart(metadata(), "2026-11-25T10:00", "2026-11-27T10:00"),
@@ -397,7 +397,7 @@ def test_tickers_with_different_observed_days_share_one_schedule(monkeypatch) ->
 def test_extended_hours_are_requested_only_by_their_flag(
     monkeypatch, trading, extended
 ) -> None:
-    import termseries.yahoo as yahoo_module
+    import termseries.sources.yahoo as yahoo_module
 
     seen = []
 
@@ -453,7 +453,7 @@ def test_ticker_without_todays_session_shares_the_others_schedule(
     monkeypatch,
 ) -> None:
     """Before its first pre-market trade, Yahoo omits today for a ticker."""
-    import termseries.yahoo as yahoo_module
+    import termseries.sources.yahoo as yahoo_module
 
     behind = metadata()
     for name in ("pre", "regular", "post"):
@@ -509,7 +509,7 @@ def test_trading_axis_plots_a_past_date_range(
     from typer.testing import CliRunner
 
     import termseries.cli as cli
-    import termseries.yahoo as yahoo_module
+    import termseries.sources.yahoo as yahoo_module
     from termseries.cli.app import app
 
     # Yahoo appends today's quote, here on a day the schedule does not list.
@@ -572,7 +572,7 @@ def test_gaps_are_measured_in_trading_time(gaps: str, breaks: int) -> None:
 def test_trading_axis_cli_accepts_gaps(tmp_path, monkeypatch) -> None:
     from typer.testing import CliRunner
 
-    import termseries.yahoo as yahoo_module
+    import termseries.sources.yahoo as yahoo_module
     from termseries.cli.app import app
 
     stamps = ["2026-11-25T16:00", "2026-11-25T16:05", "2026-11-27T16:00"]

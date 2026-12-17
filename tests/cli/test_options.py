@@ -124,9 +124,9 @@ def test_trading_axis_cli_creates_png_from_yahoo_sessions(
 
     from typer.testing import CliRunner
 
-    import termseries.yahoo as yahoo_module
+    import termseries.sources.yahoo as yahoo_module
     from termseries.cli.app import app
-    from termseries.yahoo import YahooChart
+    from termseries.sources.yahoo import YahooChart
 
     def t(s: str) -> datetime:
         return datetime.fromisoformat(s).replace(tzinfo=timezone.utc)
@@ -199,9 +199,9 @@ def test_trading_axis_cli_rejects_missing_historical_day(tmp_path, monkeypatch) 
 
     from typer.testing import CliRunner
 
-    import termseries.yahoo as yahoo_module
+    import termseries.sources.yahoo as yahoo_module
     from termseries.cli.app import app
-    from termseries.yahoo import YahooChart
+    from termseries.sources.yahoo import YahooChart
 
     def t(s):
         return datetime.fromisoformat(s).replace(tzinfo=timezone.utc)

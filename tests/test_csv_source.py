@@ -1,4 +1,4 @@
-"""Tests for termseries.csv_source functions."""
+"""Tests for termseries.sources.csv functions."""
 
 from __future__ import annotations
 
@@ -8,7 +8,8 @@ from unittest.mock import patch
 
 import pytest
 
-from termseries.csv_source import (
+from termseries.period import filter_period
+from termseries.sources.csv import (
     _parse_csv_arg,
     _parse_timestamp,
     _read_csv,
@@ -17,7 +18,6 @@ from termseries.csv_source import (
     fetch_csv_series,
     resample_series,
 )
-from termseries.period import filter_period
 
 # ===================================================================
 # _parse_timestamp
@@ -548,7 +548,7 @@ class TestFetchCsvSeries:
         f = tmp_path / "data.csv"
         f.write_text("2024-01-01,10.0\n")
         with patch(
-            "termseries.csv_source.filter_period", wraps=lambda pts, *a, **kw: pts
+            "termseries.sources.csv.filter_period", wraps=lambda pts, *a, **kw: pts
         ) as mock_filter:
             fetch_csv_series([str(f)], "ytd", tz="America/Los_Angeles")
         assert str(mock_filter.call_args.kwargs["tz"]) == "America/Los_Angeles"
