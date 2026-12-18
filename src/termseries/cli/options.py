@@ -31,7 +31,7 @@ from termseries.cli.validation import (
     _validate_tz,
 )
 from termseries.terminal.panes.session import PaneOptions
-from termseries.types import Backend, ColorCycle, LegendLoc, LineStyle, Mode
+from termseries.types import Axes, Backend, ColorCycle, LegendLoc, LineStyle, Mode
 
 
 def _version_callback(value: bool) -> None:
@@ -199,6 +199,16 @@ def main(
             rich_help_panel="Chart mode",
         ),
     ] = None,
+    axes: Annotated[
+        Axes,
+        typer.Option(
+            help=(
+                "auto: series in exactly two units (Home Assistant) get a y-axis "
+                "each; single: one axis, as --right sets"
+            ),
+            rich_help_panel="Chart mode",
+        ),
+    ] = Axes.auto,
     title: Annotated[
         str | None,
         typer.Option(
@@ -555,11 +565,13 @@ def main(
         right_unit=right_unit,
         legend_loc=legend_loc.value,
         right_legend_loc=right_legend_loc.value,
+        axes=axes.value,
     )
     _validate_legend_locations(
         legend_loc.value,
         right_legend_loc.value,
-        has_right=bool(chart.right),
+        has_right=bool(chart.right)
+        or (axes == Axes.auto and ctx.invoked_subcommand == "hass"),
         legend=legend,
         mode=chart.mode.value,
     )

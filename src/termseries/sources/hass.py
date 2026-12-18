@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Collection
 from datetime import datetime, timezone, tzinfo
 from typing import Any
 
@@ -222,6 +223,30 @@ def _detect_unit(entity_id: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _series_label(entity_id: str, state: dict[str, Any], taken: Collection[str]) -> str:
+    """The label of an entity's series: its friendly name, made unique."""
+    label = (state.get("attributes") or {}).get("friendly_name") or entity_id
+    # Entities that share a friendly name must not overwrite one another.
+    return f"{label} ({entity_id})" if label in taken else str(label)
+
+
+def hass_series_units(entity_ids: list[str]) -> dict[str, str]:
+    """The unit of each series :func:`fetch_hass_series` returns, by its label.
+
+    Entities without a ``unit_of_measurement`` are left out.
+    """
+    units: dict[str, str] = {}
+    labels: set[str] = set()
+    for eid in expand_entities(entity_ids):
+        state = _hass_request(f"/api/states/{eid}")
+        label = _series_label(eid, state, labels)
+        labels.add(label)
+        unit = (state.get("attributes") or {}).get("unit_of_measurement")
+        if unit:
+            units[label] = str(unit)
+    return units
+
+
 def fetch_hass_series(
     entity_ids: list[str], period: str, *, tz: str = "UTC"
 ) -> dict[str, TimeSeries]:
@@ -241,15 +266,7 @@ def fetch_hass_series(
     for eid in expand_entities(entity_ids):
         series = _fetch_hass_entity(eid, period, reference=reference, tz=resolved_tz)
 
-        # Determine a friendly label
         state_data = _hass_request(f"/api/states/{eid}")
-        label = (state_data.get("attributes") or {}).get("friendly_name") or eid
-
-        # Disambiguate entities that share the same friendly_name so one
-        # doesn't silently overwrite another in the result dict.
-        if label in result:
-            label = f"{label} ({eid})"
-
-        result[label] = series
+        result[_series_label(eid, state_data, result)] = series
 
     return result

@@ -58,6 +58,11 @@ The first chart shows temperature in °C on the left and humidity in % on the
 right. The second compares two prices in USD whose scales differ.
 
 - Units label the axes; values are never converted.
+- Home Assistant series in exactly two units, such as °C and %, get an axis each
+  without `--right`: the first series' unit is on the left. This applies to the
+  absolute, log, cumulative and delta modes in one-shot charts, and not when
+  you pass `--unit`. `--axes single` turns it off, and `--right` overrides it.
+  With more than two units everything shares one axis.
 - Each axis has its own legend, placed where it covers the least data. Use
   `--legend-loc` and `--right-legend-loc` to fix a legend in a corner of the
   plot, or put both under it with `below`. A legend you fix stays where it is,

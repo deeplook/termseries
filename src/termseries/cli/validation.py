@@ -30,7 +30,10 @@ def _validate_legend_locations(
     if left == "auto" and right_axis == "auto":
         return
     if right_axis != "auto" and not has_right:
-        raise typer.BadParameter("--right-legend-loc requires --right.")
+        raise typer.BadParameter(
+            "--right-legend-loc requires --right (or Home Assistant series "
+            "in two units)."
+        )
     if not legend:
         raise typer.BadParameter("Legend locations cannot be used with --no-legend.")
     if mode in ("rank", "aligned", "ridge"):

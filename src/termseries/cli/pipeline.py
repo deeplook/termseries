@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime
 from math import gcd
 from typing import Any
@@ -11,6 +12,7 @@ from typing import Any
 import typer
 
 from termseries.chart.modes.seasonal import prepare_seasonal
+from termseries.chart.preparation import RIGHT_AXIS_MODES, axes_by_unit
 from termseries.cli.automation import check_paths, preview, write_metadata
 from termseries.cli.config import CliConfig, get_config
 from termseries.cli.diagnostics import _debug_echo
@@ -41,6 +43,7 @@ def _run_source(
     period_label: str | None = None,
     trading_sessions: dict[str, list[tuple[datetime, datetime]]] | None = None,
     clock_fn: Callable[[dict[str, TimeSeries]], Any] | None = None,
+    series_units_fn: Callable[[], dict[str, str]] | None = None,
 ) -> None:
     """Run the shared fetch -> gaps -> render -> output pipeline for a source.
 
@@ -152,6 +155,10 @@ def _run_source(
                 clock = clock_for_series(data, common_sessions(trading_sessions))
             limits = None
             data = apply_gaps(data, opts.gaps, clock)
+        if series_units_fn is not None:
+            opts, value_unit = _split_axes_by_unit(
+                opts, list(data), series_units_fn, value_unit
+            )
         _render_once(
             data,
             opts,
@@ -168,6 +175,51 @@ def _run_source(
             raise
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(1) from None
+
+
+def _split_axes_by_unit(
+    opts: CliConfig,
+    names: list[str],
+    units_fn: Callable[[], dict[str, str]],
+    value_unit: str | None,
+) -> tuple[CliConfig, str | None]:
+    """Give series in two units a y-axis each, unless the user chose the axes.
+
+    Returns the options and left-axis unit to draw with. Nothing changes when
+    ``--right`` or ``--axes single`` was given, for charts that cannot have a
+    second axis, or when the series are not in exactly two units.
+    """
+    chart = opts.chart
+    if chart.axes != "auto" or chart.right or opts.interactive or opts.browser.controls:
+        return opts, value_unit
+    quiet = opts.automation.quiet or opts.automation.json_errors
+    try:
+        units = units_fn()
+    except (RuntimeError, ValueError, OSError) as exc:
+        if not quiet:
+            typer.echo(f"Note: could not read the units ({exc}).", err=True)
+        return opts, value_unit
+    split = axes_by_unit(names, units)
+    if split is None:
+        if len({units[n] for n in names if n in units}) > 2 and not quiet:
+            typer.echo(
+                "Note: the series have more than two units, so they share one "
+                "y-axis; use --right to choose which go on the right.",
+                err=True,
+            )
+        return opts, value_unit
+    left, right, right_names = split
+    if chart.mode.value not in RIGHT_AXIS_MODES:
+        if not quiet:
+            typer.echo(
+                f"Note: the series are in {left} and {right}, which needs "
+                f"--mode {', '.join(RIGHT_AXIS_MODES[:-1])} or "
+                f"{RIGHT_AXIS_MODES[-1]} for a y-axis each.",
+                err=True,
+            )
+        return opts, value_unit
+    chart = replace(chart, right=right_names, right_unit=right)
+    return replace(opts, chart=chart), left
 
 
 def _render_once(

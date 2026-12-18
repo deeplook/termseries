@@ -49,6 +49,13 @@ class Market(str, Enum):
     us = "us"
 
 
+class Axes(str, Enum):
+    """Whether series in two units may share a chart on two y-axes."""
+
+    auto = "auto"
+    single = "single"
+
+
 class LegendLoc(str, Enum):
     """Where a legend goes: the spot covering least data, or a fixed place."""
 

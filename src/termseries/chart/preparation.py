@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import tzinfo
 
@@ -20,6 +20,24 @@ def validate_data(series: dict[str, TimeSeries]) -> None:
 #: own unit is meaningful. The other modes plot unit-free percentages or ranks,
 #: combine series, or use a synthetic x-axis.
 RIGHT_AXIS_MODES = ("absolute", "log", "cumulative", "delta")
+
+
+def axes_by_unit(
+    names: Sequence[str], units: Mapping[str, str]
+) -> tuple[str, str, tuple[str, ...]] | None:
+    """Split series over two y-axes when they come in exactly two units.
+
+    *units* maps series names to their units; series without one are left out
+    and stay on the left. Returns ``(left unit, right unit, right names)``, the
+    left axis taking the unit of the first series that has one. ``None`` means
+    there is nothing to split: no unit, one unit, or more than two.
+    """
+    known = [units[name] for name in names if name in units]
+    distinct = list(dict.fromkeys(known))
+    if len(distinct) != 2:
+        return None
+    left, right = distinct
+    return left, right, tuple(name for name in names if units.get(name) == right)
 
 
 def split_right_axis(

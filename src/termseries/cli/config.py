@@ -46,6 +46,7 @@ class ChartOptions:
     right_unit: str | None = None
     legend_loc: str = "auto"
     right_legend_loc: str = "auto"
+    axes: str = "auto"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -171,6 +172,7 @@ def _configure_mode(
     right_unit: str | None = None,
     legend_loc: str = "auto",
     right_legend_loc: str = "auto",
+    axes: str = "auto",
 ) -> ChartOptions:
     if baseline is not None:
         if mode != Mode.indexed:
@@ -246,4 +248,5 @@ def _configure_mode(
         right_unit=right_unit,
         legend_loc=legend_loc,
         right_legend_loc=right_legend_loc,
+        axes=axes,
     )

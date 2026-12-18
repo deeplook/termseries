@@ -26,6 +26,8 @@ exports independent of saved preferences, use `--no-config`.
   CSV requires `--market us` with trading time. Yahoo requires intraday bars.
 - For different units on one chart, put `--right SERIES --right-unit UNIT`
   before the source. Use the full series name even when legends shorten it.
+  Home Assistant series in exactly two units get an axis each without it
+  (`--axes single` turns that off).
   Check both legends against the requested axes. `--legend-loc` and
   `--right-legend-loc` (such as `upper-left` or `below`) fix where each
   legend goes; the default `auto` picks the spot covering the least data.

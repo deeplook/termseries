@@ -15,6 +15,7 @@ from termseries.sources.hass import (
     _hass_request,
     expand_entities,
     fetch_hass_series,
+    hass_series_units,
 )
 
 
@@ -544,3 +545,56 @@ class TestFetchHaSeries:
             result = fetch_hass_series(["sensor.no_name"], "max")
 
         assert "sensor.no_name" in result
+
+
+class TestSeriesUnits:
+    @staticmethod
+    def states(monkeypatch: pytest.MonkeyPatch, states: dict[str, dict[str, Any]]):
+        monkeypatch.setenv("HASS_SERVER", "http://ha.local:8123")
+        monkeypatch.setenv("HASS_TOKEN", "tok")
+
+        def get(url: str, **kwargs: Any) -> MagicMock:
+            return _mock_response(states[url.rsplit("/", 1)[1]])
+
+        return patch("requests.get", side_effect=get)
+
+    def test_units_come_by_the_labels_of_the_series(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        states = {
+            "sensor.t": {
+                "attributes": {"friendly_name": "Temp", "unit_of_measurement": "°C"}
+            },
+            "sensor.h": {
+                "attributes": {"friendly_name": "Humidity", "unit_of_measurement": "%"}
+            },
+        }
+        with self.states(monkeypatch, states):
+            assert hass_series_units(["sensor.t", "sensor.h"]) == {
+                "Temp": "°C",
+                "Humidity": "%",
+            }
+
+    def test_entities_without_a_unit_are_left_out(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        states = {"sensor.x": {"attributes": {"friendly_name": "X"}}}
+        with self.states(monkeypatch, states):
+            assert hass_series_units(["sensor.x"]) == {}
+
+    def test_shared_friendly_names_are_told_apart_like_the_series(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        states = {
+            "sensor.a": {
+                "attributes": {"friendly_name": "Same", "unit_of_measurement": "W"}
+            },
+            "sensor.b": {
+                "attributes": {"friendly_name": "Same", "unit_of_measurement": "V"}
+            },
+        }
+        with self.states(monkeypatch, states):
+            assert hass_series_units(["sensor.a", "sensor.b"]) == {
+                "Same": "W",
+                "Same (sensor.b)": "V",
+            }

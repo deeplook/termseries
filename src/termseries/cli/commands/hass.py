@@ -31,7 +31,12 @@ def hass(
 
     Requires HASS_SERVER and HASS_TOKEN environment variables.
     """
-    from termseries.cli import _detect_unit, expand_entities, fetch_hass_series
+    from termseries.cli import (
+        _detect_unit,
+        expand_entities,
+        fetch_hass_series,
+        hass_series_units,
+    )
 
     opts = get_config(ctx)
     try:
@@ -63,6 +68,9 @@ def hass(
         ),
         value_unit=resolved_unit,
         unit_resolver=_detect_unit if unit is None else None,
+        series_units_fn=(
+            partial(hass_series_units, resolved_entities) if unit is None else None
+        ),
         anchor_now=True,
         xlim_fn=lambda data: xlim_now(period, data, tz=resolve_tz(tz)),
         time_range=time_range,

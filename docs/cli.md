@@ -45,6 +45,7 @@ support in the installed version. They do not probe the current terminal.
 | `--baseline` | With `--mode indexed`, set 100 at `start` (default), `end` or the first finite observation on or after `YYYY-MM-DD` in `--tz`. See [Choosing a chart mode](choosing-a-mode.md). |
 | `--cycle` | Seasonal cycle length: `year`, `quarter`, or a duration (e.g. `1w`, `90d`) — valid with `--mode seasonal` or `--mode ridge`, defaults to `year` (see [Seasonal Mode](seasonal.md)) |
 | `--right SERIES` | Draw a series against a second y-axis on the right; repeat for more. Valid with `--mode` absolute, log, cumulative or delta, for one-shot charts (see [Two y-axes](modes.md#two-y-axes)) |
+| `--axes auto\|single` | `auto` (default) gives series in exactly two units a y-axis each; Home Assistant only. `single` keeps one axis, as does `--right` when you choose the series yourself |
 | `--right-unit TEXT` | Unit label of the right y-axis (default: the source's unit); requires `--right` |
 | `--title` | Custom chart title (default: auto-generated from mode/period/series) |
 | `--legend` / `--no-legend` | Show or hide the series legend (default: shown) |
