@@ -1,5 +1,6 @@
 """Tests for the live viewer snapshots."""
 
+import time
 from datetime import datetime, timezone
 from unittest.mock import Mock
 
@@ -46,5 +47,7 @@ def test_snapshot_keeps_the_time_its_data_was_fetched() -> None:
     assert snapshots.fetched_at[snapshots.load(["A"])[0]] == fetched
     both, _, _ = snapshots.load(["A", "B"])
     assert snapshots.fetched_at[both] == fetched
+    # Windows clocks tick about every 16 ms, so wait past one tick.
+    time.sleep(0.05)
     again, _, _ = snapshots.load(["A"], refresh=True)
     assert snapshots.fetched_at[again] > fetched
