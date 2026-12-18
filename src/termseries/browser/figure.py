@@ -10,7 +10,14 @@ from typing import Any, cast
 
 from termseries.browser.modes import aligned_figure, rank_figure, ridge_figure
 from termseries.chart.labels import strip_common_prefix
-from termseries.chart.legends import INSET, choose_spots, spots
+from termseries.chart.legends import (
+    INSET,
+    choose_spots,
+    corner,
+    explicit_spot,
+    overlaps,
+    spots,
+)
 from termseries.chart.modes.seasonal import SECONDS_PER_WEEK, parse_cycle
 from termseries.chart.preparation import prepare_chart, validate_data
 from termseries.timeseries.periods import resolve_tz
@@ -103,22 +110,50 @@ def _plot_fractions(
     return lines
 
 
+def _legend_style(theme: str) -> dict[str, Any]:
+    """Translucent, framed background for a legend inside the plot."""
+    return {
+        "bgcolor": (
+            "rgba(17,17,17,0.75)" if theme == "dark" else "rgba(255,255,255,0.75)"
+        ),
+        "bordercolor": (
+            "rgba(200,200,200,0.6)" if theme == "dark" else "rgba(0,0,0,0.3)"
+        ),
+        "borderwidth": 1,
+    }
+
+
+def _legend_at(location: str, theme: str) -> dict[str, Any]:
+    """Layout of the only legend when *location* is not ``auto``."""
+    if location == "below":
+        return {"orientation": "h", "x": 0.5, "xanchor": "center", "y": -0.25}
+    name = corner(location, "left") or location
+    vertical, horizontal = name.split("-")
+    return {
+        "x": INSET if horizontal == "left" else 1 - INSET,
+        "xanchor": horizontal,
+        "y": {"upper": 1 - INSET, "center": 0.5, "lower": INSET}[vertical],
+        "yanchor": {"upper": "top", "center": "middle", "lower": "bottom"}[vertical],
+        **_legend_style(theme),
+    }
+
+
 def _axis_legends(
     spec: Any,
     labels: dict[str, str],
     theme: str,
     ratio: tuple[int, int],
     lines: list[list[tuple[float, float]]],
+    locations: tuple[str, str] = ("auto", "auto"),
 ) -> dict[str, Any]:
     """One legend per y-axis, each titled with its unit.
 
     Each legend goes where it covers the least data, on its own side of the plot
     and on a translucent background, so the plot keeps its full width. If every
     spot covers noticeable data, both run horizontally in the band above the
-    plot instead.
+    plot instead. *locations* may fix a legend in a corner of the plot, or put
+    both under it (``below``); the other legend then avoids that corner.
     """
-    background = "rgba(17,17,17,0.75)" if theme == "dark" else "rgba(255,255,255,0.75)"
-    frame = "rgba(200,200,200,0.6)" if theme == "dark" else "rgba(0,0,0,0.3)"
     groups = (
         (
             "legend",
@@ -128,19 +163,50 @@ def _axis_legends(
         ),
         ("legend2", "right", spec.right_ylabel or "", list(spec.right)),
     )
+    if "below" in locations:
+        return {
+            key: {
+                "title": {"text": escape(title)},
+                "orientation": "h",
+                "x": 0.0 if side == "left" else 1.0,
+                "xanchor": side,
+                "y": -0.25,
+                "yanchor": "top",
+            }
+            for key, side, title, _ in groups
+        }
     plot_width = _FIGURE_WIDTH - 65 - RIGHT_AXIS_MARGIN
     plot_height = max(100.0, _FIGURE_WIDTH * ratio[1] / ratio[0] - 130)
     candidates = []
-    for _, side, title, names in groups:
+    anchors = []
+    for (_, side, title, names), location in zip(groups, locations, strict=True):
         entries = [labels[name] for name in names]
         width = (30 + 7.5 * max(len(title), *map(len, entries)) + 20) / plot_width
         height = (14 + 20 * (len(entries) + 1)) / plot_height
-        candidates.append(spots(side, width, height))
+        name = corner(location, side)
+        if name is None:
+            candidates.append(spots(side, width, height))
+            anchors.append(side)
+        else:
+            candidates.append([explicit_spot(name, width, height)])
+            anchors.append(name.split("-")[1])
+    taken = [
+        c[0] for c, loc in zip(candidates, locations, strict=True) if loc != "auto"
+    ]
+    candidates = [
+        c
+        if loc != "auto"
+        else [rect for rect in c if not any(overlaps(rect, t) for t in taken)] or c
+        for c, loc in zip(candidates, locations, strict=True)
+    ]
     fits = all(first[3] - first[1] <= 1 - 2 * INSET for first, *_ in candidates)
-    choice = choose_spots(lines, candidates) if fits else None
+    choice = (
+        choose_spots(lines, candidates, forced=bool(taken)) if fits or taken else None
+    )
     legends: dict[str, Any] = {}
     for index, (key, side, title, _) in enumerate(groups):
         edge = 0.0 if side == "left" else 1.0
+        anchor = anchors[index]
         if choice is None:
             place: dict[str, Any] = {
                 "x": edge,
@@ -151,14 +217,12 @@ def _axis_legends(
         else:
             x0, y0, x1, _ = candidates[index][choice[index]]
             place = {
-                "x": x0 if side == "left" else x1,
+                "x": x0 if anchor == "left" else x1,
                 "y": y0,
                 "yanchor": "bottom",
-                "bgcolor": background,
-                "bordercolor": frame,
-                "borderwidth": 1,
+                **_legend_style(theme),
             }
-        legends[key] = {"title": {"text": escape(title)}, "xanchor": side, **place}
+        legends[key] = {"title": {"text": escape(title)}, "xanchor": anchor, **place}
     return legends
 
 
@@ -190,12 +254,17 @@ def build_figure(
     time_axis: str = "calendar",
     trading_clock: Any | None = None,
     baseline: str = "start",
+    legend_loc: str = "auto",
+    right_legend_loc: str = "auto",
 ) -> Any:
     """Build a figure without network I/O; inputs already have gap/cycle processing.
 
     With indexed mode, *baseline* accepts start, end or a YYYY-MM-DD date.
     *right* names series drawn against a second y-axis on the right, labelled
     with *right_unit* (default: *value_unit*); see :func:`prepare_chart`.
+    *legend_loc* and *right_legend_loc* place the legend of each y-axis: ``auto``,
+    ``below`` the plot or a position from
+    :data:`termseries.chart.legends.LOCATIONS`; rank, aligned and ridge ignore them.
     """
     go = require_plotly()
     if time_axis not in ("calendar", "trading"):
@@ -362,8 +431,11 @@ def build_figure(
                 theme,
                 ratio,
                 _plot_fractions(plotted, spec.right, spec.scale, limits),
+                (legend_loc, right_legend_loc),
             )
         )
+    elif legend_loc != "auto":
+        layout["legend"] = _legend_at(legend_loc, theme)
     fig.update_layout(
         **layout,
         autosize=True,
@@ -371,7 +443,7 @@ def build_figure(
             "l": 65,
             "r": RIGHT_AXIS_MARGIN if spec.right else 25,
             "t": 95 if spec.right and layout["legend"].get("orientation") else 65,
-            "b": 65,
+            "b": 130 if "below" in (legend_loc, right_legend_loc) else 65,
         },
         xaxis=(
             {

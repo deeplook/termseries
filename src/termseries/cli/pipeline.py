@@ -99,6 +99,8 @@ def _run_source(
             interactive_kwargs["initial_range_label"] = display_period
         if opts.title is not None:
             interactive_kwargs["title"] = opts.title
+        if opts.chart.legend_loc != "auto":
+            interactive_kwargs["legend_loc"] = opts.chart.legend_loc
         _run_interactive(
             items,
             period_choices=TUI_PERIOD_CHOICES,
@@ -232,6 +234,10 @@ def _render_once(
         render_kwargs["right"] = opts.chart.right
         if opts.chart.right_unit is not None:
             render_kwargs["right_unit"] = opts.chart.right_unit
+    if opts.chart.legend_loc != "auto":
+        render_kwargs["legend_loc"] = opts.chart.legend_loc
+    if opts.chart.right_legend_loc != "auto":
+        render_kwargs["right_legend_loc"] = opts.chart.right_legend_loc
     if interval_label is not None:
         render_kwargs["interval_label"] = interval_label
     if opts.title is not None:

@@ -642,3 +642,97 @@ def test_browser_timer_limit(duration, code):
     assert result.exit_code == code, result.output
     if code:
         assert "2147483s" in result.output
+
+
+class TestLegendLocations:
+    TWO = {"price": _FAKE_DATA["FAKE"], "volume": _FAKE_DATA["FAKE"]}
+
+    def invoke(self, *options: str) -> tuple[Result, dict[str, object]]:
+        captured: dict[str, object] = {}
+
+        def mock_render(*args: object, **kwargs: object) -> bytes:
+            captured.update(kwargs)
+            return _FAKE_PNG
+
+        with (
+            patch("termseries.cli.fetch_csv_series", return_value=self.TWO),
+            patch("termseries.cli._render_png", mock_render),
+            patch("termseries.cli._output_png"),
+        ):
+            result = runner.invoke(app, ["--no-config", *options, "csv", "data.csv"])
+        return result, captured
+
+    def test_auto_is_the_default_and_is_not_passed_on(self) -> None:
+        result, captured = self.invoke()
+        assert result.exit_code == 0, result.output
+        assert "legend_loc" not in captured and "right_legend_loc" not in captured
+
+    def test_flags_reach_the_renderer(self) -> None:
+        result, captured = self.invoke(
+            "--right",
+            "volume",
+            "--legend-loc",
+            "lower-right",
+            "--right-legend-loc",
+            "top",
+        )
+        assert result.exit_code == 0, result.output
+        assert captured["legend_loc"] == "lower-right"
+        assert captured["right_legend_loc"] == "top"
+
+    def test_a_single_axis_legend_location(self) -> None:
+        result, captured = self.invoke("--legend-loc", "below")
+        assert result.exit_code == 0, result.output
+        assert captured["legend_loc"] == "below"
+
+    def test_the_tui_receives_the_location(self) -> None:
+        with (
+            patch("termseries.cli.fetch_csv_series", return_value=self.TWO),
+            patch("termseries.cli._run_interactive") as run,
+        ):
+            result = runner.invoke(
+                app,
+                ["--no-config", "-i", "--legend-loc", "top", "csv", "data.csv"],
+            )
+        assert result.exit_code == 0, result.output
+        assert run.call_args.kwargs["legend_loc"] == "top"
+
+    @pytest.mark.parametrize(
+        "options,message",
+        [
+            (["--right-legend-loc", "top"], "--right-legend-loc requires --right"),
+            (["--legend-loc", "top", "--no-legend"], "cannot be used with --no-legend"),
+            (["--legend-loc", "top", "--mode", "rank"], "Legend locations cannot"),
+            (
+                [
+                    "--right",
+                    "volume",
+                    "--legend-loc",
+                    "below",
+                    "--right-legend-loc",
+                    "top",
+                ],
+                "below places both legends",
+            ),
+            (
+                [
+                    "--right",
+                    "volume",
+                    "--legend-loc",
+                    "top",
+                    "--right-legend-loc",
+                    "upper-left",
+                ],
+                "both name upper-left",
+            ),
+            (
+                ["--legend-loc", "top", "--backend", "plotly", "--controls"],
+                "--legend-loc requires a one-shot",
+            ),
+            (["--legend-loc", "sideways"], "sideways"),
+        ],
+    )
+    def test_rejects_unworkable_choices(self, options: list[str], message: str) -> None:
+        result, _ = self.invoke(*options)
+        assert result.exit_code != 0
+        assert message in _plain(result.output)

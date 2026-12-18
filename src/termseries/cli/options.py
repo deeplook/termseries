@@ -24,13 +24,14 @@ from termseries.cli.validation import (
     _reload_minimum,
     _validate_cycle,
     _validate_gaps,
+    _validate_legend_locations,
     _validate_output,
     _validate_protocol,
     _validate_theme,
     _validate_tz,
 )
 from termseries.terminal.panes.session import PaneOptions
-from termseries.types import Backend, ColorCycle, LineStyle, Mode
+from termseries.types import Backend, ColorCycle, LegendLoc, LineStyle, Mode
 
 
 def _version_callback(value: bool) -> None:
@@ -213,6 +214,23 @@ def main(
             rich_help_panel="Appearance",
         ),
     ] = True,
+    legend_loc: Annotated[
+        LegendLoc,
+        typer.Option(
+            help=(
+                "Where the legend goes: auto (where it covers least data), below "
+                "the plot, or a place inside it"
+            ),
+            rich_help_panel="Appearance",
+        ),
+    ] = LegendLoc.auto,
+    right_legend_loc: Annotated[
+        LegendLoc,
+        typer.Option(
+            help="Where the legend of the right y-axis goes (requires --right)",
+            rich_help_panel="Appearance",
+        ),
+    ] = LegendLoc.auto,
     colors: Annotated[
         ColorCycle, typer.Option(help="Color cycle", rich_help_panel="Appearance")
     ] = ColorCycle.tab10,
@@ -535,7 +553,23 @@ def main(
         tz=tz,
         right=right,
         right_unit=right_unit,
+        legend_loc=legend_loc.value,
+        right_legend_loc=right_legend_loc.value,
     )
+    _validate_legend_locations(
+        legend_loc.value,
+        right_legend_loc.value,
+        has_right=bool(chart.right),
+        legend=legend,
+        mode=chart.mode.value,
+    )
+    if controls and (
+        legend_loc != LegendLoc.auto or right_legend_loc != LegendLoc.auto
+    ):
+        raise typer.BadParameter(
+            "--legend-loc requires a one-shot chart or --interactive, not "
+            "--controls or --serve."
+        )
     if chart.right and (interactive or controls):
         raise typer.BadParameter(
             "--right is only available for one-shot charts, not with "

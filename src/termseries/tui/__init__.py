@@ -47,6 +47,7 @@ class TuiConfig:
     initial_range_label: str | None = None
     title: str | None = None
     legend: bool = True
+    legend_loc: str = "auto"
 
 
 def _build_app(initial_columns: list[str] | None = None, **options: Any) -> Any:

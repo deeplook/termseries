@@ -58,6 +58,14 @@ The first chart shows temperature in °C on the left and humidity in % on the
 right. The second compares two prices in USD whose scales differ.
 
 - Units label the axes; values are never converted.
+- Each axis has its own legend, placed where it covers the least data. Use
+  `--legend-loc` and `--right-legend-loc` to fix a legend in a corner of the
+  plot, or put both under it with `below`. A legend you fix stays where it is,
+  and the other one avoids it.
+
+```sh
+termseries --right sensors.humidity --right-unit % --legend-loc upper-left --right-legend-loc upper-right csv sensors.csv --last auto --unit °C
+```
 - Right-hand series keep their place in the color cycle. Each axis has its own
   legend, titled with that axis's unit, the left one on the left and the right
   one on the right. Each goes to the spot along its own side, from the edge

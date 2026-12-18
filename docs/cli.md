@@ -48,6 +48,8 @@ support in the installed version. They do not probe the current terminal.
 | `--right-unit TEXT` | Unit label of the right y-axis (default: the source's unit); requires `--right` |
 | `--title` | Custom chart title (default: auto-generated from mode/period/series) |
 | `--legend` / `--no-legend` | Show or hide the series legend (default: shown) |
+| `--legend-loc` | Where the legend goes: `auto` (default, where it covers the least data), `below` the plot, or inside it at `upper-left`, `upper-right`, `center-left`, `center-right`, `lower-left` or `lower-right`. `top`, `middle` and `bottom` keep to the legend's own side. Not for rank, aligned or ridge, nor with `--controls` or `--serve`. |
+| `--right-legend-loc` | The same for the legend of the right y-axis; requires `--right`. It cannot name the same corner as `--legend-loc`, and `below` applies to both legends |
 | `--tz TZ` | Timezone for x-axis: `UTC` (default), `local`, or IANA name (e.g. `Europe/Berlin`) |
 | `--colors` | Matplotlib color cycle: tab10, Set1, Set2, Dark2, Accent, Pastel1, tab20 |
 | `--gaps` | Gap handling: `connect` (default), `show` (break lines at gaps), or duration threshold (e.g. `1h`) |

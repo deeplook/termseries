@@ -21,6 +21,34 @@ _VALID_OUTPUTS = frozenset({"auto", "inline", "pane", "-"})
 _VALID_PROTOCOLS = frozenset({"auto", "kitty", "iterm2", "sixel"})
 
 
+def _validate_legend_locations(
+    left: str, right_axis: str, *, has_right: bool, legend: bool, mode: str
+) -> None:
+    """Reject legend locations that cannot work together or with the chart."""
+    from termseries.chart.legends import corner
+
+    if left == "auto" and right_axis == "auto":
+        return
+    if right_axis != "auto" and not has_right:
+        raise typer.BadParameter("--right-legend-loc requires --right.")
+    if not legend:
+        raise typer.BadParameter("Legend locations cannot be used with --no-legend.")
+    if mode in ("rank", "aligned", "ridge"):
+        raise typer.BadParameter(
+            "Legend locations cannot be used with --mode rank, aligned or ridge."
+        )
+    if "below" in (left, right_axis) and {left, right_axis} - {"below", "auto"}:
+        raise typer.BadParameter(
+            "below places both legends under the plot; use it for both or leave "
+            "the other one auto."
+        )
+    first, second = corner(left, "left"), corner(right_axis, "right")
+    if first is not None and first == second:
+        raise typer.BadParameter(
+            f"--legend-loc and --right-legend-loc both name {first}."
+        )
+
+
 def _parse_ratio(value: str) -> tuple[int, int]:
     """Parse ratio strings like ``"4:1"`` or ``"16:10"`` into ``(w, h)``."""
     s = value.strip()

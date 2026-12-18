@@ -10,7 +10,15 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.legend import Legend
 
-from termseries.chart.legends import choose_spots, spots
+from termseries.chart.legends import (
+    CORNERS,
+    INSET,
+    choose_spots,
+    corner,
+    explicit_spot,
+    overlaps,
+    spots,
+)
 
 
 def _display_series_name(name: str) -> str:
@@ -77,6 +85,19 @@ def place_legend(
             frameon=True,
             borderaxespad=0.0,
         )
+    elif legend_placement in CORNERS:
+        vertical, horizontal = legend_placement.split("-")
+        legend = ax.legend(
+            **extra,
+            ncols=legend_cols,
+            loc=f"{vertical} {horizontal}",
+            bbox_to_anchor=(
+                INSET if horizontal == "left" else 1 - INSET,
+                {"upper": 1 - INSET, "center": 0.5, "lower": INSET}[vertical],
+            ),
+            frameon=True,
+            borderaxespad=0.0,
+        )
     elif legend_placement == "inside-left":
         legend = ax.legend(
             **extra,
@@ -126,6 +147,7 @@ def place_axis_legends(
     groups: Sequence[tuple[list[Any], str]],
     below: bool,
     grow: bool = True,
+    locations: Sequence[str] = ("auto", "auto"),
 ) -> list[Legend] | None:
     """Draw one legend per y-axis, the first at the left and the second at the right.
 
@@ -134,6 +156,10 @@ def place_axis_legends(
     fewest data points on its own side of the plot. If every spot covers more
     than a few, nothing is drawn and ``None`` is returned, so that the caller
     can make room and ask again with ``below=True``.
+
+    *locations* holds the choice for each legend: ``auto`` or a corner (see
+    :func:`termseries.chart.legends.corner`). A corner is used as it is; the
+    other legend then avoids it, and stays inside even if it covers some data.
 
     Below the plot the legends sit side by side, each laid out in as few rows as
     let both fit across the plot's width (one row if they can). The figure gets
@@ -151,21 +177,42 @@ def place_axis_legends(
         pixels = line.get_transform().transform(line.get_xydata())
         lines.append(to_axes.transform(pixels))
     candidates = []
-    for side, (handles, title) in zip(sides, groups, strict=True):
+    anchors = []
+    for side, (handles, title), location in zip(sides, groups, locations, strict=True):
         probe = _axis_legend(ax, handles, title, side)
         box = to_axes.transform_bbox(probe.get_window_extent(renderer))
         probe.remove()
-        candidates.append(spots(side, box.width, box.height))
-    choice = choose_spots(lines, candidates)
+        name = corner(location, side)
+        if name is None:
+            candidates.append(spots(side, box.width, box.height))
+            anchors.append(side)
+        else:
+            candidates.append([explicit_spot(name, box.width, box.height)])
+            anchors.append(name.split("-")[1])
+    taken = [
+        spot[0]
+        for spot, location in zip(candidates, locations, strict=True)
+        if location != "auto"
+    ]
+    candidates = [
+        spot
+        if location != "auto"
+        else [rect for rect in spot if not any(overlaps(rect, t) for t in taken)]
+        or spot
+        for spot, location in zip(candidates, locations, strict=True)
+    ]
+    choice = choose_spots(lines, candidates, forced=bool(taken))
     if choice is None:
         return None
     legends = []
-    for side, (handles, title), spot, index in zip(
-        sides, groups, candidates, choice, strict=True
+    for anchor, (handles, title), spot, index in zip(
+        anchors, groups, candidates, choice, strict=True
     ):
         x0, y0, x1, _ = spot[index]
         legends.append(
-            _axis_legend(ax, handles, title, side, (x0 if side == "left" else x1, y0))
+            _axis_legend(
+                ax, handles, title, anchor, (x0 if anchor == "left" else x1, y0)
+            )
         )
     return legends
 

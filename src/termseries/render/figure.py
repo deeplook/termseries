@@ -15,6 +15,7 @@ from cycler import cycler
 from matplotlib.figure import Figure
 
 from termseries.chart.labels import strip_common_prefix
+from termseries.chart.legends import corner
 from termseries.chart.preparation import prepare_chart, validate_data
 from termseries.render.axes import _xtick_labels_fit_horizontally, format_time_axis
 from termseries.render.legend import (
@@ -71,6 +72,8 @@ def _render_png(
     trading_clock: Any | None = None,
     legends_below: bool | None = None,
     baseline: str = "start",
+    legend_loc: str = "auto",
+    right_legend_loc: str = "auto",
 ) -> bytes:
     """Render a time-series chart and return PNG bytes.
 
@@ -107,7 +110,14 @@ def _render_png(
         cumulative and delta modes). The others use the left axis.
     right_unit : str | None
         Unit label for the right y-axis; defaults to *value_unit*.
+    legend_loc, right_legend_loc : str
+        Where the legend of the left and the right y-axis goes: ``auto`` (the
+        spot that covers the least data), ``below`` the plot, or a position
+        listed in :data:`termseries.chart.legends.LOCATIONS`. Not used by the
+        rank, aligned and ridge modes.
     """
+    if show_legend and "below" in (legend_loc, right_legend_loc):
+        legends_below = True
     options = dict(locals())  # to draw again if the legends need more room
     # Resolve target timezone for x-axis display
     target_tz = resolve_tz(tz)
@@ -133,6 +143,10 @@ def _render_png(
         on_right = [legend_names[name] for name in names if name in right]
         on_left = [legend_names[name] for name in names if name not in right]
         legend_placement = "outside" if legends_below else "inside-top-left"
+    elif show_legend and legend_loc != "auto":
+        legend_placement = (
+            "outside" if legend_loc == "below" else corner(legend_loc, "left") or ""
+        )
 
     dark = _detect_dark_terminal(theme)
     base_style = (
@@ -324,6 +338,7 @@ def _render_png(
                 ],
                 below=bool(legends_below),
                 grow=figsize is None,
+                locations=(legend_loc, right_legend_loc),
             )
             if placed is None:
                 # No spot inside covers little enough data: draw it all again

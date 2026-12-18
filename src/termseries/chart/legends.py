@@ -31,6 +31,50 @@ _DEPTHS = (0.0, 0.08, 0.16, 0.24)
 _HEIGHTS = (1.0, 0.5, 0.0, 0.75, 0.25, 0.875, 0.625, 0.375, 0.125)
 
 
+#: Values of ``--legend-loc`` and ``--right-legend-loc``. ``top``, ``middle`` and
+#: ``bottom`` stay on the legend's own side of the plot.
+CORNERS = (
+    "upper-left",
+    "upper-right",
+    "center-left",
+    "center-right",
+    "lower-left",
+    "lower-right",
+)
+LOCATIONS = ("auto", "below", "top", "middle", "bottom", *CORNERS)
+_LEVELS = {"upper": 1.0, "center": 0.5, "lower": 0.0}
+_HEIGHT_WORDS = {"top": "upper", "middle": "center", "bottom": "lower"}
+
+
+def corner(location: str, side: str) -> str | None:
+    """The corner a location names for the legend of *side*; ``None`` if not one.
+
+    ``auto`` and ``below`` name no corner. ``top``, ``middle`` and ``bottom``
+    become the corner of the legend's own side.
+    """
+    if location in _HEIGHT_WORDS:
+        return f"{_HEIGHT_WORDS[location]}-{side}"
+    return location if location in CORNERS else None
+
+
+def explicit_spot(name: str, width: float, height: float) -> Rect:
+    """The rectangle of a *width* × *height* legend in the corner *name*."""
+    vertical, horizontal = name.split("-")
+    x0 = INSET if horizontal == "left" else 1 - INSET - width
+    y0 = INSET + _LEVELS[vertical] * max(0.0, 1 - 2 * INSET - height)
+    return (x0, y0, x0 + width, y0 + height)
+
+
+def overlaps(first: Rect, second: Rect) -> bool:
+    """Whether two rectangles share any area."""
+    return (
+        first[0] < second[2]
+        and second[0] < first[2]
+        and first[1] < second[3]
+        and second[1] < first[3]
+    )
+
+
 def spots(side: str, width: float, height: float) -> list[Rect]:
     """The places a *width* × *height* legend could sit on the left or right side."""
     found = []
@@ -92,13 +136,14 @@ def _count_crossing(start: np.ndarray, end: np.ndarray, rect: Rect) -> int:
 
 
 def choose_spots(
-    lines: Iterable[Line], candidates: Sequence[Sequence[Rect]]
+    lines: Iterable[Line], candidates: Sequence[Sequence[Rect]], forced: bool = False
 ) -> list[int] | None:
     """Return the best candidate index for every legend, or ``None``.
 
     *candidates* holds the possible spots of each legend, most preferred first
     (ties go to the earlier one). ``None`` means some legend covers more than
     :data:`TOLERANCE` of the data wherever it goes, so none should sit inside.
+    With *forced*, the least covered spot is returned anyway.
     """
     start, end = _segments(lines)
     allowed = int(TOLERANCE * len(start))
@@ -106,7 +151,7 @@ def choose_spots(
     for spots_of_legend in candidates:
         hits = [_count_crossing(start, end, spot) for spot in spots_of_legend]
         best = min(range(len(hits)), key=lambda i: (hits[i], i))
-        if hits[best] > allowed:
+        if hits[best] > allowed and not forced:
             return None
         chosen.append(best)
     return chosen

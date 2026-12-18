@@ -80,5 +80,6 @@ def refresh_chart(
         cycle_count=render_cycle_count,
         title=config.title,
         show_legend=config.legend,
+        legend_loc=config.legend_loc,
     )
     return data, png_bytes

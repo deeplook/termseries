@@ -44,6 +44,8 @@ class ChartOptions:
     baseline: str = "start"
     right: tuple[str, ...] = ()
     right_unit: str | None = None
+    legend_loc: str = "auto"
+    right_legend_loc: str = "auto"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -167,6 +169,8 @@ def _configure_mode(
     baseline: str | None = None,
     right: list[str] | None = None,
     right_unit: str | None = None,
+    legend_loc: str = "auto",
+    right_legend_loc: str = "auto",
 ) -> ChartOptions:
     if baseline is not None:
         if mode != Mode.indexed:
@@ -240,4 +244,6 @@ def _configure_mode(
         ridge_layout=ridge_layout or "stacked",
         right=tuple(right or ()),
         right_unit=right_unit,
+        legend_loc=legend_loc,
+        right_legend_loc=right_legend_loc,
     )

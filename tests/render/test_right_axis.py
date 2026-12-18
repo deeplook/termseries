@@ -275,3 +275,124 @@ class TestRenderPng:
     def test_unknown_right_series_is_an_error(self) -> None:
         with pytest.raises(ValueError, match="not found: nope"):
             _render_png(PRICE_VOLUME, (4, 1), "5d", right=("nope",))
+
+
+class TestLegendLocations:
+    """``legend_loc`` and ``right_legend_loc`` fix where the legends go."""
+
+    def draw(self, **options: Any) -> list[tuple[str, tuple[float, float]]]:
+        """Each legend's title and its centre, in axes fractions."""
+        figures: list[Any] = []
+        with patch("termseries.render.figure.plt.close", figures.append):
+            _render_png(
+                PRICE_VOLUME, (4, 1), "5d", theme="dark", save_dpi=50, **options
+            )
+        fig = figures[-1]
+        try:
+            ax = fig.axes[-1]
+            to_axes = ax.transAxes.inverted()
+            fig.canvas.draw()
+            found = []
+            for legend in (c for c in ax.get_children() if isinstance(c, Legend)):
+                box = to_axes.transform_bbox(
+                    legend.get_window_extent(fig.canvas.get_renderer())
+                )
+                found.append(
+                    (
+                        legend.get_title().get_text(),
+                        ((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2),
+                    )
+                )
+            return sorted(found)
+        finally:
+            plt.close(fig)
+
+    def test_each_axis_legend_goes_to_its_corner(self) -> None:
+        left, right = self.draw(
+            right=("volume",),
+            right_unit="shares",
+            legend_loc="lower-right",
+            right_legend_loc="upper-left",
+        )
+        assert left[0] == "Close (USD)" and left[1][0] > 0.5 and left[1][1] < 0.5
+        assert right[0] == "shares" and right[1][0] < 0.5 and right[1][1] > 0.5
+
+    def test_top_middle_and_bottom_keep_to_the_axis_side(self) -> None:
+        left, right = self.draw(
+            right=("volume",),
+            right_unit="shares",
+            legend_loc="bottom",
+            right_legend_loc="middle",
+        )
+        assert left[1][0] < 0.5 and left[1][1] < 0.3
+        assert right[1][0] > 0.5 and 0.3 < right[1][1] < 0.7
+
+    def test_a_fixed_legend_pushes_the_automatic_one_away(self) -> None:
+        # The automatic legend must not land on the fixed one, wherever it fits.
+        (left, right) = self.draw(
+            right=("volume",), right_unit="shares", legend_loc="upper-right"
+        )
+        assert left[1][0] > 0.5
+        assert right[1][0] > 0.5 and right[1][1] < left[1][1] - 0.1
+
+    def test_below_puts_both_under_the_plot(self) -> None:
+        figures: list[Any] = []
+        with patch("termseries.render.figure.plt.close", figures.append):
+            _render_png(
+                PRICE_VOLUME, (4, 1), "5d", right=("volume",), legend_loc="below"
+            )
+        fig = figures[-1]
+        try:
+            ax = fig.axes[-1]
+            legends = [c for c in ax.get_children() if isinstance(c, Legend)]
+            assert len(legends) == 2
+            plot_bottom = ax.get_position().y0
+            anchors = [
+                legend.get_bbox_to_anchor().transformed(fig.transFigure.inverted())
+                for legend in legends
+            ]
+            assert all(0 <= anchor.y0 < plot_bottom for anchor in anchors)
+            assert anchors[0].x0 < 0.5 < anchors[1].x0
+        finally:
+            plt.close(fig)
+
+    @pytest.mark.parametrize(
+        "location,horizontal,vertical",
+        [
+            ("upper-left", "<", ">"),
+            ("lower-right", ">", "<"),
+            ("center-left", "<", "="),
+        ],
+    )
+    def test_the_only_legend_goes_where_asked(
+        self, location: str, horizontal: str, vertical: str
+    ) -> None:
+        figures: list[Any] = []
+        with patch("termseries.render.figure.plt.close", figures.append):
+            _render_png(PRICE_VOLUME, (4, 1), "5d", save_dpi=50, legend_loc=location)
+        fig = figures[-1]
+        try:
+            ax = fig.axes[0]
+            fig.canvas.draw()
+            box = ax.transAxes.inverted().transform_bbox(
+                ax.get_legend().get_window_extent(fig.canvas.get_renderer())
+            )
+            x, y = (box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2
+            assert (x < 0.5) == (horizontal == "<")
+            assert (
+                (y > 0.6)
+                if vertical == ">"
+                else (y < 0.4)
+                if vertical == "<"
+                else (0.4 < y < 0.6)
+            )
+        finally:
+            plt.close(fig)
+
+    def test_below_makes_room_for_a_single_legend(self) -> None:
+        auto = _png_dimensions(_render_png(PRICE_VOLUME, (4, 1), "5d", save_dpi=50))
+        below = _png_dimensions(
+            _render_png(PRICE_VOLUME, (4, 1), "5d", save_dpi=50, legend_loc="below")
+        )
+        assert below[0] == auto[0]
+        assert below[1] > auto[1]  # the figure grows to hold the legend

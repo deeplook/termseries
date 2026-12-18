@@ -26,7 +26,9 @@ exports independent of saved preferences, use `--no-config`.
   CSV requires `--market us` with trading time. Yahoo requires intraday bars.
 - For different units on one chart, put `--right SERIES --right-unit UNIT`
   before the source. Use the full series name even when legends shorten it.
-  Check both legends against the requested axes.
+  Check both legends against the requested axes. `--legend-loc` and
+  `--right-legend-loc` (such as `upper-left` or `below`) fix where each
+  legend goes; the default `auto` picks the spot covering the least data.
 - Choose a transformation and dimensions in [Chart modes](references/chart-modes.md).
 - Adapt [offline chart examples](references/examples.md) for PNG, HTML or Rex windows.
 

@@ -321,3 +321,71 @@ def test_legends_above_the_plot_have_no_frame() -> None:
     fig = build_figure(data, (4, 1), "1d", right=tuple(names[6:]), value_unit="USD")
     assert fig.layout.legend.orientation == "h"
     assert not fig.layout.legend.borderwidth
+
+
+def test_legend_locations_in_both_backends_layouts() -> None:
+    pytest.importorskip("plotly")
+    data = {"price": DATA["Sensor"], "volume": DATA["Sensor"]}
+    fig = build_figure(
+        data,
+        (4, 1),
+        "1d",
+        right=("volume",),
+        legend_loc="lower-right",
+        right_legend_loc="upper-left",
+    )
+    first, second = fig.layout.legend, fig.layout.legend2
+    assert (first.xanchor, first.x) == ("right", pytest.approx(0.98))
+    assert first.y < 0.2
+    assert (second.xanchor, second.x) == ("left", pytest.approx(0.02))
+    assert second.y > 0.5
+    assert first.borderwidth == 1 and second.borderwidth == 1
+
+
+def test_a_fixed_legend_pushes_the_automatic_one_away_in_plotly() -> None:
+    pytest.importorskip("plotly")
+    data = {"price": DATA["Sensor"], "volume": DATA["Sensor"]}
+    fig = build_figure(data, (4, 1), "1d", right=("volume",), legend_loc="upper-right")
+    assert fig.layout.legend.xanchor == "right"
+    assert fig.layout.legend2.xanchor == "right"
+    assert fig.layout.legend2.y < fig.layout.legend.y
+
+
+def test_below_puts_both_legends_under_the_plot() -> None:
+    pytest.importorskip("plotly")
+    data = {"price": DATA["Sensor"], "volume": DATA["Sensor"]}
+    fig = build_figure(data, (4, 1), "1d", right=("volume",), right_legend_loc="below")
+    for legend in (fig.layout.legend, fig.layout.legend2):
+        assert legend.orientation == "h" and legend.y < 0
+    assert fig.layout.margin.b > 65
+
+
+@pytest.mark.parametrize(
+    "location,expected",
+    [
+        ("upper-left", ("left", "top")),
+        ("lower-right", ("right", "bottom")),
+        ("center-right", ("right", "middle")),
+        ("top", ("left", "top")),
+    ],
+)
+def test_the_only_legend_goes_where_asked(
+    location: str, expected: tuple[str, str]
+) -> None:
+    pytest.importorskip("plotly")
+    fig = build_figure(DATA, (4, 1), "1d", legend_loc=location)
+    assert (fig.layout.legend.xanchor, fig.layout.legend.yanchor) == expected
+    assert fig.layout.legend.borderwidth == 1
+
+
+def test_below_the_only_legend() -> None:
+    pytest.importorskip("plotly")
+    fig = build_figure(DATA, (4, 1), "1d", legend_loc="below")
+    assert fig.layout.legend.orientation == "h" and fig.layout.legend.y < 0
+    assert fig.layout.margin.b > 65
+
+
+def test_auto_legend_is_left_to_plotly() -> None:
+    pytest.importorskip("plotly")
+    fig = build_figure(DATA, (4, 1), "1d")
+    assert fig.layout.legend.x is None and fig.layout.legend.y is None

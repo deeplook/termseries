@@ -49,6 +49,22 @@ class Market(str, Enum):
     us = "us"
 
 
+class LegendLoc(str, Enum):
+    """Where a legend goes: the spot covering least data, or a fixed place."""
+
+    auto = "auto"
+    below = "below"
+    top = "top"
+    middle = "middle"
+    bottom = "bottom"
+    upper_left = "upper-left"
+    upper_right = "upper-right"
+    center_left = "center-left"
+    center_right = "center-right"
+    lower_left = "lower-left"
+    lower_right = "lower-right"
+
+
 class LineStyle(str, Enum):
     linear = "linear"
     step_pre = "step-pre"

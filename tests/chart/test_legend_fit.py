@@ -4,7 +4,20 @@ from __future__ import annotations
 
 import math
 
-from termseries.chart.legends import INSET, Point, Rect, choose_spots, spots
+import pytest
+
+from termseries.chart.legends import (
+    CORNERS,
+    INSET,
+    LOCATIONS,
+    Point,
+    Rect,
+    choose_spots,
+    corner,
+    explicit_spot,
+    overlaps,
+    spots,
+)
 
 CORNER: Rect = (0.0, 0.8, 0.2, 1.0)
 MIDDLE: Rect = (0.0, 0.4, 0.2, 0.6)
@@ -83,3 +96,51 @@ def test_a_long_segment_counts_by_its_length() -> None:
     busy = [(0.5 + 0.004 * i, 0.1 + 0.05 * (i % 2)) for i in range(100)]
     candidates = [[(0.02, 0.4, 0.16, 0.6), (0.7, 0.8, 0.9, 0.95)]]
     assert choose_spots([flat, busy], candidates) == [1]
+
+
+def test_every_location_is_known() -> None:
+    assert set(CORNERS) < set(LOCATIONS) and {"auto", "below"} < set(LOCATIONS)
+
+
+@pytest.mark.parametrize(
+    "location,side,expected",
+    [
+        ("top", "left", "upper-left"),
+        ("middle", "right", "center-right"),
+        ("bottom", "right", "lower-right"),
+        ("lower-left", "right", "lower-left"),  # a corner stays where it is
+        ("auto", "left", None),
+        ("below", "right", None),
+    ],
+)
+def test_corner_names(location: str, side: str, expected: str | None) -> None:
+    assert corner(location, side) == expected
+
+
+def test_explicit_spots_sit_in_their_corner() -> None:
+    assert explicit_spot("upper-left", 0.2, 0.1) == pytest.approx(
+        (INSET, 1 - INSET - 0.1, INSET + 0.2, 1 - INSET)
+    )
+    assert explicit_spot("lower-right", 0.2, 0.1) == pytest.approx(
+        (1 - INSET - 0.2, INSET, 1 - INSET, INSET + 0.1)
+    )
+    middle = explicit_spot("center-left", 0.2, 0.1)
+    assert (middle[1] + middle[3]) / 2 == pytest.approx(0.5)
+
+
+def test_an_explicit_spot_agrees_with_the_automatic_candidates() -> None:
+    # The corner spot is the first automatic candidate on its side.
+    assert explicit_spot("upper-right", 0.2, 0.1) == pytest.approx(
+        spots("right", 0.2, 0.1)[0]
+    )
+
+
+def test_overlaps() -> None:
+    assert overlaps((0, 0, 0.5, 0.5), (0.4, 0.4, 1, 1))
+    assert not overlaps((0, 0, 0.5, 0.5), (0.5, 0.5, 1, 1))  # touching only
+
+
+def test_forced_choices_never_give_up() -> None:
+    zigzag = [(i / 49, float(i % 2)) for i in range(50)]
+    assert choose_spots([zigzag], [[CORNER, MIDDLE]]) is None
+    assert choose_spots([zigzag], [[CORNER, MIDDLE]], forced=True) == [0]
