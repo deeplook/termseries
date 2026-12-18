@@ -7,27 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-18
+
 ### Added
 - Indexed charts accept `--baseline start|end|YYYY-MM-DD`. Choose Indexed (start) or Indexed (end) in the TUI and Plotly controls, or return to a date supplied at launch.
 - Added `csv --time-axis trading --market us` (with `--extended-hours`) to remove closed US market hours from CSV series, indices included, in PNG and Plotly output. Sessions come from the NYSE calendar; a value outside them stops the chart with a message naming the series and time. `termseries.trading_time.us_clock` builds the clock for Python callers of `build_figure`, and `TradingClock.positions` maps timestamps to axis positions.
 - Added `--legend-loc` and `--right-legend-loc` to fix where a legend goes: `below` the plot, or in a corner or on a side inside it. They work in PNG and Plotly charts, and `--legend-loc` in the TUI. The default, `auto`, is unchanged; a legend you fix stays put and the other one avoids it.
 - `hass` charts of series in exactly two units, such as temperature in °C and humidity in %, now draw a y-axis for each instead of one shared axis. This works in the absolute, log, cumulative and delta modes for one-shot charts. `--axes single` keeps one axis, and `--right` or `--unit` take precedence.
 - `hass --statistics hour|day|week|month` plots Home Assistant's long-term statistics, which outlive the recorder's raw history (purged after 10 days by default), with `--statistics-type mean|min|max|state|sum` choosing the value. It reads the websocket API through the new `hass` extra (`pip install 'termseries[hass]'`).
-
-### Changed
-- Reorganised the modules into packages by responsibility: `sources` (CSV, Home Assistant, Obsidian, Polymarket, Yahoo), `timeseries` (periods, windows, gaps, resampling, timestamps, trading-time clocks, cache), `chart` (preparation, transforms, choices, labels, legend placement and the aligned, rank, ridge and seasonal modes) and `terminal` (detection, graphics, environment, geometry, clipboard and the pane adapters for Rex, HERDR and iTerm2). The live viewer joins `browser`, PNG delivery moves to `render.output` and the Matplotlib themes to `render/styles`. Command line behaviour and the `termseries` and `termseries.cli` imports are unchanged; `termseries.yahoo` and `termseries.trading_time` remain as aliases, and `plt.style.use("termseries.dark")` and `"termseries.light"` still work once `termseries.render` is imported.
-- Yahoo now selects the same automatic interval for equivalent `--from` and `--last` durations, requests 90m bars by date when needed, and checks extended hours again after interactive period changes.
-- Reject internal fetch-window identifiers in user-entered durations and time bounds, including during dry runs.
-- Prevent browser auto-reload intervals above 2,147,483 seconds from overflowing and triggering rapid refreshes.
-- With `--right`, each y-axis has its own legend, titled with its unit. Each sits at the spot along its side of the plot, from the edge inwards, where it covers the least data; if none fits, both move below the plot (PNG) or into a row above it (Plotly). Below the plot they run in as few rows as fit, and charts with a given size keep the legends inside the image. The Plotly plot gains about 15% width.
-- Legends drop any prefix shared by all series (cut after a separator) and the title shows it as `prefix*`; Plotly hover text keeps the full name. The `(right)` suffix is gone from legend labels.
-
-### Fixed
-- Out-of-range Unix timestamps now follow normal timestamp validation instead of crashing with an overflow error.
-
-## [0.7.0] - 2026-12-17
-
-### Added
 - The `--serve` viewer shows when the displayed data was last fetched.
 - `termseries demo` draws a fourth chart with extended hours on the trading-time axis.
 - Added `yahoo --extended-hours` to include pre-market and after-hours prices in intraday charts, on either time axis.
@@ -49,6 +36,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added dotenv settings for backend, ratio, color cycle, line style, legend and timezone.
 
 ### Changed
+- Reorganised the modules into packages by responsibility: `sources` (CSV, Home Assistant, Obsidian, Polymarket, Yahoo), `timeseries` (periods, windows, gaps, resampling, timestamps, trading-time clocks, cache), `chart` (preparation, transforms, choices, labels, legend placement and the aligned, rank, ridge and seasonal modes) and `terminal` (detection, graphics, environment, geometry, clipboard and the pane adapters for Rex, HERDR and iTerm2). The live viewer joins `browser`, PNG delivery moves to `render.output` and the Matplotlib themes to `render/styles`. Command line behaviour and the `termseries` and `termseries.cli` imports are unchanged; `termseries.yahoo` and `termseries.trading_time` remain as aliases, and `plt.style.use("termseries.dark")` and `"termseries.light"` still work once `termseries.render` is imported.
+- Yahoo now selects the same automatic interval for equivalent `--from` and `--last` durations, requests 90m bars by date when needed, and checks extended hours again after interactive period changes.
+- Reject internal fetch-window identifiers in user-entered durations and time bounds, including during dry runs.
+- Prevent browser auto-reload intervals above 2,147,483 seconds from overflowing and triggering rapid refreshes.
+- With `--right`, each y-axis has its own legend, titled with its unit. Each sits at the spot along its side of the plot, from the edge inwards, where it covers the least data; if none fits, both move below the plot (PNG) or into a row above it (Plotly). Below the plot they run in as few rows as fit, and charts with a given size keep the legends inside the image. The Plotly plot gains about 15% width.
+- Legends drop any prefix shared by all series (cut after a separator) and the title shows it as `prefix*`; Plotly hover text keeps the full name. The `(right)` suffix is gone from legend labels.
 - `--reload` now needs at least 30 seconds for Yahoo and Polymarket, to avoid rate limits.
 - `make check-all` now runs `make verify`. Formatting, cleanup and Docker integration are separate targets.
 - Grouped global help by chart size, mode, appearance, output, browser and interactive options.
@@ -59,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Separated viewer markup, styles and scripts while keeping offline HTML exports self-contained.
 
 ### Fixed
+- Out-of-range Unix timestamps now follow normal timestamp validation instead of crashing with an overflow error.
 - `yahoo --last max` and `--first` now return daily bars over the whole history instead of quarterly ones.
 - `yahoo --from`/`--to` ranges ending in the past, and periods over 10 years, now return the requested interval instead of quarterly bars. Yahoo's intraday history limits are reported.
 - Intraday `yahoo` periods over 30 days (5m to 30m) or 5 days (1m) no longer fail when the dates are within Yahoo's history limits, including an open-ended `--from` close to a limit.
