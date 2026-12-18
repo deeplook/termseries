@@ -13,7 +13,8 @@ def parse_timestamp(raw: str) -> datetime:
     try:
         ts = float(raw)
         return datetime.fromtimestamp(ts, tz=timezone.utc)
-    except ValueError:
+    except (ValueError, OverflowError, OSError):
+        # Platforms differ in how fromtimestamp rejects out-of-range epochs.
         pass
 
     # Handle trailing Z for Python 3.10 compat (fromisoformat doesn't accept it)

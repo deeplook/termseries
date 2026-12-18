@@ -2,7 +2,8 @@
 
 The `csv` subcommand reads a timestamp followed by one or more value columns. Header
 rows are auto-detected and skipped. Timestamps can be ISO 8601 strings or Unix
-epochs. Blank lines, blank values, and NaN/Inf values are silently skipped.
+epochs in seconds. Out-of-range epochs are treated as invalid timestamps.
+Blank lines, blank values, and NaN/Inf values are silently skipped.
 Naive timestamps (without an explicit offset) are assumed to be UTC.
 
 ```csv

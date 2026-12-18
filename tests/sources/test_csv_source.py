@@ -53,6 +53,11 @@ class TestParseTimestamp:
         with pytest.raises(ValueError):
             parse_timestamp("not-a-date")
 
+    @pytest.mark.parametrize("raw", ["1e400", "99999999999999999999", "-1e400"])
+    def test_out_of_range_epoch_raises_valueerror(self, raw: str) -> None:
+        with pytest.raises(ValueError):
+            parse_timestamp(raw)
+
     def test_naive_datetime_gets_utc(self) -> None:
         dt = parse_timestamp("2024-06-15T12:00:00")
         assert dt.tzinfo == timezone.utc
