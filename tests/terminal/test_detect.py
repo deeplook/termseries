@@ -242,3 +242,17 @@ def test_query_waits_for_cbreak_and_preserves_pending_input(pending: bool) -> No
         read.assert_not_called()
     else:
         assert events == ["ready", "query", "restore"]
+
+
+def test_probes_write_nothing_without_terminal_support():
+    with (
+        patch("termseries.terminal.detect.termios", None),
+        patch("termseries.terminal.detect.tty", None),
+        patch("sys.stdout") as stdout,
+    ):
+        assert not supports_iterm2_inline_images()
+        assert not supports_kitty_graphics()
+        assert not supports_sixel()
+        assert not any(detect_supported_image_protocols().values())
+        stdout.buffer.write.assert_not_called()
+        stdout.flush.assert_not_called()
