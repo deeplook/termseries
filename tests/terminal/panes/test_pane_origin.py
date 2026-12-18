@@ -155,3 +155,14 @@ def test_herdr_dry_run(local):
         )
     assert result.exit_code == 0, result.output
     processes.assert_not_called()
+
+
+def test_unavailable_host_does_not_hide_verified_origin(local, monkeypatch):
+    monkeypatch.setenv("REX_BLOCK", "block:123")
+    with (
+        patch.object(rex, "processes", side_effect=RuntimeError("gone")),
+        patch.object(herdr, "processes", return_value={304}),
+    ):
+        assert panes._origin("auto") == ("herdr", "w1:p2")
+        with pytest.raises(RuntimeError, match="gone"):
+            panes._origin("rex")

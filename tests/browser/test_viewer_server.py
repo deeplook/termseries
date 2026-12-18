@@ -339,3 +339,46 @@ def test_live_viewer_reuses_tickers_but_refresh_fetches_full_set(monkeypatch):
         app, ["--backend", "plotly", "--serve", "yahoo", "A", "B"]
     )
     assert result.exit_code == 0, result.output
+
+
+def test_invalid_selections_do_not_reach_callbacks():
+    render, view = Mock(), Mock()
+    with make_server(render, ["A"], view=view) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f"http://127.0.0.1:{server.server_port}/"
+        try:
+            for path in ["chart?items=[]", "chart?items=[1]", "view?state=[]"]:
+                with pytest.raises(HTTPError) as error:
+                    urlopen(base + path, timeout=5)
+                assert error.value.code == 400
+                error.value.close()
+        finally:
+            server.shutdown()
+            thread.join()
+    render.assert_not_called()
+    view.assert_not_called()
+
+
+@pytest.mark.parametrize("quiet", [True, False])
+def test_serve_viewer_uses_bound_port_and_stops_cleanly(monkeypatch, capsys, quiet):
+    from termseries.browser import server
+
+    opened = Mock()
+    listener = Mock(server_port=8123)
+    listener.serve_forever.side_effect = KeyboardInterrupt
+    listener.__enter__ = Mock(return_value=listener)
+    listener.__exit__ = Mock(return_value=False)
+    monkeypatch.setattr(server, "make_server", Mock(return_value=listener))
+    monkeypatch.setattr(server.webbrowser, "open", opened)
+    server.serve_viewer(Mock(), ["AAPL"], not quiet, host="0.0.0.0", quiet=quiet)
+    listener.serve_forever.assert_called_once()
+    listener.__exit__.assert_called_once_with(None, None, None)
+    out = capsys.readouterr().out
+    if quiet:
+        assert out == ""
+        opened.assert_not_called()
+    else:
+        opened.assert_called_once_with("http://127.0.0.1:8123/")
+        assert "Listening on 0.0.0.0:8123" in out
+        assert "http://127.0.0.1:8123/" in out

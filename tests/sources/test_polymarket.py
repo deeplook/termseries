@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
 
 from termseries.sources.polymarket import (
     _display_market_name,
@@ -410,3 +411,160 @@ class TestFetchPolymarketSeries:
             data = fetch_polymarket_series(["winner-event"], "30d")
 
         assert list(data) == ["candidate-a: Yes"]
+
+
+@pytest.mark.parametrize(
+    ("payload", "error"),
+    [
+        ([], "unexpected Polymarket market"),
+        ({}, "was missing"),
+        ({"clobTokenIds": "["}, "not valid JSON"),
+        ({"clobTokenIds": "{}"}, "not a list"),
+        ({"clobTokenIds": [" "]}, "was empty"),
+        ({"clobTokenIds": ["1"], "outcomes": ["Yes", "No"]}, "length mismatch"),
+    ],
+)
+def test_bad_market_metadata(payload, error):
+    with (
+        patch("requests.get", return_value=_mock_resp(payload)),
+        pytest.raises(RuntimeError, match=error),
+    ):
+        _resolve_market_token("market", "yes")
+
+
+def test_outcome_label_takes_precedence_over_alias():
+    payload = {"clobTokenIds": ["a", "b"], "outcomes": ["No", "Yes"]}
+    with patch("requests.get", return_value=_mock_resp(payload)):
+        assert _resolve_market_token("market", " YES ") == ("Yes", "b")
+        assert _resolve_market_token("market", "y") == ("No", "a")
+        with pytest.raises(ValueError, match="cannot be empty"):
+            _resolve_market_token("market", " ")
+
+
+@pytest.mark.parametrize(
+    ("payload", "error"),
+    [
+        (None, "unexpected Polymarket event"),
+        ({"markets": []}, "event has no markets"),
+        ({"markets": [None]}, "no usable market"),
+        ({"markets": [{}, {}]}, "resolved to 2 markets"),
+    ],
+)
+def test_bad_event_metadata(payload, error):
+    with (
+        patch(
+            "termseries.sources.polymarket._get_json",
+            side_effect=[RuntimeError("404"), payload],
+        ),
+        pytest.raises(RuntimeError, match=error),
+    ):
+        _resolve_market_token("event", "yes")
+
+
+@pytest.mark.parametrize(
+    "reply", [[], {"events": [None, {"markets": "bad"}, {"markets": [None]}]}]
+)
+def test_search_rejects_unusable_results(reply):
+    with (
+        patch("requests.get", return_value=_mock_resp(reply)),
+        pytest.raises(
+            RuntimeError,
+            match="unexpected Polymarket search|no Polymarket market matched",
+        ),
+    ):
+        _search_market_payload("event")
+
+
+@pytest.mark.parametrize(
+    "failures", [[RuntimeError("503")], [RuntimeError("404"), RuntimeError("503")]]
+)
+def test_lookup_does_not_fall_back_on_server_failure(failures):
+    with (
+        patch(
+            "termseries.sources.polymarket._get_json", side_effect=failures
+        ) as request,
+        pytest.raises(RuntimeError, match="503"),
+    ):
+        _resolve_market_token("event", "yes")
+    assert request.call_count == len(failures)
+
+
+@pytest.mark.parametrize("cursor", [None, "", 42, "same"])
+def test_missing_or_repeated_history_cursor_stops_pagination(cursor):
+    page = {"data": [], "pagination": {"has_more": True, "next_cursor": cursor}}
+    with (
+        patch(
+            "requests.get", side_effect=[_mock_resp(page), _mock_resp(page)]
+        ) as request,
+        pytest.raises(RuntimeError, match="invalid Polymarket history cursor"),
+    ):
+        _fetch_price_history("token", interval="1d", fidelity=1)
+    assert request.call_count == (2 if cursor == "same" else 1)
+
+
+@pytest.mark.parametrize(
+    ("history", "error"),
+    [
+        ({"data": {}}, "unexpected Polymarket history"),
+        (
+            {"data": [None, {"timestamp": 5}, {"price": 0.4}]},
+            "no valid Polymarket price points",
+        ),
+        ({"data": []}, "No Polymarket price history"),
+        ({"data": [{"timestamp": 1, "price": 0.1}]}, "No Polymarket price history"),
+    ],
+)
+def test_no_usable_history(history, error):
+    payload = {"clobTokenIds": ["a"], "outcomes": ["Yes"]}
+    with (
+        patch("requests.get", side_effect=[_mock_resp(payload), _mock_resp(history)]),
+        pytest.raises(RuntimeError, match=error),
+    ):
+        fetch_polymarket_series(["market"], "2d")
+
+
+@pytest.mark.parametrize(
+    ("payload", "label"),
+    [
+        ({"question": "Which team?"}, "Which team"),
+        ({"slug": "will-uk-green-party-win-election"}, "UK Green Party"),
+        ({}, "Polymarket"),
+    ],
+)
+def test_market_label_fallback(payload, label):
+    assert _display_market_name(payload) == label
+
+
+@pytest.mark.parametrize(
+    ("period", "auto", "covering"),
+    [
+        ("6h", "1m", "6h"),
+        ("7h", "1h", "1d"),
+        ("3d", "1h", "1w"),
+        ("4d", "6h", "1w"),
+        ("30d", "6h", "max"),
+        ("31d", "1d", "max"),
+        ("180d", "1d", "max"),
+        ("181d", "1w", "max"),
+        ("max", "max", "max"),
+    ],
+)
+def test_provider_interval_boundaries(period, auto, covering):
+    from termseries.sources.polymarket import (
+        polymarket_auto_interval,
+        polymarket_covering_range,
+    )
+
+    assert polymarket_auto_interval(period) == auto
+    assert polymarket_covering_range(period) == covering
+
+
+def test_transport_error_identifies_failing_market():
+    with (
+        patch("requests.get", side_effect=requests.Timeout("too slow")) as get,
+        pytest.raises(
+            RuntimeError, match="Polymarket request failed.*market-x.*too slow"
+        ),
+    ):
+        fetch_polymarket_series(["market-x"], "7d")
+    get.assert_called_once()

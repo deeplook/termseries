@@ -472,3 +472,48 @@ def test_matching_first_frame_skips_second_render():
         assert pane_viewer._present("rex", png, chart, grid) == png
     render.assert_not_called()
     draw.assert_called_once_with("rex", png, grid)
+
+
+@pytest.mark.parametrize("reply", [b"invalid", b"0 20", b"50000 50000", b"1 2 3"])
+def test_invalid_pane_size_reply(reply):
+    with (
+        patch.object(panes, "_origin", return_value=("rex", "test")),
+        patch.object(panes, "_request", return_value=reply),
+        pytest.raises(RuntimeError, match="Invalid pane dimensions"),
+    ):
+        panes.pane_size(PaneOptions())
+
+
+def test_missing_pane_acknowledgement(small_png):
+    with (
+        patch.object(panes, "_origin", return_value=("rex", "test")),
+        patch.object(panes, "_request", return_value=b"0"),
+        pytest.raises(RuntimeError, match="did not confirm"),
+    ):
+        panes.display(small_png)
+
+
+@pytest.mark.parametrize(
+    ("failure", "error"),
+    [
+        (subprocess.TimeoutExpired("osascript", 15), "Automation permissions"),
+        (subprocess.CompletedProcess([], 1, stderr="denied"), "denied"),
+    ],
+)
+def test_iterm_launch_failure(failure, error, tmp_path):
+    with (
+        patch.object(panes.subprocess, "run", side_effect=[failure]),
+        pytest.raises(RuntimeError, match=error),
+    ):
+        panes._launch("iterm2", "abc", tmp_path / "socket", PaneOptions())
+
+
+def test_wait_for_missing_viewer_is_bounded(tmp_path):
+    with (
+        patch.object(panes, "time") as clock,
+        patch.object(panes, "_send", return_value=None) as send,
+        pytest.raises(RuntimeError, match="Timed out waiting for the rex pane"),
+    ):
+        clock.monotonic.side_effect = [0, 1, 10]
+        panes._wait_for_viewer(tmp_path / "socket", b"size", "rex")
+    send.assert_called_once()

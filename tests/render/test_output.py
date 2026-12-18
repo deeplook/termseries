@@ -193,3 +193,29 @@ def test_auto_filename_preserves_stem_across_formats():
     html = _auto_output_filename(names, "7d", (4, 1), extension="html")
     assert png.endswith(".png")
     assert html == png.removesuffix(".png") + ".html"
+
+
+@pytest.mark.parametrize(
+    ("docker", "ssh", "message"),
+    [
+        (True, True, "Docker container"),
+        (False, True, "remote machine"),
+        (False, False, None),
+    ],
+)
+def test_clipboard_location_warning(docker, ssh, message, small_png, tmp_path, capsys):
+    with (
+        patch("termseries.render.output._copy_to_clipboard") as copy,
+        patch("termseries.render.output._is_docker", return_value=docker),
+        patch("termseries.render.output._is_ssh_session", return_value=ssh),
+    ):
+        _output_png(
+            small_png, ["A"], (4, 1), "7d", copy=True, output=str(tmp_path / "a.png")
+        )
+    copy.assert_called_once_with(small_png)
+    out = capsys.readouterr().out
+    assert "copied to clipboard" in out
+    if message:
+        assert message in out
+    else:
+        assert "may not reach" not in out

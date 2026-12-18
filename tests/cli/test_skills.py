@@ -186,3 +186,37 @@ def test_bad_options_are_usage_errors(home, options):
     result = runner.invoke(app, ["skills", "install", *options])
     assert result.exit_code == 2
     assert not list(home.iterdir())
+
+
+def test_human_skill_reports_and_local_changes(home):
+    listing = runner.invoke(app, ["skills", "list"])
+    assert listing.exit_code == 0 and "not detected" in listing.stdout
+    shown = runner.invoke(app, ["skills", "show"])
+    assert shown.stdout == skills.bundle()["SKILL.md"].decode("utf-8")
+    args = ["skills", "install", "--agent", "codex"]
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0 and "installed" in result.stdout
+    path = home / ".agents/skills/termseries/SKILL.md"
+    path.write_text("custom", encoding="utf-8")
+    result = runner.invoke(app, ["skills", "remove", "--agent", "codex"])
+    assert result.exit_code == 1
+    assert "Local changes: SKILL.md" in result.stdout
+    assert "No files changed." in result.stdout
+    assert "--force" in result.stderr
+    assert path.read_text(encoding="utf-8") == "custom"
+
+
+@pytest.mark.parametrize("as_json", [True, False])
+def test_skill_write_error(monkeypatch, as_json):
+    def denied(*args):
+        raise PermissionError("write denied")
+
+    monkeypatch.setattr(skills, "apply", denied)
+    args = ["skills", "install", "--agent", "codex"]
+    result = runner.invoke(app, args + (["--json"] if as_json else []))
+    assert result.exit_code == 1
+    if as_json:
+        payload = json.loads(result.stdout)
+        assert payload["status"] == "error" and payload["message"] == "write denied"
+    else:
+        assert "Error: write denied" in result.stderr

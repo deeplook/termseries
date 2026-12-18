@@ -51,3 +51,13 @@ def test_capabilities_distinguish_splits_and_floating_windows():
     payload = report("--no-config", "capabilities")
     assert set(payload["panes"]) == {"rex", "herdr", "iterm2"}
     assert payload["floating_panes"] == ["rex"]
+
+
+def test_human_capabilities_without_plotly():
+    with patch("termseries.cli.reports.find_spec", return_value=None):
+        result = runner.invoke(app, ["--no-config", "capabilities"])
+    assert result.exit_code == 0, result.output
+    assert "Sources: yahoo" in result.stdout
+    assert "Modes: absolute, indexed" in result.stdout
+    assert "matplotlib (png): available" in result.stdout
+    assert "plotly (html): not installed" in result.stdout
