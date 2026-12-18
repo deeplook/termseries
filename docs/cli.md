@@ -62,6 +62,12 @@ support in the installed version. They do not probe the current terminal.
 | `--protocol` | PNG inline protocol: `auto`, `kitty`, `iterm2`, or `sixel` |
 | `--version` | Print the installed version and exit |
 
+Home Assistant charts also accept `hass --statistics hour|day|week|month`, which
+plots long-term statistics for periods older than the recorder's raw history,
+and `--statistics-type mean|min|max|state|sum` (default `mean`) for the value of
+each bucket. Both need `pip install 'termseries[hass]'`; see
+[long-term statistics](sources/hass.md#older-data-long-term-statistics).
+
 Yahoo intraday charts also accept `yahoo --extended-hours` and
 `yahoo --time-axis trading`; see [extended hours and trading time](sources/yahoo.md#extended-hours).
 US-market CSV files accept `csv --time-axis trading --market us`; see

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import sys
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -13,8 +15,10 @@ from termseries.sources.hass import (
     _detect_unit,
     _fetch_hass_entity,
     _hass_request,
+    _hass_websocket,
     expand_entities,
     fetch_hass_series,
+    fetch_hass_statistics,
     hass_series_units,
 )
 
@@ -598,3 +602,159 @@ class TestSeriesUnits:
                 "Same": "W",
                 "Same (sensor.b)": "V",
             }
+
+
+class FakeSocket:
+    """A websocket that answers like Home Assistant, recording what it is sent."""
+
+    def __init__(self, replies: list[dict[str, Any]]) -> None:
+        self.replies = [json.dumps(reply) for reply in replies]
+        self.sent: list[dict[str, Any]] = []
+
+    def __enter__(self) -> FakeSocket:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+    def recv(self, timeout: float | None = None) -> str:
+        return self.replies.pop(0)
+
+    def send(self, message: str) -> None:
+        self.sent.append(json.loads(message))
+
+
+AUTH = [{"type": "auth_required"}, {"type": "auth_ok"}]
+
+
+class TestHassWebsocket:
+    @pytest.fixture(autouse=True)
+    def credentials(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        pytest.importorskip("websockets")
+        monkeypatch.setenv("HASS_SERVER", "http://ha.local:8123/")
+        monkeypatch.setenv("HASS_TOKEN", "tok")
+
+    def run(self, socket: FakeSocket, command: dict[str, Any] | None = None) -> Any:
+        urls: list[str] = []
+
+        def connect(url: str, **kwargs: Any) -> FakeSocket:
+            urls.append(url)
+            self.options = kwargs
+            return socket
+
+        with patch("websockets.sync.client.connect", connect):
+            result = _hass_websocket(command or {"type": "ping"})
+        self.url = urls[0]
+        return result
+
+    def test_authenticates_then_returns_the_result_of_the_command(self) -> None:
+        socket = FakeSocket(
+            [*AUTH, {"id": 5, "type": "event"}, {"id": 1, "success": True, "result": 7}]
+        )
+        assert self.run(socket) == 7
+        assert self.url == "ws://ha.local:8123/api/websocket"
+        assert socket.sent == [
+            {"type": "auth", "access_token": "tok"},
+            {"id": 1, "type": "ping"},
+        ]
+
+    def test_long_statistics_replies_fit_in_one_message(self) -> None:
+        # Six sensors with six months of hourly values are several megabytes.
+        self.run(FakeSocket([*AUTH, {"id": 1, "success": True, "result": None}]))
+        assert self.options["max_size"] >= 64 * 2**20
+
+    def test_https_servers_use_secure_websockets(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("HASS_SERVER", "https://ha.example.org")
+        self.run(FakeSocket([*AUTH, {"id": 1, "success": True, "result": None}]))
+        assert self.url == "wss://ha.example.org/api/websocket"
+
+    def test_a_refused_token_is_reported(self) -> None:
+        socket = FakeSocket([{"type": "auth_required"}, {"type": "auth_invalid"}])
+        with pytest.raises(RuntimeError, match="refused the access token"):
+            self.run(socket)
+
+    def test_a_failed_command_is_reported(self) -> None:
+        reply = {"id": 1, "success": False, "error": {"message": "bad period"}}
+        with pytest.raises(RuntimeError, match="rejected ping: bad period"):
+            self.run(FakeSocket([*AUTH, reply]))
+
+    def test_connection_errors_are_reported(self) -> None:
+        with (
+            patch("websockets.sync.client.connect", side_effect=OSError("refused")),
+            pytest.raises(RuntimeError, match="Failed to read from Home Assistant"),
+        ):
+            _hass_websocket({"type": "ping"})
+
+    def test_missing_credentials_are_reported(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("HASS_TOKEN")
+        with pytest.raises(RuntimeError, match="must be set"):
+            _hass_websocket({"type": "ping"})
+
+    def test_a_missing_websockets_package_says_how_to_install_it(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setitem(sys.modules, "websockets.sync.client", None)
+        with pytest.raises(RuntimeError, match=r"termseries\[hass\]"):
+            _hass_websocket({"type": "ping"})
+
+
+def _bucket(day: datetime, **values: float | None) -> dict[str, Any]:
+    return {"start": int(day.timestamp() * 1000), "end": 0, **values}
+
+
+class TestFetchStatistics:
+    NOW = datetime.now(tz=timezone.utc).replace(minute=0, second=0, microsecond=0)
+
+    def fetch(self, result: dict[str, Any], **options: Any) -> tuple[Any, Any]:
+        with (
+            patch(
+                "termseries.sources.hass._hass_websocket", return_value=result
+            ) as websocket,
+            patch(
+                "termseries.sources.hass._hass_request",
+                return_value={"attributes": {"friendly_name": "Temp"}},
+            ),
+        ):
+            series = fetch_hass_statistics(["sensor.t"], "30d", **options)
+        return series, websocket.call_args.args[0]
+
+    def test_buckets_become_labelled_points(self) -> None:
+        rows = [_bucket(self.NOW - timedelta(days=d), mean=20.0 + d) for d in (3, 2, 1)]
+        series, command = self.fetch({"sensor.t": rows}, resolution="day")
+        assert list(series) == ["Temp"]
+        assert [value for _, value in series["Temp"]] == [23.0, 22.0, 21.0]
+        assert series["Temp"][0][0] == self.NOW - timedelta(days=3)
+        assert command["type"] == "recorder/statistics_during_period"
+        assert command["statistic_ids"] == ["sensor.t"]
+        assert (command["period"], command["types"]) == ("day", ["mean"])
+
+    def test_the_chosen_kind_is_requested_and_read(self) -> None:
+        rows = [_bucket(self.NOW - timedelta(days=1), state=5.0, mean=None)]
+        series, command = self.fetch({"sensor.t": rows}, kind="state")
+        assert command["types"] == ["state"]
+        assert [value for _, value in series["Temp"]] == [5.0]
+
+    def test_buckets_without_the_kind_are_skipped(self) -> None:
+        rows = [
+            _bucket(self.NOW - timedelta(days=2), mean=None),
+            _bucket(self.NOW - timedelta(days=1), mean=4.0),
+        ]
+        series, _ = self.fetch({"sensor.t": rows})
+        assert [value for _, value in series["Temp"]] == [4.0]
+
+    def test_buckets_before_the_period_are_dropped(self) -> None:
+        rows = [
+            _bucket(self.NOW - timedelta(days=45), mean=1.0),
+            _bucket(self.NOW - timedelta(days=1), mean=2.0),
+        ]
+        series, _ = self.fetch({"sensor.t": rows})
+        assert [value for _, value in series["Temp"]] == [2.0]
+
+    @pytest.mark.parametrize("result", [{}, {"sensor.t": []}])
+    def test_no_statistics_explains_what_has_them(self, result: dict[str, Any]) -> None:
+        with pytest.raises(RuntimeError, match="state class"):
+            self.fetch(result)

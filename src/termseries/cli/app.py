@@ -57,6 +57,8 @@ app.command(
         _example("yahoo", "TSLA --interval 1d --last max"),
         _example("yahoo", "AAPL --extended-hours --last 2d --interval 5m"),
         _example("yahoo", "AAPL --time-axis trading --last 5d --interval 15m"),
+        _example("yahoo", "--last 1y TSLA AAPL", options="--legend-loc upper-left"),
+        _example("yahoo", "--last 1y BTC-USD ETH-USD", options="--right ETH-USD"),
     )
 )(yahoo)
 app.command(
@@ -83,6 +85,10 @@ app.command(
         _example("hass", "sensor.temperature"),
         _example("hass", "sensor.temperature sensor.humidity --last 30d"),
         _example("hass", "sensor.power --unit W", options="--mode absolute"),
+        _example("hass", "sensor.temperature --last 6mo --statistics day"),
+        _example(
+            "hass", "sensor.temp --last 90d --statistics day --statistics-type max"
+        ),
     )
 )(hass)
 app.command(

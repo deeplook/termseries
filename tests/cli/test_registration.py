@@ -58,10 +58,10 @@ def test_command_help(command: str) -> None:
     ("command", "count"),
     [
         ("", 7),
-        ("yahoo", 6),
+        ("yahoo", 8),
         ("polymarket", 3),
         ("csv", 6),
-        ("hass", 3),
+        ("hass", 5),
         ("obsidian", 3),
         ("info", 1),
         ("demo", 1),
@@ -89,7 +89,7 @@ def test_copyable_examples(command: str, count: int) -> None:
         assert len(commands) == count
         for line in commands:
             assert re.fullmatch(
-                r"termseries (?:--(?:mode|pane) \w+ |--no-config )?"
+                r"termseries (?:--(?:mode|pane|legend-loc|right) [\w-]+ |--no-config )?"
                 r"[a-z]+(?: [\w.,:/~°-]+)*",
                 line,
             )

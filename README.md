@@ -150,7 +150,10 @@ repository itself, start with [AGENTS.md](AGENTS.md).
   [trading-time axis](docs/sources/yahoo.md#trading-time-axis-one-shot-intraday-charts) that skips closed hours.
   For [US-market CSV files](docs/sources/csv.md#trading-time-for-us-market-series), use `csv --time-axis trading --market us`.
 - [Two y-axes](docs/modes.md#two-y-axes) with separate legends for series in different units.
-  Place `--right SERIES` and `--right-unit UNIT` before the source command.
+  Place `--right SERIES` and `--right-unit UNIT` before the source command. Home Assistant series in two
+  units get an axis each automatically, and `--legend-loc` and `--right-legend-loc` fix where each legend goes.
+- [Long-term Home Assistant statistics](docs/sources/hass.md#older-data-long-term-statistics) with
+  `hass --statistics day`, for months of history beyond the recorder's raw states.
 - Inline terminal graphics, PNG files and a Textual UI with reload controls.
 - Optional interactive HTML, embeddable fragments and direct Python rendering.
 

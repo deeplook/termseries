@@ -400,3 +400,55 @@ class TestHassAxesByUnit:
         result, captured = self.invoke("--right-legend-loc", "lower-left")
         assert result.exit_code == 0, result.output
         assert captured["right_legend_loc"] == "lower-left"
+
+
+class TestHassStatistics:
+    def invoke(self, *options: str) -> tuple[Result, Mock, Mock]:
+        statistics = Mock(return_value=_FAKE_DATA)
+        history = Mock(return_value=_FAKE_DATA)
+        with (
+            patch("termseries.cli.fetch_hass_statistics", statistics),
+            patch("termseries.cli.fetch_hass_series", history),
+            patch("termseries.cli._detect_unit", return_value="°C"),
+            patch("termseries.cli.hass_series_units", return_value={}),
+            patch("termseries.cli._render_png", return_value=_FAKE_PNG),
+            patch("termseries.cli._output_png"),
+        ):
+            result = runner.invoke(
+                app, ["--no-config", "hass", "sensor.t", "--last", "6mo", *options]
+            )
+        return result, statistics, history
+
+    def test_statistics_replace_the_recorded_states(self) -> None:
+        result, statistics, history = self.invoke("--statistics", "day")
+        assert result.exit_code == 0, result.output
+        history.assert_not_called()
+        statistics.assert_called_once_with(
+            ["sensor.t"], "6mo", tz="UTC", resolution="day", kind="mean"
+        )
+        assert "day mean statistics" in _plain(result.output)
+
+    def test_a_statistics_type_is_passed_on(self) -> None:
+        result, statistics, _ = self.invoke(
+            "--statistics", "hour", "--statistics-type", "max"
+        )
+        assert result.exit_code == 0, result.output
+        assert statistics.call_args.kwargs["kind"] == "max"
+        assert statistics.call_args.kwargs["resolution"] == "hour"
+
+    def test_without_the_option_the_recorded_states_are_used(self) -> None:
+        result, statistics, history = self.invoke()
+        assert result.exit_code == 0, result.output
+        statistics.assert_not_called()
+        history.assert_called_once()
+
+    def test_a_statistics_type_needs_statistics(self) -> None:
+        result, statistics, history = self.invoke("--statistics-type", "max")
+        assert result.exit_code != 0
+        assert "--statistics-type requires --statistics" in _plain(result.output)
+        statistics.assert_not_called()
+        history.assert_not_called()
+
+    def test_unknown_periods_are_rejected(self) -> None:
+        result, *_ = self.invoke("--statistics", "decade")
+        assert result.exit_code != 0

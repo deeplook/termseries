@@ -9,6 +9,7 @@ REST API.  Connection is configured through environment variables:
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from collections.abc import Collection
@@ -26,20 +27,25 @@ from termseries.types import TimeSeries
 # ---------------------------------------------------------------------------
 
 
-def _hass_request(path: str) -> Any:
-    """Send an authenticated GET to the Home Assistant REST API.
-
-    Returns the parsed JSON body.  Raises ``RuntimeError`` on missing env
-    vars, connection errors, or non-200 responses.
-    """
+def _credentials() -> tuple[str, str]:
+    """The server URL, without a trailing slash, and the access token."""
     base_url = os.environ.get("HASS_SERVER")
     token = os.environ.get("HASS_TOKEN")
     if not base_url or not token:
         raise RuntimeError(
             "HASS_SERVER and HASS_TOKEN environment variables must be set."
         )
+    return base_url.rstrip("/"), token
 
-    url = f"{base_url.rstrip('/')}{path}"
+
+def _hass_request(path: str) -> Any:
+    """Send an authenticated GET to the Home Assistant REST API.
+
+    Returns the parsed JSON body.  Raises ``RuntimeError`` on missing env
+    vars, connection errors, or non-200 responses.
+    """
+    base_url, token = _credentials()
+    url = f"{base_url}{path}"
 
     try:
         resp = requests.get(
@@ -128,6 +134,15 @@ def expand_entities(entity_ids: list[str]) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
+def _window_start(period: str, now: datetime, tz: tzinfo | None) -> datetime:
+    """The start of the *period* that ends at *now*."""
+    delta = parse_period(period, tz=tz)
+    if delta is None:
+        # "max" — request a very large window (10 years)
+        return datetime(2015, 1, 1, tzinfo=timezone.utc)
+    return now - delta
+
+
 def _fetch_hass_entity(
     entity_id: str,
     period: str,
@@ -146,12 +161,7 @@ def _fetch_hass_entity(
     already discarded data the trim needs.
     """
     now = reference if reference is not None else datetime.now(tz=timezone.utc)
-    delta = parse_period(period, tz=tz)
-    if delta is None:  # noqa: SIM108 -- if/else reads clearer with this comment
-        # "max" — request a very large window (10 years)
-        start = datetime(2015, 1, 1, tzinfo=timezone.utc)
-    else:
-        start = now - delta
+    start = _window_start(period, now, tz)
 
     start_iso = start.strftime("%Y-%m-%dT%H:%M:%SZ")
     end_iso = now.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -270,3 +280,112 @@ def fetch_hass_series(
         result[_series_label(eid, state_data, result)] = series
 
     return result
+
+
+# ---------------------------------------------------------------------------
+# Long-term statistics
+# ---------------------------------------------------------------------------
+#
+# The history API only knows the recorder's raw states, which Home Assistant
+# purges after ``purge_keep_days`` (10 by default). Hourly statistics of sensors
+# with a state class are kept for good, but only the websocket API serves them.
+
+STATISTIC_PERIODS = ("hour", "day", "week", "month")
+_MAX_MESSAGE = 256 * 2**20  # bytes
+STATISTIC_TYPES = ("mean", "min", "max", "state", "sum")
+
+
+def _hass_websocket(command: dict[str, Any]) -> Any:
+    """Send *command* over the Home Assistant websocket API; return its result.
+
+    Raises ``RuntimeError`` when ``websockets`` is missing, the server cannot
+    be reached, the token is refused or the command fails.
+    """
+    base_url, token = _credentials()
+    try:
+        from websockets.exceptions import WebSocketException
+        from websockets.sync.client import connect
+    except ImportError as exc:
+        raise RuntimeError(
+            "Statistics need the websockets package: pip install 'termseries[hass]'."
+        ) from exc
+
+    scheme, _, rest = base_url.partition("://")
+    url = f"{'wss' if scheme == 'https' else 'ws'}://{rest}/api/websocket"
+    try:
+        # Months of hourly statistics for several sensors exceed the default
+        # limit of 1 MiB per message.
+        with connect(url, open_timeout=15, max_size=_MAX_MESSAGE) as websocket:
+            websocket.recv(timeout=15)  # auth_required
+            websocket.send(json.dumps({"type": "auth", "access_token": token}))
+            if json.loads(websocket.recv(timeout=15)).get("type") != "auth_ok":
+                raise RuntimeError("Home Assistant refused the access token.")
+            websocket.send(json.dumps({"id": 1, **command}))
+            while True:
+                reply = json.loads(websocket.recv(timeout=60))
+                if reply.get("id") == 1:
+                    break
+    except (OSError, WebSocketException) as exc:
+        raise RuntimeError(
+            f"Failed to read from Home Assistant at {url}: {exc}"
+        ) from exc
+    if not reply.get("success"):
+        error = reply.get("error") or {}
+        raise RuntimeError(
+            f"Home Assistant rejected {command['type']}: "
+            f"{error.get('message', 'unknown error')}"
+        )
+    return reply["result"]
+
+
+def fetch_hass_statistics(
+    entity_ids: list[str],
+    period: str,
+    *,
+    tz: str = "UTC",
+    resolution: str = "hour",
+    kind: str = "mean",
+) -> dict[str, TimeSeries]:
+    """Fetch long-term statistics and return them like :func:`fetch_hass_series`.
+
+    One point per *resolution* bucket (hour, day, week or month), holding the
+    bucket's *kind*: mean, min, max, state or sum. Series carry the same labels
+    as the raw history. Only sensors with a state class have statistics.
+    """
+    resolved = expand_entities(entity_ids)
+    resolved_tz = resolve_tz(tz)
+    now = datetime.now(tz=timezone.utc)
+    start = _window_start(period, now, resolved_tz)
+    result = _hass_websocket(
+        {
+            "type": "recorder/statistics_during_period",
+            "start_time": start.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "end_time": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "statistic_ids": resolved,
+            "period": resolution,
+            "types": [kind],
+        }
+    )
+    series: dict[str, TimeSeries] = {}
+    for eid in resolved:
+        points = [
+            (datetime.fromtimestamp(row["start"] / 1000, tz=timezone.utc), row[kind])
+            for row in result.get(eid) or []
+            if row.get(kind) is not None
+        ]
+        points = filter_period(
+            [(dt, float(value)) for dt, value in points if dt >= start],
+            period,
+            reference=now,
+            tz=resolved_tz,
+        )
+        if not points:
+            raise RuntimeError(
+                f"No {resolution} {kind} statistics for entity {eid} in period "
+                f"{period}. Only sensors with a state class have statistics: "
+                "measurements such as temperatures have mean, min and max; "
+                "totals and counters have state and sum."
+            )
+        state_data = _hass_request(f"/api/states/{eid}")
+        series[_series_label(eid, state_data, series)] = points
+    return series

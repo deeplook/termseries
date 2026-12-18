@@ -42,6 +42,9 @@ from termseries.sources.csv import fetch_csv_series as fetch_csv_series
 from termseries.sources.hass import _detect_unit as _detect_unit
 from termseries.sources.hass import expand_entities as expand_entities
 from termseries.sources.hass import fetch_hass_series as fetch_hass_series
+from termseries.sources.hass import (
+    fetch_hass_statistics as fetch_hass_statistics,
+)
 from termseries.sources.hass import hass_series_units as hass_series_units
 from termseries.sources.obsidian import fetch_obsidian_series as fetch_obsidian_series
 from termseries.sources.polymarket import PolymarketInterval as PolymarketInterval

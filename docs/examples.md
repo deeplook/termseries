@@ -40,6 +40,14 @@ termseries --mode seasonal --cycle 1w yahoo TSLA --last 6mo
 # Custom title, no legend
 termseries --title "TSLA vs AAPL" --no-legend yahoo TSLA AAPL --last 1y
 
+# Fix the legend in a corner of the plot, or put it under the plot
+termseries --legend-loc upper-left yahoo TSLA AAPL --last 1y
+termseries --legend-loc below yahoo TSLA AAPL MSFT NVDA --last 1y
+
+# Two y-axes, each with its own legend, placed by you
+termseries --right ETH-USD --right-legend-loc lower-right --legend-loc upper-left \
+  yahoo --last 1y BTC-USD ETH-USD
+
 # Show gaps in data (break lines where data is missing)
 termseries --gaps show hass sensor.living_room_temperature --last 7d
 
@@ -74,6 +82,16 @@ termseries hass sensor.living_room_temperature --last 30d --unit '°C'
 
 # Glob pattern: plot every matching entity in one call
 termseries hass "sensor.*battery_level" --last 7d
+
+# Two units (here °C and %) get a y-axis each, without --right
+termseries hass sensor.terrace_temperature sensor.terrace_humidity --last 3d
+
+# Months of history: long-term statistics outlive the recorder's raw states
+pip install 'termseries[hass]'
+termseries hass "sensor.*_temperature" --last 6mo --statistics day
+
+# Each day's highest value instead of its mean
+termseries hass sensor.terrace_temperature --last 90d --statistics day --statistics-type max
 
 # Interactive TUI with HASS data
 termseries -i hass sensor.power_consumption

@@ -49,6 +49,23 @@ class Market(str, Enum):
     us = "us"
 
 
+class StatisticsPeriod(str, Enum):
+    """How coarse Home Assistant's long-term statistics are drawn."""
+
+    hour = "hour"
+    day = "day"
+    week = "week"
+    month = "month"
+
+
+class StatisticType(str, Enum):
+    mean = "mean"
+    min = "min"
+    max = "max"
+    state = "state"
+    sum = "sum"
+
+
 class Axes(str, Enum):
     """Whether series in two units may share a chart on two y-axes."""
 
