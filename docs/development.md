@@ -24,7 +24,7 @@ Use GNU Make and a POSIX shell, or inspect the underlying commands with
 | `make check` | Ruff lint, formatting in check mode and mypy. No source edits. |
 | `make test-fast` | Offline CLI, CSV, period, window, gap and transformation tests. |
 | `make smoke` | Launches the module in temporary directories, checks a nonblank 800 × 400 PNG and a standalone HTML chart with both sensor series. |
-| `make test-full` | Regular pytest suite with the coverage threshold, including smoke and available browser tests. Docker is excluded. |
+| `make test-full` | Regular pytest suite with a 90% combined statement and branch coverage threshold, including smoke and available browser tests. Docker is excluded. |
 | `make test-agents` | Checks JSON reports, automation flags, skill resources and executable examples. |
 | `make test-browser` | Chromium viewer interactions with local data. Check the skip summary if Chromium is unavailable. |
 | `make test-docker` | Docker Compose build, help and a live Yahoo chart. Requires Docker and network access. |
