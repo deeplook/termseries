@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from io import BytesIO
 from typing import Any
 from unittest.mock import patch
@@ -64,6 +65,15 @@ async def _wait_for_screen_count(pilot: Any, count: int, tries: int = 100) -> No
         f"screen_stack never reached {count} screens after {tries} tries: "
         f"{pilot.app.screen_stack!r}"
     )
+
+
+async def _wait_until(condition: Callable[[], bool], tries: int = 300) -> None:
+    """Poll for the result of a background fetch instead of guessing its time."""
+    for _ in range(tries):
+        if condition():
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("The condition never became true.")
 
 
 async def _wait_for_focus(pilot: Any, widget_id: str, tries: int = 100) -> None:

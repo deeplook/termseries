@@ -18,7 +18,7 @@ _HELP_TEXT = """\
 
 [bold cyan]Chart[/bold cyan]
   [bold]Ctrl + y[/bold]        Copy current plot to clipboard
-  [bold]Ctrl + r[/bold]        Toggle auto-reload
+  [bold]Ctrl + r[/bold]        Toggle auto-reload or watch
 
 [bold cyan]Help & Quit[/bold cyan]
   [bold]?  Ctrl + h[/bold]     Show this help screen

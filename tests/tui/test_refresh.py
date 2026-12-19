@@ -12,6 +12,7 @@ from tests.tui.support import (
     _SMALL_PNG,
     _fake_fetch,
     _make_app,
+    _wait_until,
 )
 
 
@@ -226,7 +227,7 @@ async def test_redraw_reuses_applied_inputs_and_reload_fetches_fresh():
             assert fetch.call_count == count
             assert list(pilot.app._last_data) == ["TSLA"]
             pilot.app._reload_tick()
-            assert fetch.call_count == count + 1
+            await _wait_until(lambda: fetch.call_count == count + 1)
             fetch.assert_called_with(["TSLA"], "7d")
 
 

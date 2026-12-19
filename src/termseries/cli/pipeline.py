@@ -44,6 +44,7 @@ def _run_source(
     trading_sessions: dict[str, list[tuple[datetime, datetime]]] | None = None,
     clock_fn: Callable[[dict[str, TimeSeries]], Any] | None = None,
     series_units_fn: Callable[[], dict[str, str]] | None = None,
+    statistics: bool = False,
 ) -> None:
     """Run the shared fetch -> gaps -> render -> output pipeline for a source.
 
@@ -104,6 +105,12 @@ def _run_source(
             interactive_kwargs["title"] = opts.title
         if opts.chart.legend_loc != "auto":
             interactive_kwargs["legend_loc"] = opts.chart.legend_loc
+        if opts.watch:
+            interactive_kwargs.update(
+                _watch_settings(
+                    ctx.info_name or "source", opts.reload_seconds, statistics
+                )
+            )
         _run_interactive(
             items,
             period_choices=TUI_PERIOD_CHOICES,
@@ -175,6 +182,18 @@ def _run_source(
             raise
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(1) from None
+
+
+def _watch_settings(source: str, interval: int, statistics: bool) -> dict[str, Any]:
+    """How the TUI keeps *source* current, or why it does not."""
+    from termseries.tui.watch import watch_policy
+
+    policy = watch_policy(source, interval=interval, statistics=statistics)
+    if policy is None:
+        # Shown in the app: the TUI would cover a message on stderr at once.
+        notice = f"--watch does not follow {source}. Ctrl+R reloads on a timer."
+        return {"watch_notice": notice}
+    return {"watch": policy}
 
 
 def _split_axes_by_unit(

@@ -149,6 +149,8 @@ def preview(opts: CliConfig, source: str, items: list[str], period: str) -> None
         else:
             placement.update(split=opts.pane.split, size=opts.pane.percent)
         extra["pane"] = placement
+    if opts.watch:
+        extra["watch"] = True
     emit_json(
         status="dry-run",
         source=source,

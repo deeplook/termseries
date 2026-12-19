@@ -59,6 +59,7 @@ support in the installed version. They do not probe the current terminal.
 | `-c` / `--copy` | Copy plot to system clipboard |
 | `-i` / `--interactive` | Launch Textual TUI |
 | `--reload DURATION` | Auto-reload for `-i` or Plotly `--serve`: integer seconds or an integer with `s`, `m`, `h`, `d`; `0` disables it; Yahoo and Polymarket need at least `30s`. Browser maximum `2147483s` |
+| `--watch` | Keep the `-i` chart current in the way that suits the source: polling, or redrawing a CSV when it changes. See [Keep the chart current](tui.md#keep-the-chart-current) |
 | `--protocol` | PNG inline protocol: `auto`, `kitty`, `iterm2`, or `sixel` |
 | `--version` | Print the installed version and exit |
 

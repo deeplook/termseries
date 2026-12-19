@@ -84,6 +84,7 @@ class CliConfig:
     copy: bool
     interactive: bool
     reload_seconds: int
+    watch: bool = False
     tz: str
     line_style: LineStyle
     gaps: str

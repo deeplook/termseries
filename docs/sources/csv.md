@@ -54,6 +54,12 @@ termseries csv sensors.csv:temp --last auto --resample 1m --aggregate mean --uni
 `--last 1m` means the last minute; use `--last 1mo` for the last month.
 
 
+## Follow a growing file
+
+`termseries -i --watch csv readings.csv` redraws the chart whenever the file
+changes, for example while another process appends rows. See
+[Keep the chart current](../tui.md#keep-the-chart-current).
+
 ## Trading time for US-market series
 
 `--time-axis trading --market us` removes the hours when the US market is

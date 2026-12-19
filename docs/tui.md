@@ -33,12 +33,42 @@ Yahoo and Polymarket need at least `30s`.
 Fractions, compound durations, spaces, and calendar units are not accepted. The seasonal cycle is set at launch with `--cycle`,
 not changed through a cycle dropdown.
 
+## Keep the chart current
+
+Add `--watch` to follow a source without choosing an interval:
+
+```sh
+termseries -i --watch yahoo BTC-USD --last 1d
+termseries -i --watch --reload 2m polymarket MARKET
+termseries -i --watch hass sensor.power_consumption --last 1d
+termseries -i --watch csv readings.csv
+```
+
+| Source | With `--watch` |
+| --- | --- |
+| Yahoo, Polymarket | Fetches every 60 seconds |
+| Home Assistant | Fetches as often as the busiest sensor changes, between every 10 seconds and every 5 minutes. With `--statistics`, every 5 minutes |
+| CSV | Checks the files twice a second and redraws only after a change |
+| Obsidian | Not followed; the TUI starts with a notice |
+
+`--reload` sets another interval, except for CSV. It also reloads any source on
+a plain timer without `--watch`. The menu row shows the state and the time of the
+last update.
+
+- A date range that ended in the past cannot grow, so it is not fetched again.
+- Fetches run in the background. Only the applied inputs are fetched, and an
+  update waits while a dialog is open.
+- A failed update keeps the last chart. The wait doubles after each failure, up
+  to 10 minutes, or the chosen interval if that is longer.
+- A half-written last line in a CSV is given 2 seconds to complete. Rows arriving
+  quickly share one redraw per second.
+
 | Key | Action |
 | --- | --- |
 | `?` or `Ctrl+H` | Help |
 | `Left` / `Right` | Move between controls |
 | `Ctrl+Y` | Copy current PNG to the clipboard |
-| `Ctrl+R` | Toggle auto-reload |
+| `Ctrl+R` | Toggle auto-reload, or pause and resume `--watch` |
 | `Esc` or `Ctrl+D` | Quit |
 
 The clipboard can be limited by SSH/container boundaries. Browser charts provide
