@@ -91,6 +91,40 @@ with captured stdout. If delivery fails, keep the file and explain why.
 If origin verification fails before rendering, offer a command to run
 in the user's terminal. Only link a fallback PNG after verifying it exists. Never substitute another pane ID.
 
+### Interactive charts in a pane
+
+When `html_panes.terminal-browser.available` is true in the capabilities, an
+HTML chart can open beside the conversation. Use it when the user wants to
+explore a chart. Keep PNG as the default otherwise. Never install
+terminal-browser yourself: its first start adds files to the configuration
+of coding agents and editors.
+
+```sh
+termseries --backend plotly --controls --output pane csv sensors.csv --last max
+```
+
+Open a saved chart with `termseries show chart.html`.
+`--controls` adds the mode and series controls. With `--serve` in place of
+`--controls` the page can also refetch data, but the command keeps running, so
+start it in the background. A later chart replaces the one in the pane.
+`--new-pane` keeps both. `--floating` is not supported.
+
+Operate the page you opened with `terminal-browser action`:
+
+```bash
+terminal-browser action -- snapshot -i
+terminal-browser action -- select "#mode" drawdown
+terminal-browser action -- eval "document.getElementById('chart').data.map(t => [t.name, t.y.at(-1)])"
+terminal-browser action done
+```
+
+The plot is a drawing, so a snapshot shows the controls but not the values.
+Read those with `eval` as above. Finish with `action done`, which clears the
+notice that an agent is using the page. If several browsers are open, pick one
+from `terminal-browser ls` with `--browser`.
+
+### Order of preference
+
 1. Embed the PNG in the reply using the client's supported image syntax.
    Use the actual artifact URI or workspace path the client can resolve.
 2. In a supported terminal, try the chart pane above when chat cannot embed images.

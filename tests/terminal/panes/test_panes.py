@@ -116,7 +116,7 @@ def test_show_sends_original_bytes():
         ["--output", "pane", "--split", "sideways"],
         ["--output", "pane", "--pane", "unknown"],
         ["--output", "pane", "--interactive"],
-        ["--output", "pane", "--backend", "plotly"],
+        ["--output", "pane", "--backend", "plotly", "--floating"],
         ["--output", "pane", "--protocol", "kitty"],
     ],
 )

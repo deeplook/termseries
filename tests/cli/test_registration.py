@@ -69,7 +69,7 @@ def test_command_help(command: str) -> None:
         ("capabilities", 1),
         ("skills", 2),
         ("pane", 1),
-        ("show", 2),
+        ("show", 3),
     ],
 )
 def test_copyable_examples(command: str, count: int) -> None:

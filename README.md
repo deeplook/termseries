@@ -82,6 +82,7 @@ To keep the chart beside your shell or coding agent, use a
 ```sh
 termseries --output pane --mode indexed yahoo --last 6mo AAPL MSFT TSLA
 termseries --new-pane --split right show chart.png
+termseries --backend plotly --controls --output pane yahoo AAPL  # needs terminal-browser
 ```
 
 In Rex, [float charts](docs/output.md#floating-charts-in-rex) without

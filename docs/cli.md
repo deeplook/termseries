@@ -40,7 +40,7 @@ support in the installed version. They do not probe the current terminal.
 | `--floating` | [Float a chart in Rex](output.md#floating-charts-in-rex). Implies pane output and defaults to fit |
 | `--new-pane` / `--reuse-pane` | Open another window or reuse the original split or latest floating chart |
 | `--pane` | Select `auto`, `rex`, `herdr` or `iterm2` for `--output pane` or [`show chart.png`](output.md#reusable-chart-panes) |
-| `--output` | `auto`, `inline` or `pane` (PNG only), `-` (stdout), or a file path. Paths ending in `.csv` or `.json` receive [data](output.md#data-files) |
+| `--output` | `auto`, `inline` (PNG only), `pane`, `-` (stdout), or a file path. Paths ending in `.csv` or `.json` receive [data](output.md#data-files) |
 | `--format` | Write the data as `csv` or `json` instead of a chart, to stdout unless `--output` names a file (see [Data files](output.md#data-files)) |
 | `--mode` | Chart mode: absolute, indexed, log, drawdown, returns, relative, cumulative, delta, seasonal, ridge, aligned, rank |
 | `--baseline` | With `--mode indexed`, set 100 at `start` (default), `end` or the first finite observation on or after `YYYY-MM-DD` in `--tz`. See [Choosing a chart mode](choosing-a-mode.md). |

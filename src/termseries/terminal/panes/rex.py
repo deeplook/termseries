@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 
-from termseries.terminal.panes.process import query
+from termseries.terminal.panes.process import query, run
 
 _BUNDLED_CLI = (
     "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"
@@ -64,3 +64,24 @@ def split_command(
         "--",
         *viewer,
     ]
+
+
+def focused(block: str) -> str | None:
+    """The focused block of the window that contains *block*."""
+    view = query(
+        [executable(), "api", "call", "--autostart=false", "-s", block, "session.view"]
+    )
+    for window in view.get("windows", []):
+        layers = window.get("layers", [])
+        if any(
+            item.get("block_id") == block
+            for layer in layers
+            for item in layer.get("blocks", [])
+        ):
+            target = window.get("focused_block_id")
+            return target if isinstance(target, str) else None
+    return None
+
+
+def focus(block: str, target: str) -> None:
+    run([executable(), "focus", "--autostart=false", "-s", block, target])

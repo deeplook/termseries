@@ -10,6 +10,7 @@ import webbrowser
 from collections.abc import Callable
 from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
+from threading import Thread
 from typing import Any
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -160,8 +161,12 @@ def serve_viewer(
     source: str = "yahoo",
     view: Callable[[list[str], dict[str, Any]], dict[str, Any]] | None = None,
     refresh: Callable[[list[str]], str] | None = None,
+    opener: Callable[[str], object] | None = None,
 ) -> None:
-    """Serve until Ctrl-C at the requested bind address."""
+    """Serve until Ctrl-C at the requested bind address.
+
+    *opener* shows the URL somewhere other than in the default browser.
+    """
     with make_server(
         render, symbols, port=port, host=host, view=view, source=source, refresh=refresh
     ) as server:
@@ -170,7 +175,10 @@ def serve_viewer(
         if not quiet:
             print(f"Listening on {host}:{server.server_port}", flush=True)
             print(f"Termseries viewer: {url} (Ctrl-C to stop)", flush=True)
-        if open_browser:
+        if opener is not None:
+            # It may wait for the page, which needs the server to be running.
+            Thread(target=opener, args=(url,), daemon=True).start()
+        elif open_browser:
             webbrowser.open(url)
         with suppress(KeyboardInterrupt):
             server.serve_forever()

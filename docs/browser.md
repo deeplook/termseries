@@ -43,6 +43,7 @@ termseries --backend plotly --html-fragment --mode indexed --ratio 16:9 \
 `--output auto` creates an automatically named HTML file. `--output -` writes HTML
 to stdout, with progress messages on stderr. Explicit paths must end in `.html` or
 `.htm`. `--open` opens a saved file and cannot be combined with stdout output.
+`--output pane` shows the chart [in a terminal pane](output.md#interactive-charts-in-a-pane).
 
 Browser output does not support `--interactive` (the terminal UI), `--reload`,
 `--copy`, Matplotlib `--style` files, inline output, or terminal protocols. Use

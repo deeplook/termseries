@@ -103,6 +103,15 @@ def serve_source(
             selected, opts.size.ratio or (4, 1), display_period, settings
         )
 
+    options: dict[str, Any] = {}
+    if opts.output == "pane":
+        from termseries.terminal.panes import browser
+
+        # The start page only wraps the chart in a frame, which would hide the
+        # controls from an agent that works with the page.
+        options["opener"] = lambda url: browser.present(
+            url + "chart", opts.pane, opts.automation.quiet
+        )
     try:
         serve_viewer(
             render_live,
@@ -114,6 +123,7 @@ def serve_source(
             view=render_view,
             source=source,
             refresh=lambda inputs: render_live(inputs, refresh=True),
+            **options,
         )
     except OSError as exc:
         raise typer.BadParameter(

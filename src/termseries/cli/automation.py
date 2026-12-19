@@ -175,6 +175,8 @@ def write_metadata(
     period: str,
     pixels: tuple[int, int] | None,
     warnings: list[str],
+    *,
+    page: str | None = None,
 ) -> None:
     path = opts.automation.metadata
     if path is None:
@@ -197,6 +199,8 @@ def write_metadata(
         payload["baseline"] = opts.chart.baseline
     if opts.data_format is not None:
         payload["format"] = opts.data_format.value
+    if page is not None:
+        payload["html"] = page
     path.write_text(
         json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8"
     )
