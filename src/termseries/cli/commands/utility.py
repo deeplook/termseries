@@ -39,6 +39,11 @@ def capabilities(as_json: JsonOption = False) -> None:
         for name, details in backends.items():
             state = "available" if details["available"] else "not installed"
             typer.echo(f"{name} ({details['format']}): {state}")
+    html_panes = report["html_panes"]
+    if isinstance(html_panes, dict):
+        for name, details in html_panes.items():
+            state = "available" if details["available"] else "not installed"
+            typer.echo(f"{name} (html panes): {state}")
 
 
 def info(as_json: JsonOption = False) -> None:

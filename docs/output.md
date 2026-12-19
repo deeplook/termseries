@@ -7,7 +7,7 @@ Use `--output` to control where the rendered PNG goes:
 | Value | Behaviour |
 |---|---|
 | *(omitted)* or `auto` | Inline display if the terminal supports it; otherwise write an auto-named file |
-| `pane` | Display in a split and save a PNG only if display fails |
+| `pane` | Display in a split and save a PNG only if display fails. Plotly charts open in [terminal-browser](#interactive-charts-in-a-pane) |
 | `inline` | Force inline display; warn and fall back to file if no protocol detected |
 | `-` | Write raw PNG bytes to stdout (no terminal escape sequences — useful for piping) |
 | `path/to/file.png` | Write to the named file |
@@ -140,9 +140,45 @@ Automation access. The viewer must be able to run the same Python
 environment as the CLI. A private local socket carries the image bytes and, for fitted charts,
 the plotted data and figure settings needed for redraws.
 
-Use the default `--protocol auto` with panes. Interactive, Plotly and SSH
-sessions do not support pane display. Captured output and terminal graphics
+Use the default `--protocol auto` with panes. Interactive and SSH sessions do
+not support pane display. Plotly charts use
+[another program](#interactive-charts-in-a-pane). Captured output and terminal graphics
 are independent here. Only the viewer writes image escapes.
+
+### Interactive charts in a pane
+
+Plotly charts can open beside your shell with zoom, hover and the viewer's
+controls. This needs [terminal-browser](https://github.com/zenbu-labs/terminal-browser),
+a separate program that runs Chromium in a terminal pane on macOS and Linux.
+
+```sh
+termseries --backend plotly --output pane yahoo AAPL
+termseries --backend plotly --controls --output pane --split right csv sensors.csv
+termseries --backend plotly --serve --output pane yahoo AAPL
+termseries show chart.html
+```
+
+- The chart fills the pane unless you pass a ratio or size.
+- A later chart replaces the one in the pane, unless you went to another page
+  there. `--new-pane` keeps both.
+- `--split` takes `below`, `above`, `left` or `right`. `--pane-size` is limited
+  to 20–95 percent. `--floating`, `--open` and `--html-fragment` are rejected.
+- In Rex and HERDR the originating pane is checked first, as for PNG panes.
+  In Rex the keyboard focus returns to the pane that had it.
+- Pages are kept in `~/.cache/termseries/html`, readable only by you. The 20
+  newest remain. If the pane cannot be opened, the command prints the path of
+  the page instead.
+- With `--serve`, the page stops responding to data requests when you stop the
+  command.
+
+Before installing terminal-browser, note that its first start links a skill into
+the configuration of installed coding agents and turns on terminal images in VS
+Code and similar editors. Version 0.19.0 does not link the skill if
+`~/.local/state/terminal-browser/skills-choice` already contains `no`. It also
+sends usage data unless you run `terminal-browser config set telemetry.usage off`
+and `terminal-browser config set telemetry.crashReports off`.
+
+termseries was tried with version 0.19.0 in Rex on macOS.
 
 ### Floating charts in Rex
 

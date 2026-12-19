@@ -9,6 +9,7 @@ from importlib.util import find_spec
 import typer
 
 from termseries.cli.validation import _VALID_PROTOCOLS
+from termseries.terminal.panes import browser
 from termseries.types import Backend, Mode
 
 SOURCES = ("yahoo", "polymarket", "csv", "hass", "obsidian")
@@ -31,6 +32,7 @@ def capabilities_report() -> dict[str, object]:
             },
         },
         "floating_panes": ["rex"],
+        "html_panes": {browser.COMMAND: {"available": browser.available()}},
         "panes": ["rex", "herdr", "iterm2"],
         "protocols": sorted(_VALID_PROTOCOLS - {"auto"}),
     }

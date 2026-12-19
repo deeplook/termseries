@@ -14,6 +14,7 @@ import yaml
 from PIL import Image
 
 from termseries.cli import app
+from termseries.terminal.panes import browser as browser_panes
 from termseries.terminal.panes import session as panes
 from tests.cli.support import runner
 
@@ -109,6 +110,15 @@ def test_documented_command(workspace, args):
         target = display.call_args.args[1]
         assert target.floating and target.new == ("indexed" in args)
         assert not list(workspace.glob("*.png"))
+        return
+    if "pane" in args:
+        with (
+            patch.object(browser_panes, "available", return_value=True),
+            patch.object(browser_panes, "open_page") as shown,
+        ):
+            run_example(args)
+        shown.assert_called_once()
+        assert list((workspace / "home").rglob("*.html"))
         return
     result = run_example(args)
     if "--json" in args or "--dry-run" in args:

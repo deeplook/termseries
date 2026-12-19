@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `--backend plotly --output pane` opens an interactive chart in a split beside the caller, and `termseries show chart.html` opens a saved one. Both need [terminal-browser](https://github.com/zenbu-labs/terminal-browser). With `--serve` the live viewer opens there. Later charts reuse the pane, and `--split`, `--pane-size` and `--new-pane` work as for PNG panes.
+- `capabilities --json` reports `html_panes`, and `--metadata` names the saved page in `html`.
+- The coding agent skill explains how to open, read and operate such a chart.
+
 ## [0.7.0] - 2026-12-18
 
 ### Added

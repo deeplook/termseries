@@ -16,6 +16,7 @@ should tolerate additional fields.
   and backends. Check `backends.plotly.available` before requesting HTML.
   Backend availability describes the local installation. It does not test
   credentials, the network or a provider's current data.
+  `html_panes` tells whether HTML charts can open in a terminal pane.
 - `info` reports TTY status, protocol hints, the inferred inline protocol,
   SSH and Docker indicators and terminal pixel width. Unknown dimensions
   and unavailable inline output are JSON null. JSON mode skips active
@@ -56,7 +57,8 @@ For indexed charts, dry runs and metadata include `baseline` when it differs
 from the default `start`.
 PNG dimensions come from the encoded image. HTML dimensions are CSS pixels
 when explicitly sized and null for responsive layouts. The output value is
-the actual path, `inline`, or `-` for stdout.
+the actual path, `inline`, `pane`, or `-` for stdout. For an HTML chart shown in a
+pane, `html` is the path of the saved page.
 
 Use a separate metadata file for each one-shot chart. A metadata write
 failure can leave a completed chart. Avoid reusing a previous result after

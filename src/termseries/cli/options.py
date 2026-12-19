@@ -505,7 +505,7 @@ def main(
             or interactive
             or serve
         ):
-            raise typer.BadParameter("show accepts a saved PNG and pane options.")
+            raise typer.BadParameter("show accepts a saved chart and pane options.")
         ctx.obj = placement
         return
     if (dry_run or metadata is not None) and ctx.invoked_subcommand not in SOURCES:
@@ -531,11 +531,14 @@ def main(
 
     if explicit_pane and output != "pane" and ctx.invoked_subcommand != "config":
         raise typer.BadParameter("Pane options require --output pane or show.")
-    if output == "pane" and (
-        interactive or backend == Backend.plotly or protocol != "auto"
-    ):
+    html_pane = output == "pane" and backend == Backend.plotly
+    if output == "pane" and (interactive or protocol != "auto"):
         raise typer.BadParameter(
-            "Pane output requires a one-shot PNG with --protocol auto."
+            "Pane output does not support --interactive or --protocol."
+        )
+    if html_pane and (floating or html_fragment or open_browser):
+        raise typer.BadParameter(
+            "Plotly pane output does not support --floating, --html-fragment or --open."
         )
 
     if interactive and (width is not None or height is not None):
@@ -549,6 +552,14 @@ def main(
         raise typer.BadParameter(
             "--controls requires --backend plotly and a full HTML document."
         )
+    if (
+        html_pane
+        and not controls
+        and ratio is None
+        and width is None
+        and height is None
+    ):
+        ratio = "fill"
     size = _configure_size(ratio, width, height, backend, controls, interactive)
     chart = _configure_mode(
         mode,
@@ -619,7 +630,7 @@ def main(
                 "Plotly does not support --interactive, --reload, --copy, --style, "
                 "inline output or terminal protocols; use --protocol auto."
             )
-        if output not in ("auto", "-") and Path(output).suffix.lower() not in (
+        if output not in ("auto", "-", "pane") and Path(output).suffix.lower() not in (
             ".html",
             ".htm",
         ):
@@ -634,6 +645,11 @@ def main(
             require_plotly()
         except RuntimeError as exc:
             raise typer.BadParameter(str(exc)) from None
+        if html_pane:
+            from termseries.terminal.panes import browser
+
+            if not browser.available():
+                raise typer.BadParameter(browser.MISSING)
     elif open_browser and backend != Backend.plotly:
         raise typer.BadParameter("--open requires --backend plotly.")
 

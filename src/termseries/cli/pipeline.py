@@ -321,16 +321,22 @@ def _render_once(
             controls=opts.browser.controls,
             **render_kwargs,
         )
-        destination = output_html(
-            html,
-            labels,
-            ratio,
-            display_period,
-            output=opts.output,
-            open_browser=opts.browser.open_browser,
-            quiet=opts.automation.quiet,
+        page = None
+        if opts.output == "pane":
+            destination, page = _html_pane(opts, html, labels, ratio, display_period)
+        else:
+            destination = output_html(
+                html,
+                labels,
+                ratio,
+                display_period,
+                output=opts.output,
+                open_browser=opts.browser.open_browser,
+                quiet=opts.automation.quiet,
+            )
+        write_metadata(
+            opts, destination, list(data), display_period, pixels, notices, page=page
         )
-        write_metadata(opts, destination, list(data), display_period, pixels, notices)
         return
     from termseries.cli import _output_png, _render_png
 
@@ -371,6 +377,27 @@ def _render_once(
         write_metadata(
             opts, destination, list(data), display_period, _png_dimensions(png), notices
         )
+
+
+def _html_pane(
+    opts: CliConfig,
+    html: str,
+    labels: list[str],
+    ratio: tuple[int, int],
+    period: str,
+) -> tuple[str, str]:
+    """Show the page beside the caller. Returns the output and the page's path."""
+    from termseries.output import auto_output_filename
+    from termseries.terminal.panes import browser
+
+    path = browser.save_page(
+        html, auto_output_filename(labels, period, ratio, extension="html")
+    )
+    if browser.present(path.as_uri(), opts.pane, opts.automation.quiet):
+        return "pane", str(path)
+    if not opts.automation.quiet:
+        typer.echo(f"Wrote plot to {path}", err=True)
+    return str(path), str(path)
 
 
 def _render_size(

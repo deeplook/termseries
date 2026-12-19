@@ -40,7 +40,7 @@ support in the installed version. They do not probe the current terminal.
 | `--floating` | [Float a chart in Rex](output.md#floating-charts-in-rex). Implies pane output and defaults to fit |
 | `--new-pane` / `--reuse-pane` | Open another window or reuse the original split or latest floating chart |
 | `--pane` | Select `auto`, `rex`, `herdr` or `iterm2` for `--output pane` or [`show chart.png`](output.md#reusable-chart-panes) |
-| `--output` | `auto`, `inline` or `pane` (PNG only), `-` (stdout), or a file path |
+| `--output` | `auto`, `inline` (PNG only), `pane`, `-` (stdout), or a file path |
 | `--mode` | Chart mode: absolute, indexed, log, drawdown, returns, relative, cumulative, delta, seasonal, ridge, aligned, rank |
 | `--baseline` | With `--mode indexed`, set 100 at `start` (default), `end` or the first finite observation on or after `YYYY-MM-DD` in `--tz`. See [Choosing a chart mode](choosing-a-mode.md). |
 | `--cycle` | Seasonal cycle length: `year`, `quarter`, or a duration (e.g. `1w`, `90d`) — valid with `--mode seasonal` or `--mode ridge`, defaults to `year` (see [Seasonal Mode](seasonal.md)) |
