@@ -8,7 +8,12 @@ from typing import Annotated, Any
 
 import typer
 
-from termseries.cli.commands.ranges import FirstOption, FromOption, LastOption, ToOption
+from termseries.cli.commands.ranges import (
+    CsvLastOption,
+    FirstOption,
+    FromOption,
+    ToOption,
+)
 from termseries.cli.config import CliConfig, get_config, validate_trading_axis
 from termseries.cli.pipeline import _run_source
 from termseries.cli.validation import _resolve_time_range, _validate_resample
@@ -30,7 +35,7 @@ def csv_cmd(
             )
         ),
     ],
-    last: LastOption = None,
+    last: CsvLastOption = None,
     from_: FromOption = None,
     to: ToOption = None,
     first: FirstOption = None,
@@ -83,7 +88,7 @@ def csv_cmd(
     opts = get_config(ctx)
     tz = opts.tz
     period, period_label, time_range, first_period = _resolve_time_range(
-        last, first, from_, to, default_last="max", tz=tz
+        last, first, from_, to, default_last="auto", tz=tz
     )
     clock_fn = _trading_clock_fn(opts, time_axis, market, extended_hours)
 

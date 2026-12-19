@@ -53,6 +53,9 @@ Calendar boundaries for `ytd`/`mtd`/`wtd`/`dtd`/`htd` are computed in the
 timezone set by `--tz` (default UTC) — e.g. `--tz local --last dtd` means
 "since local midnight", not UTC midnight.
 
+Without a time option, `csv` uses `auto`, `obsidian` uses `max`, and `yahoo`,
+`polymarket` and `hass` use `7d`.
+
 For Yahoo, non-native periods (e.g. `14d`, `2w`) are handled automatically by
 overfetching the next-larger native range and trimming client-side.
 

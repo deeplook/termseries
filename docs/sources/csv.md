@@ -37,9 +37,10 @@ termseries csv sensors.csv:temp,humidity --last auto
 ```
 
 The `--last` filters to a now-anchored time window using free-form
-`<number><unit>` syntax (e.g. `7d`, `2w`, `3mo`). Special values: `max`
-(default) shows all data with the x-axis extending to now; `auto` auto-fits
-the x-axis to the data with no empty space. The `--unit` option sets the
+`<number><unit>` syntax (e.g. `7d`, `2w`, `3mo`). Special values: `auto`
+(default) shows all data with the x-axis fitted to it; `max` shows all data
+with the x-axis extending to now, so that a file which stopped growing shows a
+gap at the end. The `--unit` option sets the
 y-axis label (default: `value`).
 
 For high-frequency data, `--resample` reduces points into fixed, UTC-aligned

@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The coding agent skill explains how to open, read and operate such a chart.
 
 ### Changed
+- `csv` now defaults to `--last auto`: the x-axis fits the data instead of extending to now, so older files are no longer squeezed to the left edge. Pass `--last max` for the previous view.
 - The TUI fetches scheduled reloads in the background, so a slow source no longer blocks input. Repeated failures are reported once instead of on every reload.
 - An `--output` path that ends in `.csv` or `.json` used to receive a PNG and now receives data.
 

@@ -265,6 +265,36 @@ class TestHassCommand:
         assert captured["xlim"] is None
 
 
+class TestCsvDefaultRange:
+    @pytest.mark.parametrize(
+        ("args", "fitted"), [([], True), (["--last", "max"], False)]
+    )
+    def test_axis_fits_the_data_unless_max_is_asked_for(
+        self,
+        args: list[str],
+        fitted: bool,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A file that ended long ago must not be squeezed to the left edge."""
+        monkeypatch.chdir(tmp_path)
+        Path("old.csv").write_text("2024-01-01T00:00:00Z,1\n2024-01-02T00:00:00Z,2\n")
+        captured: dict[str, object] = {}
+
+        def render(series: object, *_: object, **kwargs: object) -> bytes:
+            captured["xlim"] = kwargs["xlim"]
+            return _FAKE_PNG
+
+        with (
+            patch("termseries.cli._render_png", side_effect=render),
+            patch("termseries.cli._output_png"),
+        ):
+            result = runner.invoke(app, ["csv", "old.csv", *args])
+
+        assert result.exit_code == 0, result.output
+        assert (captured["xlim"] is None) is fitted
+
+
 class TestObsidianCommand:
     def test_obsidian_command_wires_fetch_and_output(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

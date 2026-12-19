@@ -26,6 +26,18 @@ LastOption = Annotated[
         callback=_validate_period,
     ),
 ]
+CsvLastOption = Annotated[
+    str | None,
+    typer.Option(
+        "--last",
+        "--period",
+        help=(
+            "Rolling window ending now (e.g. 7d, 2w). The default, auto, fits "
+            "the axis to the data; max shows all data with the axis up to now"
+        ),
+        callback=_validate_period,
+    ),
+]
 FromOption = Annotated[str | None, typer.Option("--from", help="Inclusive start time")]
 ToOption = Annotated[
     str | None, typer.Option("--to", help="Inclusive end time (default: now)")
