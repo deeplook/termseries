@@ -154,7 +154,7 @@ repository itself, start with [AGENTS.md](AGENTS.md).
   units get an axis each automatically, and `--legend-loc` and `--right-legend-loc` fix where each legend goes.
 - [Long-term Home Assistant statistics](docs/sources/hass.md#older-data-long-term-statistics) with
   `hass --statistics day`, for months of history beyond the recorder's raw states.
-- Inline terminal graphics, PNG files and a Textual UI with reload controls.
+- Inline terminal graphics, PNG files and a Textual UI that can reload or watch its source.
 - Optional interactive HTML, embeddable fragments and direct Python rendering.
 
 Compare distributions by period with ridge mode:

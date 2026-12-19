@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 import shlex
+import threading
 import time
+from collections.abc import Sequence
+from contextlib import suppress
+from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import partial
 from io import BytesIO
 from typing import Any
 
@@ -14,7 +19,7 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.timer import Timer
-from textual.widgets import Input, Select
+from textual.widgets import Input, Select, Static
 from textual.widgets._select import SelectOverlay
 
 from termseries.chart.choices import mode_choice, mode_choices
@@ -29,12 +34,33 @@ from termseries.timeseries.periods import (
 )
 from termseries.tui import TuiConfig
 from termseries.tui.ghostty import GhosttyImage
-from termseries.tui.refresh import refresh_chart
+from termseries.tui.refresh import fetch_period_for, refresh_chart
 from termseries.tui.screens import FromToScreen, HelpScreen
+from termseries.tui.watch import (
+    FILE_CHECK_SECONDS,
+    FileWatcher,
+    Signature,
+    describe,
+    matched_interval,
+    retry_delay,
+    signature,
+)
 from termseries.types import ColorCycle, TimeSeries
 
 _CUSTOM = "__custom__"
 _FROM_TO = "__from_to__"
+#: How often to look whether an open dialog has closed.
+_DIALOG_SECONDS = 0.5
+
+
+@dataclass(frozen=True)
+class _Request:
+    """The selection a background fetch is for, and the file state it reads."""
+
+    inputs: tuple[str, ...]
+    period: str
+    fetch_period: str
+    files: Signature | None = None
 
 
 class TermSeriesApp(App[None]):
@@ -57,7 +83,11 @@ class TermSeriesApp(App[None]):
     _last_data: dict[str, TimeSeries] | None = None
     _last_mode: str = "absolute"
     _reverting: bool = False
+    # Set while automatic reloads are on, including during a fetch.
     _reload_timer: Timer | None = None
+    _fetching: bool = False
+    _failures: int = 0
+    _updated_at: datetime | None = None
     _resize_timer: Timer | None = None
 
     CSS = """
@@ -88,6 +118,12 @@ class TermSeriesApp(App[None]):
         width: 1fr;
         height: 1fr;
     }
+    #watch-status {
+        width: auto;
+        height: 1;
+        margin-left: 1;
+        color: $text-muted;
+    }
     #custom-period {
         display: none;
         width: 20;
@@ -106,6 +142,11 @@ class TermSeriesApp(App[None]):
         self._cache = ObservationCache(config.fetch_fn, config.cache_resolution)
         self._applied_inputs = list(config.initial_columns or [])
         self._reload_interval = config.reload_interval or 30
+        self._files = (
+            FileWatcher()
+            if config.watch is not None and config.watch.kind == "files"
+            else None
+        )
         self._ghostty = ghostty
         if ghostty:
             self._image_type: Any = GhosttyImage
@@ -206,6 +247,8 @@ class TermSeriesApp(App[None]):
                 else ""
             )
             yield Input(placeholder="...", value=default_text, id="tickers")
+            if self.settings.watch is not None:
+                yield Static("", id="watch-status", markup=False)
 
         yield self._image_type(id="chart")
 
@@ -218,7 +261,13 @@ class TermSeriesApp(App[None]):
         *,
         refresh: bool = False,
         submit: bool = False,
+        fetched: _Request | None = None,
     ) -> None:
+        """Draw the selection, fetching what the cache does not hold.
+
+        *fetched* marks a redraw after a background fetch, whose caller reports
+        the errors.
+        """
         if period is None:
             return
         chart = self.query_one("#chart", self._image_type)
@@ -255,6 +304,12 @@ class TermSeriesApp(App[None]):
         except ValueError as exc:
             self.notify(f"Invalid input: {exc}", severity="error")
             return
+        files = None
+        if self._files is not None and fetched is None:
+            # A cached copy of other files could be older than the files are.
+            refresh = refresh or columns != self._applied_inputs
+            if refresh or self._last_data is None:
+                files = signature(self._watched_paths(columns))
         try:
             data, png_bytes = refresh_chart(
                 self.settings,
@@ -263,6 +318,7 @@ class TermSeriesApp(App[None]):
                 period,
                 explicit_range=self._explicit_ranges.get(period),
                 refresh=refresh,
+                fetch_period=fetched.fetch_period if fetched else None,
                 mode=mode or "absolute",
                 ratio_tuple=ratio_tuple,
                 color_cycle=color_cycle,
@@ -270,6 +326,8 @@ class TermSeriesApp(App[None]):
                 warn=lambda msg: self.notify(msg, severity="warning"),
             )
         except (ValueError, RuntimeError) as e:
+            if fetched is not None:
+                raise
             self.notify(str(e), severity="warning")
             mode_select = self.query(Select)[2]
             # Only arm the revert guard if this assignment will actually
@@ -286,6 +344,11 @@ class TermSeriesApp(App[None]):
         self._last_png = png_bytes
         img = PILImage.open(BytesIO(png_bytes))
         chart.image = img
+        if self._files is not None and files is not None:
+            self._files.mark_drawn(files)
+        if fetched is None and (refresh or self._updated_at is None):
+            self._updated_at = datetime.now()
+        self._show_watch_status()
 
     def _get_selections(
         self,
@@ -350,28 +413,174 @@ class TermSeriesApp(App[None]):
         if self._reload_timer is not None:
             self._reload_timer.stop()
             self._reload_timer = None
-            self.notify("Auto-reload off")
+            self.notify("Auto-reload off" if not self.settings.watch else "Watch off")
+        elif self.settings.watch is not None:
+            # Catch up at once. Textual timers need a positive delay.
+            self._schedule_reload(0.01)
+            self.notify("Watch on")
         else:
-            self._reload_timer = self.set_interval(
-                self._reload_interval, self._reload_tick
-            )
+            self._schedule_reload()
             self.notify(f"Auto-reload every {self._reload_interval}s")
+        self._show_watch_status()
+
+    @staticmethod
+    def _watched_paths(inputs: Sequence[str]) -> list[str]:
+        from termseries.sources.csv import _parse_csv_arg
+
+        return [_parse_csv_arg(item)[0] for item in inputs]
+
+    def _reload_delay(self) -> float:
+        """Seconds until the next reload, or until the next look at files."""
+        watch = self.settings.watch
+        if watch is None:
+            return self._reload_interval
+        if watch.kind == "files":
+            return FILE_CHECK_SECONDS
+        interval = watch.interval
+        if watch.kind == "matched" and self._last_data:
+            interval = matched_interval(self._last_data, interval)
+        return retry_delay(interval, self._failures)
+
+    def _schedule_reload(self, delay: float | None = None) -> None:
+        if self._reload_timer is not None:
+            self._reload_timer.stop()
+        self._reload_timer = self.set_timer(
+            self._reload_delay() if delay is None else delay, self._reload_tick
+        )
+
+    def _range_ended(self) -> bool:
+        """Whether the chart shows an explicit range that cannot grow."""
+        # A dialog may be on top; the controls belong to the main screen.
+        period = str(self.screen_stack[0].query(Select)[0].value)
+        end = self._explicit_ranges.get(period, (None, None))[1]
+        return end is not None and end < datetime.now(timezone.utc)
+
+    def _show_watch_status(self) -> None:
+        if self.settings.watch is None:
+            return
+        if self._reload_timer is None:
+            text = "paused"
+        elif self._range_ended():
+            text = "range has ended"
+        elif self._files is not None:
+            text = "watching files" if not self._failures else "cannot read files"
+        elif self._failures:
+            text = f"retrying in {describe(round(self._reload_delay()))}"
+        else:
+            text = f"watching {describe(round(self._reload_delay()))}"
+        if self._updated_at is not None:
+            text += f" · {self._updated_at:%H:%M:%S}"
+        self.screen_stack[0].query_one("#watch-status", Static).update(text)
+
+    def _reload_request(self) -> _Request | None:
+        """What to fetch now, or ``None`` if there is nothing new to expect."""
+        period = self._get_selections()[0]
+        if period is None or not self._applied_inputs:
+            return None
+        if self.settings.watch is not None and self._range_ended():
+            return None
+        files = None
+        if self._files is not None:
+            files = self._files.check(self._watched_paths(self._applied_inputs))
+            if files is None:
+                return None
+        return _Request(
+            tuple(self._applied_inputs),
+            period,
+            fetch_period_for(
+                period, self._explicit_ranges.get(period), datetime.now(timezone.utc)
+            ),
+            files,
+        )
 
     def _reload_tick(self) -> None:
+        """Fetch in the background, so that a slow source never blocks input."""
+        if self._fetching:
+            return
+        if len(self.screen_stack) > 1:
+            self._schedule_reload(_DIALOG_SECONDS)
+            return
+        request = self._reload_request()
+        if request is None:
+            self._schedule_reload()
+            return
+        self._fetching = True
+        # A daemon thread does not delay quitting while a provider is slow.
+        threading.Thread(target=self._fetch, args=(request,), daemon=True).start()
+
+    def _fetch(self, request: _Request) -> None:
+        """Runs in a thread and leaves all state, including the cache, to the app."""
+        fetched_at = datetime.now(timezone.utc)
+        data: dict[str, TimeSeries] = {}
+        error = None
         try:
-            self.callback(*self._get_selections(), refresh=True)
-        except Exception as e:
-            self.notify(f"Reload failed: {e}", severity="warning")
+            data = self.settings.fetch_fn(list(request.inputs), request.fetch_period)
+        except Exception as exc:
+            error = str(exc) or type(exc).__name__
+        # The app may have quit in the meantime.
+        with suppress(Exception):
+            self.call_from_thread(self._finish_fetch, request, data, fetched_at, error)
+
+    def _finish_fetch(
+        self,
+        request: _Request,
+        data: dict[str, TimeSeries],
+        fetched_at: datetime,
+        error: str | None,
+    ) -> None:
+        if len(self.screen_stack) > 1:
+            self.set_timer(
+                _DIALOG_SECONDS,
+                partial(self._finish_fetch, request, data, fetched_at, error),
+            )
+            return
+        self._fetching = False
+        active = self._reload_timer is not None
+        selections = self._get_selections()
+        if (tuple(self._applied_inputs), selections[0]) != (
+            request.inputs,
+            request.period,
+        ):
+            # The result is for a selection that is no longer shown.
+            if active:
+                self._schedule_reload()
+            return
+        if error is None:
+            try:
+                self._cache.store(
+                    list(request.inputs), request.fetch_period, data, fetched_at
+                )
+                self.callback(*selections, fetched=request)
+            except Exception as exc:
+                error = str(exc) or type(exc).__name__
+        if error is None:
+            if self._failures:
+                self.notify("Reloading again")
+            self._failures = 0
+            self._updated_at = datetime.now()
+        else:
+            if not self._failures:
+                self.notify(f"Reload failed: {error}", severity="warning")
+            self._failures += 1
+        if self._files is not None and request.files is not None:
+            if error is None:
+                self._files.mark_drawn(request.files)
+            else:
+                self._files.mark_failed(request.files)
+        if active:
+            self._schedule_reload()
+        self._show_watch_status()
 
     def on_mount(self) -> None:
         for sel in self.query(Select):
             sel.query_one(SelectOverlay).disable_option_at_index(0)
         if self.settings.initial_columns:
             self.callback(*self._get_selections())
-        if self.settings.reload_interval > 0:
-            self._reload_timer = self.set_interval(
-                self.settings.reload_interval, self._reload_tick
-            )
+        if self.settings.watch is not None or self.settings.reload_interval > 0:
+            self._schedule_reload()
+            self._show_watch_status()
+        if self.settings.watch_notice is not None:
+            self.notify(self.settings.watch_notice, severity="warning", timeout=10)
         if self._ghostty:
             self.call_after_refresh(self._img_cycle)
 

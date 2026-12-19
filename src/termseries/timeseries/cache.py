@@ -77,9 +77,11 @@ class ObservationCache:
         fetched = self.fetch(missing, period)
         if not fetched or not any(fetched.values()):
             raise RuntimeError("No observations returned for these source inputs.")
-        # Never publish a partial refresh after a failed fetch.
         if refresh:
-            self.records.clear()
+            self.store(inputs, period, fetched, fetched_at)
+            if set(fetched) == set(inputs):
+                fetched = {name: fetched[name] for name in inputs}
+            return {name: list(points) for name, points in fetched.items()}
         result = {**found, **fetched}
         # Keep the whole applied set so eviction cannot discard part of a redraw.
         retained = {name: list(points) for name, points in result.items()}
@@ -89,6 +91,23 @@ class ObservationCache:
         if set(result) == set(inputs):
             result = {name: result[name] for name in inputs}
         return {name: list(points) for name, points in result.items()}
+
+    def store(
+        self,
+        inputs: list[str],
+        period: str,
+        data: dict[str, TimeSeries],
+        fetched_at: datetime,
+    ) -> None:
+        """Replace everything held with one complete refresh fetched elsewhere."""
+        # Never publish a partial refresh after a failed fetch.
+        if not data or not any(data.values()):
+            raise RuntimeError("No observations returned for these source inputs.")
+        retained = {name: list(points) for name, points in data.items()}
+        self.records = [
+            (tuple(dict.fromkeys(inputs)), period, retained, fetched_at),
+        ]
+        self.fetched_at = fetched_at
 
     @staticmethod
     def _filter(

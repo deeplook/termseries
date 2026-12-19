@@ -321,6 +321,15 @@ def main(
             rich_help_panel="Interactive",
         ),
     ] = "0",
+    watch: Annotated[
+        bool,
+        typer.Option(
+            "--watch",
+            help="Keep the TUI chart current: polls yahoo, polymarket and hass "
+            "(--reload sets the interval), redraws csv when a file changes",
+            rich_help_panel="Interactive",
+        ),
+    ] = False,
     tz: Annotated[
         str,
         typer.Option(
@@ -590,6 +599,21 @@ def main(
     reload_seconds = _parse_reload(reload)
     if reload_seconds and not (interactive or serve):
         raise typer.BadParameter("--reload requires --interactive or --serve.")
+    if watch:
+        if not interactive:
+            raise typer.BadParameter(
+                "--watch requires --interactive. For --serve, use --reload."
+                if serve
+                else "--watch requires --interactive."
+            )
+        source_given = ctx.get_parameter_source("reload")
+        if source_given is not None and source_given.name != "DEFAULT":
+            if not reload_seconds:
+                raise typer.BadParameter("--watch cannot be used with --reload 0.")
+            if ctx.invoked_subcommand == "csv":
+                raise typer.BadParameter(
+                    "--watch redraws csv when a file changes; omit --reload."
+                )
     # Browser timers use signed 32-bit milliseconds.
     if serve and reload_seconds > 2_147_483:
         raise typer.BadParameter("--reload must be at most 2147483s for --serve.")
@@ -663,6 +687,7 @@ def main(
         copy=copy,
         interactive=interactive,
         reload_seconds=reload_seconds,
+        watch=watch,
         tz=tz,
         line_style=line_style,
         gaps=gaps,

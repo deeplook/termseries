@@ -106,4 +106,5 @@ def hass(
         time_range=time_range,
         first_period=first_period,
         period_label=period_label,
+        statistics=statistics is not None,
     )

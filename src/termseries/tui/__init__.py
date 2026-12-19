@@ -11,6 +11,7 @@ from typing import Any
 from termseries.render import _render_png as _render_png
 from termseries.terminal.clipboard import _copy_to_clipboard as _copy_to_clipboard
 from termseries.terminal.environment import _is_ghostty as _is_ghostty
+from termseries.tui.watch import WatchPolicy
 from termseries.types import TimeSeries
 
 
@@ -38,6 +39,8 @@ class TuiConfig:
     value_unit: str = "USD"
     style_override: Path | None = None
     reload_interval: int = 0
+    watch: WatchPolicy | None = None
+    watch_notice: str | None = None
     tz: str = "UTC"
     line_style: str = "linear"
     anchor_now: bool = False

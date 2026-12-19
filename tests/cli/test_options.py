@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from unittest.mock import patch
 
@@ -736,3 +737,76 @@ class TestLegendLocations:
         result, _ = self.invoke(*options)
         assert result.exit_code != 0
         assert message in _plain(result.output)
+
+
+@pytest.mark.parametrize(
+    ("args", "source", "expected"),
+    [
+        ([], ["yahoo", "AAPL"], ("poll", 60)),
+        (["--reload", "45"], ["yahoo", "AAPL"], ("poll", 45)),
+        ([], ["csv", "data.csv"], ("files", 60)),
+    ],
+)
+def test_watch_reaches_the_tui(args, source, expected) -> None:
+    with patch("termseries.cli._run_interactive") as run:
+        result = runner.invoke(app, ["--no-config", "-i", "--watch", *args, *source])
+    assert result.exit_code == 0, result.output
+    policy = run.call_args.kwargs["watch"]
+    assert (policy.kind, policy.interval) == expected
+
+
+def test_watch_hass_statistics() -> None:
+    with (
+        patch("termseries.cli._run_interactive") as run,
+        patch("termseries.cli.expand_entities", side_effect=list),
+        patch("termseries.cli._detect_unit", return_value="W"),
+    ):
+        result = runner.invoke(
+            app,
+            [
+                "--no-config",
+                "-i",
+                "--watch",
+                "hass",
+                "sensor.power",
+                "--statistics",
+                "hour",
+            ],
+        )
+    assert result.exit_code == 0, result.output
+    assert run.call_args.kwargs["watch"].interval == 300
+
+
+def test_watch_obsidian_only_explains(tmp_path) -> None:
+    with patch("termseries.cli._run_interactive") as run:
+        result = runner.invoke(
+            app, ["--no-config", "-i", "--watch", "obsidian", f"{tmp_path}:weight"]
+        )
+    assert result.exit_code == 0, result.output
+    assert "watch" not in run.call_args.kwargs
+    assert "obsidian" in run.call_args.kwargs["watch_notice"]
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["--watch", "yahoo", "AAPL"], "--watch requires --interactive"),
+        (
+            ["--watch", "--backend", "plotly", "--serve", "yahoo", "AAPL"],
+            "For --serve, use --reload",
+        ),
+        (["-i", "--watch", "--reload", "0", "yahoo", "AAPL"], "--reload 0"),
+        (["-i", "--watch", "--reload", "5", "csv", "data.csv"], "omit --reload"),
+        (["-i", "--watch", "--reload", "5", "yahoo", "AAPL"], "at least 30s"),
+    ],
+)
+def test_watch_rejects_conflicts(args: list[str], message: str) -> None:
+    result = runner.invoke(app, ["--no-config", *args])
+    assert result.exit_code == 2
+    assert message in " ".join(_plain(result.output).replace("│", " ").split())
+
+
+def test_watch_in_dry_run() -> None:
+    args = ["--no-config", "--dry-run", "-i", "--watch", "yahoo", "AAPL"]
+    result = runner.invoke(app, args)
+    assert json.loads(result.stdout)["watch"] is True

@@ -14,6 +14,15 @@ from termseries.tui import TuiConfig
 from termseries.types import TimeSeries
 
 
+def fetch_period_for(
+    period: str, explicit_range: TimeRange | None, now: datetime
+) -> str:
+    """The period to request from the source for a selection in the app."""
+    if explicit_range is None:
+        return period
+    return fetch_window(explicit_range, now)
+
+
 def refresh_chart(
     config: TuiConfig,
     observation_cache: ObservationCache,
@@ -22,6 +31,7 @@ def refresh_chart(
     *,
     explicit_range: TimeRange | None,
     refresh: bool,
+    fetch_period: str | None = None,
     mode: str,
     ratio_tuple: tuple[int, int],
     color_cycle: str | None,
@@ -30,10 +40,12 @@ def refresh_chart(
 ) -> tuple[dict[str, TimeSeries], bytes]:
     from termseries.tui import _render_png
 
-    if explicit_range is None:
-        fetch_period = period
-    else:
-        fetch_period = fetch_window(explicit_range, datetime.now(timezone.utc))
+    # A background refresh names the period it stored. Working it out again
+    # could give another one for an open range and miss the cache.
+    if fetch_period is None:
+        fetch_period = fetch_period_for(
+            period, explicit_range, datetime.now(timezone.utc)
+        )
     data = observation_cache.load(columns, fetch_period, refresh=refresh)
     data, xlim = filtered_data(data, explicit_range, None, config.gaps)
     if xlim is None and config.anchor_now:
