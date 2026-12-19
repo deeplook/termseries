@@ -101,6 +101,36 @@ def test_hass_units(store: Store) -> None:
         assert fetch(store, "hass", "sensor.t").series[0].unit == "°C"
 
 
+def test_polymarket_passes_its_options(store: Store) -> None:
+    data = {"will-it-rain": daily(0.4, 0.6)}
+    with patch("termseries.cli.fetch_polymarket_series", return_value=data) as provider:
+        yes = fetch(store, "polymarket", "will-it-rain", last="max")
+        no = fetch(
+            store, "polymarket", "will-it-rain", last="max", outcome="no", interval="1d"
+        )
+    assert provider.call_args_list[0].args[0] == ["will-it-rain"]
+    assert [call.kwargs["outcome"] for call in provider.call_args_list] == ["yes", "no"]
+    assert provider.call_args_list[1].kwargs["interval"] == "1d"
+    assert yes.reference != no.reference
+    assert yes.series[0].last == 0.6
+    stored = store.load(no.reference)
+    assert stored is not None
+    assert stored.interval == "1d"
+
+
+def test_obsidian_notes(store: Store, tmp_path: Path) -> None:
+    notes = tmp_path / "Daily"
+    notes.mkdir()
+    for day, mood in ((1, 3), (2, 5)):
+        text = f"---\nmood: {mood}\nweight: 70\n---\n"
+        (notes / f"2024-01-0{day}.md").write_text(text, encoding="utf-8")
+    result = fetch(store, "obsidian", f"{notes}:mood")
+    (series,) = result.series
+    assert "mood" in series.name
+    assert (series.count, series.first, series.last) == (2, 3, 5)
+    assert result.reference.startswith("obsidian/Daily")
+
+
 def test_values_that_are_not_finite_are_dropped(store: Store) -> None:
     data = {"AAPL": daily(1, float("nan"), 2)}
     with patch("termseries.cli.fetch_yahoo_series", return_value=data):
