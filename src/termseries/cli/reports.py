@@ -9,7 +9,7 @@ from importlib.util import find_spec
 import typer
 
 from termseries.cli.validation import _VALID_PROTOCOLS
-from termseries.types import Backend, Mode
+from termseries.types import Backend, DataFormat, Mode
 
 SOURCES = ("yahoo", "polymarket", "csv", "hass", "obsidian")
 
@@ -30,6 +30,7 @@ def capabilities_report() -> dict[str, object]:
                 "format": "html",
             },
         },
+        "data_formats": [item.value for item in DataFormat],
         "floating_panes": ["rex"],
         "mcp": {"available": find_spec("mcp") is not None},
         "panes": ["rex", "herdr", "iterm2"],

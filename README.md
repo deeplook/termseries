@@ -159,6 +159,7 @@ repository itself, start with [AGENTS.md](AGENTS.md).
   `hass --statistics day`, for months of history beyond the recorder's raw states.
 - Inline terminal graphics, PNG files and a Textual UI that can reload or watch its source.
 - Optional interactive HTML, embeddable fragments and direct Python rendering.
+- [CSV and JSON files](docs/output.md#data-files) of the charted values with `--output data.csv`, or `--format csv` for stdout.
 
 Compare distributions by period with ridge mode:
 

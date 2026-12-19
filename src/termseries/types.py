@@ -13,6 +13,13 @@ class Backend(str, Enum):
     plotly = "plotly"
 
 
+class DataFormat(str, Enum):
+    """File formats for the values of a chart, instead of a picture."""
+
+    csv = "csv"
+    json = "json"
+
+
 class Mode(str, Enum):
     absolute = "absolute"
     indexed = "indexed"

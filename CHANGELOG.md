@@ -12,9 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `termseries mcp` runs an MCP server with three typed tools for coding agents. `fetch` stores one item and returns a reference, `plot` draws references to a PNG and `compare` returns correlation, ratio and spread. Equal requests give equal references and chart paths, below `.termseries/` or `--root`. Install it with `pip install 'termseries[mcp]'`.
 - `capabilities --json` reports `mcp.available`.
 - The coding agent skill covers the MCP tools, in a reference generated from the server.
+- `--output data.csv` and `--output data.json` write the values of a chart instead of drawing it, for every source and mode. `--format csv|json` writes them to stdout.
+- `capabilities --json` lists `data_formats`.
 
 ### Changed
 - The TUI fetches scheduled reloads in the background, so a slow source no longer blocks input. Repeated failures are reported once instead of on every reload.
+- An `--output` path that ends in `.csv` or `.json` used to receive a PNG and now receives data.
 
 ## [0.7.0] - 2026-12-18
 

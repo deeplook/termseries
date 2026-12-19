@@ -59,6 +59,9 @@ PNG dimensions come from the encoded image. HTML dimensions are CSS pixels
 when explicitly sized and null for responsive layouts. The output value is
 the actual path, `inline`, or `-` for stdout.
 
+For [data files](output.md#data-files), `format` is `csv` or `json`, and `backend`,
+`width` and `height` are null.
+
 Use a separate metadata file for each one-shot chart. A metadata write
 failure can leave a completed chart. Avoid reusing a previous result after
 an error. Interactive and server sessions do not have a single final artifact.
