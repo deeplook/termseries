@@ -20,6 +20,9 @@ command is missing, inspect `termseries -h` and use the supported flags.
 Preserve the user's selected backend, time zone and settings. For repeatable
 exports independent of saved preferences, use `--no-config`.
 
+- If the client offers the termseries MCP tools `fetch`, `plot` and `compare`,
+  use them for data, PNG charts and numbers. See [MCP tools](references/mcp.md).
+  Use the CLI for HTML, panes, the terminal UI and everything else.
 - Pick the source syntax and period in [Sources](references/sources.md).
   Use `--extended-hours` for pre-market and after-hours prices and
   `--time-axis trading` to skip closed hours on one-shot US market charts.

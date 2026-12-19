@@ -40,6 +40,14 @@ All paths below are relative to `src/termseries/`.
    `--backend plotly` and change the output suffix to `.html`. Plotly and
    the viewer assets are embedded for offline viewing.
 
+## The MCP server
+
+`termseries mcp` starts `mcp_server.py`, which only describes the tools. The
+work happens in `service/`: `fetching.py` calls the same source functions as the
+commands, `store.py` keeps the observations, and `plotting.py` and `comparing.py`
+read them back. They reuse the command line's checks of ranges and mode options
+and turn their errors into `ValueError`.
+
 ## What changes during interaction?
 
 | Path | State and lifetime | First place to investigate |

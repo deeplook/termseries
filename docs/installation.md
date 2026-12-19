@@ -26,7 +26,7 @@ uv tool install 'termseries[browser]'
 
 The base installation renders Matplotlib PNGs. The `hass` extra adds `websockets`,
 which `termseries hass --statistics` needs for Home Assistant's long-term
-statistics. The browser extra adds Plotly and
+statistics. The `mcp` extra adds the [MCP server](mcp.md). The browser extra adds Plotly and
 local-timezone detection. Python 3.10 or newer is required. No Plotly account,
 notebook, server, or static-image export engine is needed.
 

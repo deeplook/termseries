@@ -61,6 +61,7 @@ nav:
       - Time ranges: time-ranges.md
       - Automation: automation.md
       - Coding agent skills: skills.md
+      - MCP server: mcp.md
       - Configuration: configuration.md
       - Output: output.md
       - Validation and performance: validation.md

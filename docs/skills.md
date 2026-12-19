@@ -17,6 +17,10 @@ destinations before any files change. By default, installation creates the
 shared copy and adds a Claude Code copy when it detects Claude Code through
 its executable or configuration directory.
 
+The skill works through the command line. For clients that support MCP, the
+[MCP server](mcp.md) offers typed tools as well. The skill prefers those when
+they are there.
+
 ## Show a chart in a conversation
 
 With the skill installed and a CSV in your workspace, try this prompt.
