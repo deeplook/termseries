@@ -142,6 +142,8 @@ def preview(opts: CliConfig, source: str, items: list[str], period: str) -> None
     extra: dict[str, Any] = {}
     if opts.chart.baseline != "start":
         extra["baseline"] = opts.chart.baseline
+    if opts.data_format is not None:
+        extra["format"] = opts.data_format.value
     if opts.output == "pane":
         placement: dict[str, Any] = {"host": opts.pane.host, "new": opts.pane.new}
         if opts.pane.floating:
@@ -154,7 +156,7 @@ def preview(opts: CliConfig, source: str, items: list[str], period: str) -> None
         source=source,
         items=items,
         period=period,
-        backend=opts.backend.value,
+        backend=None if opts.data_format else opts.backend.value,
         mode=opts.chart.mode.value,
         output=opts.output,
         interactive=opts.interactive,
@@ -180,7 +182,7 @@ def write_metadata(
     payload = {
         "schema_version": 1,
         "status": "success",
-        "backend": opts.backend.value,
+        "backend": None if opts.data_format else opts.backend.value,
         "mode": opts.chart.mode.value,
         "output": output,
         "period": period,
@@ -191,6 +193,8 @@ def write_metadata(
     }
     if opts.chart.baseline != "start":
         payload["baseline"] = opts.chart.baseline
+    if opts.data_format is not None:
+        payload["format"] = opts.data_format.value
     path.write_text(
         json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8"
     )

@@ -16,7 +16,7 @@ from termseries.cli.preferences import PreferenceReport
 from termseries.cli.validation import _parse_ratio, _resolve_pixel_size
 from termseries.terminal.panes.session import PaneOptions
 from termseries.timeseries.periods import parse_time_bound, resolve_tz
-from termseries.types import Backend, ColorCycle, LineStyle, Mode
+from termseries.types import Backend, ColorCycle, DataFormat, LineStyle, Mode
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -91,6 +91,7 @@ class CliConfig:
     output: str
     protocol: str
     pane: PaneOptions = PaneOptions()
+    data_format: DataFormat | None = None
 
 
 def validate_trading_axis(opts: CliConfig) -> None:

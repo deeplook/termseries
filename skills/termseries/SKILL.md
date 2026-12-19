@@ -32,6 +32,9 @@ exports independent of saved preferences, use `--no-config`.
   `--right-legend-loc` (such as `upper-left` or `below`) fix where each
   legend goes; the default `auto` picks the spot covering the least data.
 - Choose a transformation and dimensions in [Chart modes](references/chart-modes.md).
+- To get the numbers instead of a chart, use `--output data.csv` or
+  `--output data.json`, or `--format json` for stdout. The values are those of
+  the chosen `--mode`. Do not read values off a picture.
 - Adapt [offline chart examples](references/examples.md) for PNG, HTML or Rex windows.
 
 Put global options before the source and source options after it. Use

@@ -31,7 +31,15 @@ from termseries.cli.validation import (
     _validate_tz,
 )
 from termseries.terminal.panes.session import PaneOptions
-from termseries.types import Axes, Backend, ColorCycle, LegendLoc, LineStyle, Mode
+from termseries.types import (
+    Axes,
+    Backend,
+    ColorCycle,
+    DataFormat,
+    LegendLoc,
+    LineStyle,
+    Mode,
+)
 
 
 def _version_callback(value: bool) -> None:
@@ -59,6 +67,21 @@ def _split(value: str) -> str:
     if value not in ("below", "right", "above", "left"):
         raise typer.BadParameter("--split expects below, right, above or left.")
     return value
+
+
+def _data_format(chosen: DataFormat | None, output: str) -> DataFormat | None:
+    """Take the data format from ``--format`` or else the output's extension."""
+    suffix = "" if output == "-" else Path(output).suffix.lower()
+    implied = next((item for item in DataFormat if suffix == f".{item.value}"), None)
+    if chosen is None:
+        return implied
+    if output in ("auto", "inline", "pane"):
+        raise typer.BadParameter("--format requires --output - or a file path.")
+    if implied not in (None, chosen) or suffix in (".png", ".html", ".htm"):
+        raise typer.BadParameter(
+            f"--format {chosen.value} does not match the output file {output}."
+        )
+    return chosen
 
 
 def main(
@@ -352,8 +375,18 @@ def main(
     output: Annotated[
         str | None,
         typer.Option(
-            help='Output: "auto" (default), "inline", "pane", "-" (stdout), or PATH',
+            help='Output: "auto" (default), "inline", "pane", "-" (stdout), or PATH '
+            "(.csv and .json write the data instead of a chart)",
             callback=_validate_output,
+            rich_help_panel="Output",
+        ),
+    ] = None,
+    format_: Annotated[
+        DataFormat | None,
+        typer.Option(
+            "--format",
+            help="Write the data instead of a chart, to stdout unless --output "
+            "names a file",
             rich_help_panel="Output",
         ),
     ] = None,
@@ -452,6 +485,11 @@ def main(
         "demo",
     ):
         raise typer.BadParameter("Pane options require a chart source or show.")
+    if format_ is not None:
+        if ctx.invoked_subcommand not in SOURCES:
+            raise typer.BadParameter("--format requires a data source.")
+        if floating:
+            raise typer.BadParameter("--format cannot be used with --floating.")
     if ctx.invoked_subcommand == "skills":
         if metadata is not None:
             raise typer.BadParameter("--metadata requires a data source.")
@@ -526,11 +564,33 @@ def main(
     if floating:
         prefs.saved.pop("output", None)
         output = "pane"
+    if format_ is not None and output is None:
+        prefs.saved.pop("output", None)
+        output = "-"
     output = prefs.resolve("output", output or "auto", str)
     protocol = prefs.resolve("protocol", protocol or "auto", _validate_protocol)
 
     if explicit_pane and output != "pane" and ctx.invoked_subcommand != "config":
         raise typer.BadParameter("Pane options require --output pane or show.")
+    data_format = _data_format(format_, output)
+    if data_format is not None and ctx.invoked_subcommand in SOURCES:
+        rejected = {
+            "--interactive": interactive,
+            "--serve": serve,
+            "--controls": controls,
+            "--html-fragment": html_fragment,
+            "--open": open_browser,
+            "--copy": copy,
+            "--width/--height": width is not None or height is not None,
+            "--gaps": gaps != "connect",
+        }
+        used = [flag for flag, given in rejected.items() if given]
+        if used:
+            raise typer.BadParameter(
+                f"Data output draws no chart, so it does not support {', '.join(used)}."
+            )
+        # The values are the same for both, and Plotly need not be installed.
+        backend = Backend.matplotlib
     if output == "pane" and (
         interactive or backend == Backend.plotly or protocol != "auto"
     ):
@@ -670,6 +730,7 @@ def main(
         output=output,
         protocol=protocol,
         pane=placement,
+        data_format=data_format,
     )
     if not quiet:
         _debug_echo(f"theme={theme} output={output} protocol={protocol}")

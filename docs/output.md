@@ -1,5 +1,43 @@
 # Output
 
+## Data files
+
+To get the numbers without a chart, name a `.csv` or `.json` file, or write to
+stdout with `--format`:
+
+```sh
+termseries --output stocks.csv yahoo TSLA AAPL --last 1y
+termseries --output stocks.json yahoo TSLA AAPL --last 1y
+termseries --format csv yahoo TSLA | head
+```
+
+This works for every source and [mode](modes.md). You get the values that the
+chart would show, so `--mode indexed` writes series that start at 100. The default
+mode, `absolute`, writes the values as fetched.
+
+CSV has one column per series and one row per time. A cell is empty where a series
+has no value at that time or the value is undefined. The default mode's file can be
+plotted later with `termseries csv stocks.csv`. JSON keeps the series apart, with
+`null` for undefined values:
+
+```json
+{"schema_version": 1, "mode": "absolute", "period": "1y", "x": "time",
+ "series": {"TSLA": [["2026-01-02T14:30:00+00:00", 438.07]]}}
+```
+
+The first column, or `x` in JSON, depends on the mode:
+
+| Mode | First column | Values |
+|---|---|---|
+| `aligned` | `elapsed_days` since the event | As chosen by `--aligned-values` |
+| `ridge` | `value` | Density per period, with a peak of 1 |
+| `seasonal` | `time` in the shared year 2000 | One column per series and cycle |
+| All others | `time` with the offset of `--tz` | The charted values |
+
+Options that only change the drawing, such as `--theme` or `--title`, have no
+effect. Those that ask for another kind of output, such as `--interactive`,
+`--copy` or `--width`, are rejected, and so is `--gaps`. Units are not included.
+
 ## Matplotlib PNG output
 
 Use `--output` to control where the rendered PNG goes:
