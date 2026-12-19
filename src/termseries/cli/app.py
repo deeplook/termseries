@@ -7,6 +7,7 @@ import typer
 from termseries.cli.automation import AutomationGroup
 from termseries.cli.commands.csv import csv_cmd
 from termseries.cli.commands.hass import hass
+from termseries.cli.commands.mcp import mcp_command
 from termseries.cli.commands.obsidian import obsidian
 from termseries.cli.commands.polymarket import polymarket
 from termseries.cli.commands.show import show
@@ -112,6 +113,11 @@ app.command(
     epilog=_examples(_example("config"), _example("config", options="--no-config"))
 )(config)
 app.command(epilog=_examples(_example("capabilities", "--json")))(capabilities)
+
+app.command(
+    name="mcp",
+    epilog=_examples(_example("mcp"), _example("mcp", "--root ~/charts")),
+)(mcp_command)
 
 app.add_typer(
     skills_app,

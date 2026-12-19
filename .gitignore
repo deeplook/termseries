@@ -43,6 +43,7 @@ Thumbs.db
 site/
 
 # Local data and generated artifacts
+.termseries/
 data/
 output/
 work/

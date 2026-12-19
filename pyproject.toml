@@ -84,6 +84,7 @@ termseries = "termseries.__main__:main"
 browser-test = ["playwright>=1.50"]
 browser = ["plotly>=6.0,<8", "tzlocal>=5,<6"]
 hass = ["websockets>=13"]
+mcp = ["mcp>=2,<3"]
 dev = [
     "pytest>=8.0",
     "pytest-asyncio>=1.0",

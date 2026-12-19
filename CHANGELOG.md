@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `termseries mcp` runs an MCP server with three typed tools for coding agents. `fetch` stores one item and returns a reference, `plot` draws references to a PNG and `compare` returns correlation, ratio and spread. Equal requests give equal references and chart paths, below `.termseries/` or `--root`. Install it with `pip install 'termseries[mcp]'`.
+- `capabilities --json` reports `mcp.available`.
+- The coding agent skill covers the MCP tools, in a reference generated from the server.
+
 ## [0.7.0] - 2026-12-18
 
 ### Added

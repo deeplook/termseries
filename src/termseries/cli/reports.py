@@ -31,6 +31,7 @@ def capabilities_report() -> dict[str, object]:
             },
         },
         "floating_panes": ["rex"],
+        "mcp": {"available": find_spec("mcp") is not None},
         "panes": ["rex", "herdr", "iterm2"],
         "protocols": sorted(_VALID_PROTOCOLS - {"auto"}),
     }

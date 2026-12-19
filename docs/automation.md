@@ -15,7 +15,8 @@ should tolerate additional fields.
 - `capabilities` lists the installed version, sources, modes, protocols
   and backends. Check `backends.plotly.available` before requesting HTML.
   Backend availability describes the local installation. It does not test
-  credentials, the network or a provider's current data.
+  credentials, the network or a provider's current data. `mcp.available` tells
+  whether the [MCP server](mcp.md) can start.
 - `info` reports TTY status, protocol hints, the inferred inline protocol,
   SSH and Docker indicators and terminal pixel width. Unknown dimensions
   and unavailable inline output are JSON null. JSON mode skips active

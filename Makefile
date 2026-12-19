@@ -22,7 +22,7 @@ install:
 
 lint:
 	uv run --extra dev ruff check src tests
-	uv run --extra dev --extra browser --extra hass mypy src
+	uv run --extra dev --extra browser --extra hass --extra mcp mypy src
 
 format:
 	uv run --extra dev ruff format src tests

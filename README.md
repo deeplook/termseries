@@ -124,6 +124,9 @@ and a Kitty example.
 
 ### Use with coding agents
 
+MCP clients can use the `fetch`, `plot` and `compare` tools of
+[`termseries mcp`](docs/mcp.md).
+
 The [termseries skill](skills/termseries/SKILL.md) helps an agent choose a
 source and mode, export a chart and check the result. Preview and install the
 bundled skill offline using an existing termseries installation.
