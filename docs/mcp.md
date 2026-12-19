@@ -78,6 +78,9 @@ you set `resample`. For stocks and data from another time zone, check
 Numbers that are undefined, such as a ratio to zero, are null, and `notes` gives
 the reason.
 
+`compare` gives a few numbers to accompany a chart. It is not meant to grow into
+a statistics tool. For further analysis, use pandas or similar on the source data.
+
 ## Files
 
 Everything is stored in `.termseries/` in the directory where the server starts,
