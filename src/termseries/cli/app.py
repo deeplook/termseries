@@ -103,6 +103,7 @@ app.command(
     epilog=_examples(
         _example("show", "chart.png"),
         _example("show", "chart.png", options="--pane rex"),
+        _example("show", "chart.html"),
     )
 )(show)
 app.command(epilog=_examples(_example("info")))(info)
