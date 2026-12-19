@@ -85,6 +85,10 @@ termseries --new-pane --split right show chart.png
 termseries --backend plotly --controls --output pane yahoo AAPL  # needs terminal-browser
 ```
 
+[terminal-browser](https://github.com/zenbu-labs/terminal-browser) is an
+optional, separate program that shows web pages in a terminal pane. Read
+[the notes](docs/output.md#interactive-charts-in-a-pane) before installing it.
+
 In Rex, [float charts](docs/output.md#floating-charts-in-rex) without
 moving tiled panes. Use **⌥⌘M** on macOS to hide or restore a window.
 No plugin or custom shortcut is required. In HERDR and iTerm2, use the
