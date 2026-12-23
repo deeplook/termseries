@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import stat
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -58,6 +59,8 @@ def test_storage_is_private_and_ignored(store: Store, tmp_path: Path) -> None:
     csv_ref(store, tmp_path, "a", [1, 2])
     assert (store.root / ".gitignore").read_text() == "*\n"
     (record,) = store.root.glob("series/csv/*.json")
+    if sys.platform == "win32":
+        return  # Windows has no POSIX permission bits to check.
     for path in (store.root, record.parent):
         assert stat.S_IMODE(path.stat().st_mode) == 0o700
     assert stat.S_IMODE(record.stat().st_mode) == 0o600
