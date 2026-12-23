@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-23
+
 ### Added
 - `--interactive --watch` keeps the TUI chart current in the way that suits the source. Yahoo and Polymarket are polled every minute, Home Assistant as often as its sensors change, and CSV files are redrawn when they change. `--reload` sets another polling interval. The menu row shows the state and the last update.
 - `termseries mcp` runs an MCP server with three typed tools for coding agents. `fetch` stores one item and returns a reference, `plot` draws references to a PNG and `compare` returns correlation, ratio and spread. Equal requests give equal references and chart paths, below `.termseries/` or `--root`. Install it with `pip install 'termseries[mcp]'`.
